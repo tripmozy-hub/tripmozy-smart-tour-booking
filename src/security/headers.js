@@ -57,6 +57,8 @@ function applySecurityHeaders(req, res) {
     "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; " +
     "img-src 'self' data: blob: https:; " +
     "connect-src 'self' https: wss:; " +
+    "worker-src 'self'; " +
+    "manifest-src 'self'; " +
     "frame-src 'self' blob: data: https://api.razorpay.com https://checkout.razorpay.com;"
   );
 

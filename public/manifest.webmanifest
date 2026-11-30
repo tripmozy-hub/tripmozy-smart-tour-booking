@@ -1,0 +1,90 @@
+{
+  "id": "/",
+  "name": "TripMozy — Private India Journeys & Direct Tour Commissioning",
+  "short_name": "TripMozy",
+  "description": "Private Indian journey commissioning marketplace connecting travelers directly with verified regional tour operators under full escrow protection.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "any",
+  "background_color": "#F7F5F0",
+  "theme_color": "#14171C",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "categories": ["travel", "lifestyle"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/images/tripmozy-logo.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tour Tailoring Studio",
+      "short_name": "Tour Studio",
+      "description": "Submit a bespoke tour request directly to verified Indian operators",
+      "url": "/smart-tour-booking",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "My Bookings & Offers",
+      "short_name": "My Bookings",
+      "description": "Track live operator offers, hold timers, and escrow receipts",
+      "url": "/booking",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Partner Dispatch Desk",
+      "short_name": "Partner Desk",
+      "description": "Review incoming tour dispatches and respond to traveler briefs",
+      "url": "/partner/dashboard",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
