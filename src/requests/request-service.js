@@ -229,6 +229,14 @@ class RequestService {
             VALUES (?, ?, ?, 'customer', ?, 'active', 0, 0)
           `, [finalCustomerId, guestEmail, guestPhone, guestName]);
         }
+      } else {
+        const custExists = tx.queryOne('SELECT id FROM user_profiles WHERE id = ?', [finalCustomerId]);
+        if (!custExists) {
+          tx.execute(`
+            INSERT OR IGNORE INTO user_profiles (id, email, phone, role, display_name, status, is_phone_verified, is_email_verified)
+            VALUES (?, ?, ?, 'customer', ?, 'active', 0, 0)
+          `, [finalCustomerId, guestEmail, guestPhone, guestName]);
+        }
       }
 
       // 2 hours expiry for vendor responses

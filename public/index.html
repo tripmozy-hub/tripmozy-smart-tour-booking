@@ -1206,7 +1206,7 @@
       <nav class="header-nav" aria-label="Primary navigation">
         <a href="#featured-circuits" class="nav-link nav-hide-mobile">Circuits</a>
         <a href="/smart-tour-booking" class="nav-link nav-hide-mobile">Studio</a>
-        <a href="/booking" class="nav-link">My Offers</a>
+        <a href="/booking" class="nav-link" id="navMyOffersLink" style="display:none;">My Offers</a>
         <span id="authHeaderItem">
           <a href="/login?returnUrl=%2F" class="nav-cta">Sign In</a>
         </span>
@@ -1754,7 +1754,7 @@
         <ul>
           <li><a href="/">Featured Flagship</a></li>
           <li><a href="/smart-tour-booking">Tour Tailoring Studio</a></li>
-          <li><a href="/booking">Track My Offers</a></li>
+          <li id="footerTrackOffersItem" style="display:none;"><a href="/booking">Track My Offers</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -1898,8 +1898,14 @@
           localStorage.removeItem('tm_user_role');
           localStorage.removeItem('tm_user_info');
           localStorage.removeItem('tm_registered_profile');
+          localStorage.removeItem('tm_latest_request_id');
+          localStorage.removeItem('tm_latest_request_ref');
+          localStorage.removeItem('tm_latest_request_token');
+          localStorage.removeItem('tm_latest_request_data');
+          localStorage.removeItem('tm_latest_booking_ref');
+          localStorage.removeItem('tm_latest_booking_token');
         }
-        ['tm_user_name', 'tm_user_email', 'tm_user_phone'].forEach(k => {
+        ['tm_user_name', 'tm_user_email', 'tm_user_phone', 'tm_latest_request_token', 'tm_latest_request_id', 'tm_latest_request_ref', 'tm_latest_booking_token', 'tm_latest_booking_ref'].forEach(k => {
           document.cookie = `${k}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
         });
         if (!storedRole || storedRole === 'customer') {
@@ -2043,6 +2049,7 @@
         localStorage.setItem('tm_latest_request_data', JSON.stringify({
           id: data.id,
           reference: data.reference,
+          customerId: payload.customerId || '',
           destination: data.destination,
           checkInDate: payload.checkInDate,
           checkOutDate: payload.checkOutDate,
@@ -2158,6 +2165,10 @@
           if (item) {
             item.innerHTML = `<span style="font-size:12.5px;font-weight:600;color:var(--ink);">${dispName}</span> <a href="javascript:void(0)" onclick="signOutCustomer()" style="font-size:12px;color:var(--crimson);text-decoration:none;margin-left:6px;font-weight:600;">Sign Out</a>`;
           }
+          const myOffersNav = document.getElementById('navMyOffersLink');
+          if (myOffersNav) myOffersNav.style.removeProperty('display');
+          const footerOffers = document.getElementById('footerTrackOffersItem');
+          if (footerOffers) footerOffers.style.removeProperty('display');
 
           if (btn) btn.innerHTML = '<span>Request Tour Quotes Now</span>';
           if (authHint) authHint.style.display = 'none';
@@ -2217,6 +2228,10 @@
           if (item) {
             item.innerHTML = '<a href="/login?returnUrl=%2F" class="nav-cta">Sign In</a>';
           }
+          const myOffersNav = document.getElementById('navMyOffersLink');
+          if (myOffersNav) myOffersNav.style.display = 'none';
+          const footerOffers = document.getElementById('footerTrackOffersItem');
+          if (footerOffers) footerOffers.style.display = 'none';
           if (btn) btn.innerHTML = '<span>Request Tour Quotes Now</span>';
           if (authHint) authHint.style.display = 'block';
         }

@@ -1129,9 +1129,46 @@ class AuthService {
     });
   }
 
+  // Retrieve customer's active requests and bookings strictly scoped to the verified user
+  getCustomerRequestsForUser(user) {
+    if (!user || !user.id) return [];
+
+    const conditions = ['req.customer_id = ?'];
+    const params = [user.id];
+
+    const rawEmail = user.email ? String(user.email).trim().toLowerCase() : '';
+    if (rawEmail && !rawEmail.endsWith('@tripmozy.local')) {
+      conditions.push('LOWER(TRIM(req.guest_email)) = ?');
+      params.push(rawEmail);
+    }
+
+    const phoneDigits = String(user.phone || '').replace(/\D/g, '');
+    const last10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : '';
+    if (last10 && last10 !== '9876543210') {
+      conditions.push("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(req.guest_phone), '+', ''), ' ', ''), '-', ''), '(', ''), ')', '') LIKE ?");
+      params.push(`%${last10}`);
+    }
+
+    return this.db.query(`
+      SELECT req.*,
+             (SELECT COUNT(*) FROM hotel_offers o WHERE o.request_id = req.id AND o.status = 'valid') as valid_offers_count,
+             (SELECT o.id FROM hotel_offers o WHERE o.request_id = req.id AND o.status = 'valid' ORDER BY o.created_at DESC LIMIT 1) as accepted_offer_id,
+             (SELECT o.total_payable_paise FROM hotel_offers o WHERE o.request_id = req.id AND o.status = 'valid' ORDER BY o.created_at DESC LIMIT 1) as accepted_price_paise,
+             (SELECT COALESCE(v.business_name, p.name) FROM hotel_offers o JOIN properties p ON o.property_id = p.id LEFT JOIN vendor_accounts v ON p.vendor_id = v.id WHERE o.request_id = req.id AND o.status = 'valid' ORDER BY o.created_at DESC LIMIT 1) as accepted_vendor_name,
+             (SELECT b.id FROM bookings b WHERE b.request_id = req.id LIMIT 1) as booking_id,
+             (SELECT b.booking_reference FROM bookings b WHERE b.request_id = req.id LIMIT 1) as booking_reference,
+             (SELECT b.total_amount_paise FROM bookings b WHERE b.request_id = req.id LIMIT 1) as booking_total_paise
+      FROM hotel_booking_requests req
+      WHERE (${conditions.join(' OR ')})
+      ORDER BY req.created_at DESC
+      LIMIT 50
+    `, params);
+  }
+
   // Retrieve customer's active requests and bookings
   getCustomerActivity(userIdentifier) {
     const cleanId = this.normalizeIdentifier(userIdentifier);
+    if (!cleanId) return [];
     const requests = this.db.query(`
       SELECT req.*, 
              (SELECT COUNT(*) FROM hotel_offers o WHERE o.request_id = req.id AND o.status = 'valid') as valid_offers_count,

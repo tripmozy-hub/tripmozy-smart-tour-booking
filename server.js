@@ -888,12 +888,52 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
-  // Get customer's submitted tour requests and quotes
+  // Get authenticated customer's own submitted tour requests and offers
   if (pathname === '/api/customer/my-requests' && method === 'GET') {
-    const identifier = reqUrl.searchParams.get('identifier') || '';
+    const sessionToken = getAuthToken();
+    const session = authService.validateSession(sessionToken);
+    if (!session || !session.authenticated || !session.user) {
+      sendJson(401, { error: 'Please sign in to view your sent tour requests.' });
+      return;
+    }
     try {
-      const requests = authService.getCustomerActivity(identifier);
-      sendJson(200, { success: true, requests });
+      const rawRequests = authService.getCustomerRequestsForUser(session.user);
+      const requests = rawRequests.map(row => {
+        let parsedFac = [];
+        try { parsedFac = JSON.parse(row.required_facilities || '[]'); } catch (_) {}
+        const reqToken = RequestService.generateSignedRequestToken({
+          requestId: row.id,
+          reference: row.request_reference,
+          customerId: row.customer_id,
+          guestName: row.guest_name,
+          guestEmail: row.guest_email,
+          guestPhone: row.guest_phone,
+          destination: row.destination,
+          destinationLocality: row.destination_locality,
+          checkInDate: row.check_in_date,
+          checkOutDate: row.check_out_date,
+          nights: row.nights,
+          numRooms: row.num_rooms,
+          numAdults: row.num_adults,
+          numChildren: row.num_children,
+          totalBudgetPaise: row.total_budget_paise,
+          propertyTypePreference: row.property_type_preference,
+          roomPreference: row.room_preference,
+          requiredFacilities: Array.isArray(parsedFac) ? parsedFac : [],
+          status: row.status,
+          expiresAt: row.expires_at
+        });
+        return { ...row, requestToken: reqToken };
+      });
+      sendJson(200, {
+        success: true,
+        requests,
+        user: {
+          id: session.user.id,
+          displayName: session.user.displayName,
+          email: session.user.email
+        }
+      });
     } catch (e) {
       sendJson(400, { error: e.message });
     }
@@ -957,7 +997,12 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       if (err) return sendJson(400, { error: 'Invalid JSON request body' });
       try {
         const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
-        const result = reqService.submitStayRequest({ ...body, ipAddress: ip });
+        const sessionToken = getAuthToken();
+        const session = authService.validateSession(sessionToken);
+        const boundCustomerId = (session && session.authenticated && session.role === 'customer' && session.user && session.user.id)
+          ? session.user.id
+          : (body && body.customerId);
+        const result = reqService.submitStayRequest({ ...body, customerId: boundCustomerId, ipAddress: ip });
         // Guarantee all live email alerts to partner and traveler are received by Gmail SMTP before freezing serverless context
         await notifService.waitForPendingDispatches();
         

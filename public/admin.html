@@ -1456,7 +1456,7 @@
 
         const cleanPhone = (cust.phone || '').replace(/\D/g, '');
         const whatsappUrl = cleanPhone ? `https://wa.me/${cleanPhone.startsWith('91') ? cleanPhone : '91' + cleanPhone}` : null;
-        const bookingPortalUrl = `/booking?id=${r.id}`;
+        const bookingPortalUrl = `/booking?id=${r.id}&admin=1`;
         const receiptIdOrRef = (pay && (pay.bookingReference || pay.booking_reference)) || r.reference || r.id;
         const adminTok = getAdminToken() || '';
         const invNum = `TM-INV-${String(r.reference || r.id).replace(/^TM-REQ-/, '')}`;
