@@ -44,7 +44,10 @@ function computeReleaseVersions() {
 
   let hashedAnyIcon = false;
   const iconFiles = [
+    'public/icons/icon-96.png',
+    'public/icons/icon-144.png',
     'public/icons/icon-192.png',
+    'public/icons/icon-256.png',
     'public/icons/icon-512.png',
     'public/icons/icon-maskable-192.png',
     'public/icons/icon-maskable-512.png',
@@ -96,8 +99,26 @@ function renderManifestJson() {
     prefer_related_applications: false,
     icons: [
       {
+        src: `/icons/icon-96.png?v=${iv}`,
+        sizes: '96x96',
+        type: 'image/png',
+        purpose: 'any'
+      },
+      {
+        src: `/icons/icon-144.png?v=${iv}`,
+        sizes: '144x144',
+        type: 'image/png',
+        purpose: 'any'
+      },
+      {
         src: `/icons/icon-192.png?v=${iv}`,
         sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any'
+      },
+      {
+        src: `/icons/icon-256.png?v=${iv}`,
+        sizes: '256x256',
         type: 'image/png',
         purpose: 'any'
       },
@@ -159,7 +180,9 @@ const PRECACHE_ASSETS = [
   '/images/tripmozy-logo.png',
   '/favicon-32x32.png',
   '/apple-touch-icon.png',
+  '/icons/icon-144.png?v=${iv}',
   '/icons/icon-192.png?v=${iv}',
+  '/icons/icon-256.png?v=${iv}',
   '/icons/icon-512.png?v=${iv}',
   '/assets/tripmozy-motion.js',
   '/assets/tripmozy-help.js',
