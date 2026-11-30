@@ -35,7 +35,7 @@ async function requestHttp(method, urlPath, body = null, headers = {}) {
 async function runTests() {
   const serverProcess = spawn('node', ['server.js'], {
     cwd: __dirname + '/..',
-    env: { ...process.env, PORT: '18089', PAYMENT_GATEWAY_PAUSED: 'true' },
+    env: { ...process.env, PORT: '18089', PAYMENT_GATEWAY_PAUSED: 'true', DISABLE_REMOTE_SYNC: 'true' },
     stdio: 'pipe'
   });
   await new Promise(r => setTimeout(r, 1500));

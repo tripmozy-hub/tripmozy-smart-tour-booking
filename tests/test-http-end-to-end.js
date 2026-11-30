@@ -7,7 +7,7 @@ const { spawn } = require('child_process');
 async function main() {
   const serverProcess = spawn('node', ['server.js'], {
     cwd: __dirname + '/..',
-    env: { ...process.env, PORT: '8099', PAYMENT_GATEWAY_PAUSED: 'true' },
+    env: { ...process.env, PORT: '8099', PAYMENT_GATEWAY_PAUSED: 'true', DISABLE_REMOTE_SYNC: 'true' },
     stdio: 'pipe'
   });
 

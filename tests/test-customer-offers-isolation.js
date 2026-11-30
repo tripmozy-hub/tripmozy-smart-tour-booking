@@ -1,3 +1,4 @@
+process.env.DISABLE_REMOTE_SYNC = 'true';
 const http = require('node:http');
 const assert = require('node:assert');
 const app = require('../server');

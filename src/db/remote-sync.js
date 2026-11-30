@@ -16,10 +16,15 @@ class RemoteSyncManager {
     this.instanceId = options.instanceId || crypto.randomUUID();
     this.fetchImpl = options.fetch || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
 
-    const tursoUrl = (options.tursoUrl || process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim();
-    const tursoToken = (options.tursoToken || process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim();
-    const kvUrl = (options.kvUrl || process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').trim();
-    const kvToken = (options.kvToken || process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+    const envSyncDisabled = !options.tursoUrl && !options.kvUrl && (
+      String(process.env.DISABLE_REMOTE_SYNC || '').toLowerCase() === 'true' ||
+      String(process.env.NODE_ENV || '').toLowerCase() === 'test'
+    );
+
+    const tursoUrl = envSyncDisabled ? '' : (options.tursoUrl || process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim();
+    const tursoToken = envSyncDisabled ? '' : (options.tursoToken || process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim();
+    const kvUrl = envSyncDisabled ? '' : (options.kvUrl || process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').trim();
+    const kvToken = envSyncDisabled ? '' : (options.kvToken || process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
 
     if (tursoUrl) {
       this.provider = 'turso';
@@ -179,45 +184,50 @@ class RemoteSyncManager {
 
   async _pullFromTurso() {
     await this._ensureTursoSchema();
-    const cursor = this.getLocalCursor();
+    let cursor = this.getLocalCursor();
+    let totalPulled = 0;
 
-    const results = await this._tursoPipeline([
-      {
-        type: 'execute',
-        stmt: {
-          sql: 'SELECT seq, origin_id, sql, params FROM _tm_oplog WHERE seq > ? ORDER BY seq ASC LIMIT 500',
-          args: [RemoteSyncManager.toTursoArg(cursor)]
+    for (let batch = 0; batch < 50; batch++) {
+      const results = await this._tursoPipeline([
+        {
+          type: 'execute',
+          stmt: {
+            sql: 'SELECT seq, origin_id, sql, params FROM _tm_oplog WHERE seq > ? ORDER BY seq ASC LIMIT 500',
+            args: [RemoteSyncManager.toTursoArg(cursor)]
+          }
+        }
+      ]);
+
+      const result = results[0]?.response?.result;
+      const rawRows = (result && result.rows) || [];
+      if (rawRows.length === 0) {
+        break;
+      }
+
+      let maxSeq = cursor;
+      const externalOps = [];
+      for (const cells of rawRows) {
+        const seq = RemoteSyncManager.fromTursoCell(cells[0]);
+        const originId = RemoteSyncManager.fromTursoCell(cells[1]);
+        const sql = RemoteSyncManager.fromTursoCell(cells[2]);
+        const paramsJson = RemoteSyncManager.fromTursoCell(cells[3]);
+        if (seq > maxSeq) maxSeq = seq;
+        if (originId !== this.instanceId && sql) {
+          let params = [];
+          try { params = JSON.parse(paramsJson || '[]'); } catch (_) {}
+          externalOps.push({ sql, params });
         }
       }
-    ]);
 
-    const result = results[0]?.response?.result;
-    const rawRows = (result && result.rows) || [];
-    if (rawRows.length === 0) {
-      this._lastError = null;
-      this._lastPullAt = Date.now();
-      return { pulled: 0 };
+      this._applyExternalOps(externalOps, maxSeq);
+      cursor = maxSeq;
+      totalPulled += externalOps.length;
+      if (rawRows.length < 500) break;
     }
 
-    let maxSeq = cursor;
-    const externalOps = [];
-    for (const cells of rawRows) {
-      const seq = RemoteSyncManager.fromTursoCell(cells[0]);
-      const originId = RemoteSyncManager.fromTursoCell(cells[1]);
-      const sql = RemoteSyncManager.fromTursoCell(cells[2]);
-      const paramsJson = RemoteSyncManager.fromTursoCell(cells[3]);
-      if (seq > maxSeq) maxSeq = seq;
-      if (originId !== this.instanceId && sql) {
-        let params = [];
-        try { params = JSON.parse(paramsJson || '[]'); } catch (_) {}
-        externalOps.push({ sql, params });
-      }
-    }
-
-    this._applyExternalOps(externalOps, maxSeq);
     this._lastError = null;
     this._lastPullAt = Date.now();
-    return { pulled: externalOps.length, cursor: maxSeq };
+    return totalPulled > 0 ? { pulled: totalPulled, cursor } : { pulled: 0 };
   }
 
   async _pullFromKv() {
