@@ -1,17 +1,21 @@
-/* TripMozy Universal PWA Registration & Cross-Device Install Popup */
+/* TripMozy Universal PWA Registration & Cross-Device Download App Popup */
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (window.__tmPwaLoaded) return;
   window.__tmPwaLoaded = true;
 
-  var DISMISS_STORAGE_KEY = 'tm_pwa_dismissed_until';
-  var DISMISS_DAYS_USER = 7;
-  var DISMISS_DAYS_INSTALLED = 30;
-  var SHOW_DELAY_MS = 1100;
+  var SESSION_DISMISS_KEY = 'tm_pwa_dismissed_session';
+  var INSTALLED_KEY = 'tm_pwa_installed_v1';
+  var LEGACY_DISMISS_KEY = 'tm_pwa_dismissed_until';
+  var SHOW_DELAY_MS = 750;
 
   var deferredPrompt = null;
   var popupRoot = null;
   var swRegistration = null;
+
+  try {
+    window.localStorage.removeItem(LEGACY_DISMISS_KEY);
+  } catch (_) {}
 
   function isStandaloneApp() {
     try {
@@ -30,27 +34,31 @@
     return false;
   }
 
-  function isDismissed() {
+  function isDismissedOrInstalled() {
     try {
-      var raw = window.localStorage.getItem(DISMISS_STORAGE_KEY);
-      if (raw) {
-        var until = parseInt(raw, 10);
-        if (!isNaN(until) && Date.now() < until) return true;
-      }
+      if (window.localStorage.getItem(INSTALLED_KEY) === '1') return true;
     } catch (_) {}
     try {
-      if (window.sessionStorage.getItem(DISMISS_STORAGE_KEY) === '1') return true;
+      if (window.sessionStorage.getItem(SESSION_DISMISS_KEY) === '1') return true;
     } catch (_) {}
     return false;
   }
 
-  function saveDismissed(days) {
-    var ms = (days || DISMISS_DAYS_USER) * 24 * 60 * 60 * 1000;
+  function markSessionDismissed() {
     try {
-      window.localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now() + ms));
+      window.sessionStorage.setItem(SESSION_DISMISS_KEY, '1');
     } catch (_) {}
+  }
+
+  function markInstalled() {
     try {
-      window.sessionStorage.setItem(DISMISS_STORAGE_KEY, '1');
+      window.localStorage.setItem(INSTALLED_KEY, '1');
+    } catch (_) {}
+  }
+
+  function clearInstalledMark() {
+    try {
+      window.localStorage.removeItem(INSTALLED_KEY);
     } catch (_) {}
   }
 
@@ -62,6 +70,8 @@
       navigator.maxTouchPoints > 1;
     var isIOS = /iphone|ipad|ipod/.test(ua) || isIpadTouch;
     var isAndroid = /android/.test(ua);
+    var isSamsung = /samsungbrowser/.test(ua);
+    var isInAppWebView = /fbav|fban|instagram|whatsapp|line\/|micromessenger|snapchat|; wv\)/.test(ua);
     var isMacSafari =
       !isIOS &&
       ua.indexOf('macintosh') !== -1 &&
@@ -70,10 +80,12 @@
       ua.indexOf('crios') === -1 &&
       ua.indexOf('edg') === -1;
     var isFirefox = /firefox|fxios/.test(ua);
-    var isCriOS = /crios/.test(ua);
+    var isCriOS = /crios|edgios/.test(ua);
     return {
       isIOS: isIOS,
       isAndroid: isAndroid,
+      isSamsung: isSamsung,
+      isInAppWebView: isInAppWebView,
       isMacSafari: isMacSafari,
       isFirefox: isFirefox,
       isCriOS: isCriOS
@@ -88,7 +100,7 @@
       window.location.hostname === '[::1]';
     if (window.location.protocol !== 'https:' && !isLocal) return;
 
-    var doRegister = function () {
+    try {
       navigator.serviceWorker
         .register('/sw.js', { scope: '/' })
         .then(function (reg) {
@@ -100,28 +112,25 @@
           }
         })
         .catch(function () {});
-    };
-
-    if (document.readyState === 'complete') {
-      doRegister();
-    } else {
-      window.addEventListener('load', doRegister, { once: true });
-    }
+    } catch (_) {}
   }
 
-  // Capture browser install event as early as possible
+  // Capture Chrome / Android / Edge native install event as early as possible
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredPrompt = e;
+    // If browser fires beforeinstallprompt again, the app is not currently installed
+    clearInstalledMark();
     syncButtonCopy();
-    if (!popupRoot && !isStandaloneApp() && !isDismissed() && document.body) {
+    if (!isStandaloneApp() && !isDismissedOrInstalled() && document.body) {
       renderPopup();
+      showPopup();
     }
   });
 
   window.addEventListener('appinstalled', function () {
     deferredPrompt = null;
-    saveDismissed(DISMISS_DAYS_INSTALLED);
+    markInstalled();
     hidePopup();
   });
 
@@ -135,10 +144,10 @@
       '  left: 22px;',
       '  bottom: calc(20px + env(safe-area-inset-bottom, 0px));',
       '  z-index: 845;',
-      '  width: min(352px, calc(100vw - 28px));',
+      '  width: min(352px, calc(100vw - 24px));',
       '  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
       '  color: #14171C;',
-      '  line-height: 1.45;',
+      '  line-height: 1.4;',
       '  display: none;',
       '}',
       '#tmPwaRoot.is-visible {',
@@ -155,41 +164,41 @@
       '  color: #14171C;',
       '  border: 1px solid #C9C2B4;',
       '  border-top: 3px solid #9E6B30;',
-      '  border-radius: 2px;',
-      '  box-shadow: 0 22px 48px rgba(17, 19, 23, 0.24);',
+      '  border-radius: 3px;',
+      '  box-shadow: 0 20px 44px rgba(17, 19, 23, 0.25);',
       '  overflow: hidden;',
       '}',
       '.tm-pwa-head {',
-      '  padding: 14px 15px 12px;',
+      '  padding: 12px 14px 10px;',
       '  background: #F7F5F0;',
       '  border-bottom: 1px solid #E2DDD3;',
       '  display: flex;',
       '  align-items: center;',
-      '  gap: 12px;',
+      '  gap: 11px;',
       '}',
       '.tm-pwa-icon {',
-      '  width: 42px;',
-      '  height: 42px;',
-      '  border-radius: 50%;',
+      '  width: 40px;',
+      '  height: 40px;',
+      '  border-radius: 8px;',
       '  background: #FFFFFF;',
       '  border: 1px solid #D9D2C5;',
-      '  padding: 3px;',
+      '  padding: 2px;',
       '  object-fit: contain;',
       '  flex-shrink: 0;',
       '}',
       '.tm-pwa-head-text { flex: 1; min-width: 0; }',
       '.tm-pwa-kicker {',
       '  font-family: "JetBrains Mono", ui-monospace, monospace;',
-      '  font-size: 10px;',
+      '  font-size: 9.5px;',
       '  font-weight: 600;',
-      '  letter-spacing: 0.13em;',
+      '  letter-spacing: 0.12em;',
       '  text-transform: uppercase;',
       '  color: #7D5220;',
-      '  margin-bottom: 2px;',
+      '  margin-bottom: 1px;',
       '}',
       '.tm-pwa-title {',
       '  font-family: "Cormorant Garamond", Georgia, serif;',
-      '  font-size: 21px;',
+      '  font-size: 20px;',
       '  font-weight: 600;',
       '  line-height: 1.12;',
       '  color: #14171C;',
@@ -211,24 +220,24 @@
       '  flex-shrink: 0;',
       '}',
       '.tm-pwa-close:hover { background: #EFECE4; color: #14171C; }',
-      '.tm-pwa-body { padding: 13px 15px 14px; }',
+      '.tm-pwa-body { padding: 11px 14px 13px; }',
       '.tm-pwa-desc {',
       '  font-size: 12.5px;',
       '  color: #484E57;',
-      '  margin: 0 0 11px;',
+      '  margin: 0 0 10px;',
       '}',
       '.tm-pwa-badges {',
       '  display: flex;',
       '  flex-wrap: wrap;',
       '  gap: 6px;',
-      '  margin-bottom: 12px;',
+      '  margin-bottom: 11px;',
       '}',
       '.tm-pwa-badge {',
       '  font-family: "JetBrains Mono", ui-monospace, monospace;',
       '  font-size: 10px;',
       '  font-weight: 600;',
       '  letter-spacing: 0.04em;',
-      '  padding: 3px 7px;',
+      '  padding: 2px 7px;',
       '  border-radius: 2px;',
       '  background: #F7F5F0;',
       '  border: 1px solid #E2DDD3;',
@@ -236,8 +245,8 @@
       '}',
       '.tm-pwa-guide {',
       '  display: none;',
-      '  margin-bottom: 12px;',
-      '  padding: 10px 11px;',
+      '  margin-bottom: 10px;',
+      '  padding: 9px 11px;',
       '  background: #FDFCF9;',
       '  border: 1px solid #E2DDD3;',
       '  border-left: 3px solid #1B5E44;',
@@ -246,7 +255,7 @@
       '  color: #14171C;',
       '}',
       '.tm-pwa-guide.is-open { display: block; }',
-      '.tm-pwa-guide ol { margin: 5px 0 0; padding-left: 18px; }',
+      '.tm-pwa-guide ol { margin: 4px 0 0; padding-left: 17px; }',
       '.tm-pwa-guide li { margin-bottom: 3px; }',
       '.tm-pwa-actions {',
       '  display: flex;',
@@ -266,7 +275,7 @@
       '  border-radius: 2px;',
       '  font-family: inherit;',
       '  font-size: 12px;',
-      '  font-weight: 600;',
+      '  font-weight: 700;',
       '  letter-spacing: 0.05em;',
       '  text-transform: uppercase;',
       '  cursor: pointer;',
@@ -289,14 +298,20 @@
       '.tm-pwa-btn-later:hover { background: #F7F5F0; color: #14171C; }',
       '@media (max-width: 640px) {',
       '  #tmPwaRoot {',
-      '    left: 14px;',
-      '    right: 14px;',
+      '    left: 12px;',
+      '    right: 12px;',
       '    width: auto;',
-      '    bottom: calc(14px + env(safe-area-inset-bottom, 0px));',
+      '    bottom: calc(12px + env(safe-area-inset-bottom, 0px));',
       '  }',
       '  body.tm-has-help #tmPwaRoot {',
-      '    bottom: calc(68px + env(safe-area-inset-bottom, 0px));',
+      '    bottom: calc(64px + env(safe-area-inset-bottom, 0px));',
       '  }',
+      '  .tm-pwa-head { padding: 10px 12px 9px; gap: 10px; }',
+      '  .tm-pwa-icon { width: 36px; height: 36px; }',
+      '  .tm-pwa-title { font-size: 18px; }',
+      '  .tm-pwa-body { padding: 9px 12px 11px; }',
+      '  .tm-pwa-desc { font-size: 12px; margin-bottom: 8px; }',
+      '  .tm-pwa-badges { display: none; }',
       '}',
       '@media (prefers-reduced-motion: reduce) {',
       '  #tmPwaRoot.is-visible { animation: none; }',
@@ -310,23 +325,32 @@
   }
 
   function getDeviceInstructionsHtml() {
-    var platform = detectPlatform();
-    if (platform.isIOS) {
-      if (platform.isCriOS) {
-        return '<strong>Install on iPhone / iPad:</strong><ol><li>Tap the <strong>Share</strong> icon in the top-right address bar.</li><li>Scroll down and tap <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.</li></ol>';
+    var p = detectPlatform();
+    if (p.isInAppWebView) {
+      if (p.isIOS) {
+        return '<strong>Open in Safari to Download App:</strong><ol><li>Tap the <strong>Safari</strong> compass or <strong>Share &rarr; Open in Safari</strong>.</li><li>In Safari, tap <strong>Share (&uarr;) &rarr; Add to Home Screen</strong>.</li></ol>';
       }
-      return '<strong>Install on iPhone / iPad Safari:</strong><ol><li>Tap the <strong>Share</strong> icon at the bottom (or top) bar.</li><li>Tap <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong> to install TripMozy.</li></ol>';
+      return '<strong>Open in Chrome to Download App:</strong><ol><li>Tap the top-right menu (<strong>&vellip;</strong>) and choose <strong>Open in Chrome</strong>.</li><li>Tap <strong>Download App</strong> (or Chrome Menu &rarr; <strong>Install app</strong>).</li></ol>';
     }
-    if (platform.isMacSafari) {
-      return '<strong>Install on Mac Safari:</strong><ol><li>Open <strong>File</strong> in the Safari top menu bar.</li><li>Click <strong>Add to Dock</strong> to launch TripMozy as a standalone app.</li></ol>';
+    if (p.isIOS) {
+      if (p.isCriOS) {
+        return '<strong>Download on iPhone / iPad:</strong><ol><li>Tap the <strong>Share</strong> icon in the top-right address bar.</li><li>Scroll down and tap <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.</li></ol>';
+      }
+      return '<strong>Download on iPhone / iPad Safari:</strong><ol><li>Tap the <strong>Share</strong> icon at the bottom (or top) bar.</li><li>Tap <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.</li></ol>';
     }
-    if (platform.isAndroid) {
-      return '<strong>Install on Android:</strong><ol><li>Tap your browser menu icon (<strong>&vellip;</strong>) in the corner.</li><li>Tap <strong>Install App</strong> or <strong>Add to Home Screen</strong>.</li></ol>';
+    if (p.isSamsung) {
+      return '<strong>Download on Samsung Internet:</strong><ol><li>Tap the bottom-right <strong>Menu (&equiv;)</strong> icon.</li><li>Tap <strong>Add page to</strong> &rarr; <strong>Home screen</strong>.</li></ol>';
     }
-    if (platform.isFirefox) {
-      return '<strong>Install on Desktop:</strong><ol><li>Open TripMozy in Chrome or Edge on Windows/Mac, or use Firefox Mobile <strong>Menu &rarr; Install</strong> on Android.</li></ol>';
+    if (p.isAndroid) {
+      return '<strong>Download on Android Phone:</strong><ol><li>Tap Chrome menu (<strong>&vellip;</strong>) at the top-right corner.</li><li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong> &rarr; <strong>Install</strong>.</li></ol>';
     }
-    return '<strong>Install on Desktop:</strong><ol><li>Click the <strong>Install</strong> icon inside your browser address bar, or open <strong>Menu (&vellip;) &rarr; Cast, save, and share &rarr; Install TripMozy</strong>.</li></ol>';
+    if (p.isMacSafari) {
+      return '<strong>Download on Mac Safari:</strong><ol><li>Open <strong>File</strong> in the Safari menu bar.</li><li>Click <strong>Add to Dock</strong>.</li></ol>';
+    }
+    if (p.isFirefox) {
+      return '<strong>Download TripMozy App:</strong><ol><li>Use Firefox Mobile <strong>Menu &rarr; Install</strong> on Android, or open TripMozy in Chrome / Edge on Desktop.</li></ol>';
+    }
+    return '<strong>Download on Desktop:</strong><ol><li>Click the <strong>Install</strong> icon inside your browser address bar, or open <strong>Menu (&vellip;) &rarr; Cast, save, and share &rarr; Install TripMozy</strong>.</li></ol>';
   }
 
   function syncButtonCopy() {
@@ -334,7 +358,7 @@
     var installBtnLabel = popupRoot.querySelector('#tmPwaInstallText');
     var guideEl = popupRoot.querySelector('#tmPwaGuide');
     if (installBtnLabel) {
-      installBtnLabel.textContent = deferredPrompt ? 'Download App' : 'Install App';
+      installBtnLabel.textContent = 'Download App';
     }
     if (deferredPrompt && guideEl) {
       guideEl.classList.remove('is-open');
@@ -374,15 +398,15 @@
     root.innerHTML = [
       '<div class="tm-pwa-card" role="dialog" aria-modal="false" aria-labelledby="tmPwaTitle">',
       '  <div class="tm-pwa-head">',
-      '    <img class="tm-pwa-icon" src="/icons/icon-192.png" alt="TripMozy app logo" width="42" height="42">',
+      '    <img class="tm-pwa-icon" src="/icons/icon-192.png" alt="TripMozy app logo" width="40" height="40">',
       '    <div class="tm-pwa-head-text">',
       '      <div class="tm-pwa-kicker">TripMozy App</div>',
-      '      <h3 class="tm-pwa-title" id="tmPwaTitle">Install TripMozy</h3>',
+      '      <h3 class="tm-pwa-title" id="tmPwaTitle">Download TripMozy App</h3>',
       '    </div>',
       '    <button type="button" class="tm-pwa-close" id="tmPwaCloseBtn" aria-label="Close download popup">&times;</button>',
       '  </div>',
       '  <div class="tm-pwa-body">',
-      '    <p class="tm-pwa-desc">Download TripMozy to your home screen or desktop for instant launches with the exact same layout &amp; live features.</p>',
+      '    <p class="tm-pwa-desc">Add TripMozy to your phone or desktop with the exact same live look &amp; features.</p>',
       '    <div class="tm-pwa-badges">',
       '      <span class="tm-pwa-badge">Android</span>',
       '      <span class="tm-pwa-badge">iPhone &amp; iPad</span>',
@@ -396,7 +420,7 @@
       '          <polyline points="7 10 12 15 17 10"></polyline>',
       '          <line x1="12" y1="15" x2="12" y2="3"></line>',
       '        </svg>',
-      '        <span id="tmPwaInstallText">' + (deferredPrompt ? 'Download App' : 'Install App') + '</span>',
+      '        <span id="tmPwaInstallText">Download App</span>',
       '      </button>',
       '      <button type="button" class="tm-pwa-btn-later" id="tmPwaLaterBtn">Not Now</button>',
       '    </div>',
@@ -413,7 +437,7 @@
     var guideEl = document.getElementById('tmPwaGuide');
 
     var dismissHandler = function () {
-      saveDismissed(DISMISS_DAYS_USER);
+      markSessionDismissed();
       hidePopup();
     };
 
@@ -430,12 +454,11 @@
             promptEvt.userChoice
               .then(function (choice) {
                 if (choice && choice.outcome === 'accepted') {
-                  saveDismissed(DISMISS_DAYS_INSTALLED);
-                  hidePopup();
+                  markInstalled();
                 } else {
-                  saveDismissed(DISMISS_DAYS_USER);
-                  hidePopup();
+                  markSessionDismissed();
                 }
+                hidePopup();
               })
               .catch(function () {
                 hidePopup();
@@ -456,13 +479,31 @@
     syncButtonCopy();
   }
 
+  function checkInstalledAndShow() {
+    if (isStandaloneApp() || isDismissedOrInstalled()) return;
+    if (navigator.getInstalledRelatedApps) {
+      try {
+        navigator.getInstalledRelatedApps().then(function (apps) {
+          if (Array.isArray(apps) && apps.length > 0 && !deferredPrompt) {
+            markInstalled();
+            return;
+          }
+          renderPopup();
+          showPopup();
+        }).catch(function () {
+          renderPopup();
+          showPopup();
+        });
+        return;
+      } catch (_) {}
+    }
+    renderPopup();
+    showPopup();
+  }
+
   function schedulePopup() {
-    if (isStandaloneApp() || isDismissed()) return;
-    setTimeout(function () {
-      if (isStandaloneApp() || isDismissed()) return;
-      renderPopup();
-      showPopup();
-    }, SHOW_DELAY_MS);
+    if (isStandaloneApp() || isDismissedOrInstalled()) return;
+    setTimeout(checkInstalledAndShow, SHOW_DELAY_MS);
   }
 
   window.tmShowInstallPopup = function () {

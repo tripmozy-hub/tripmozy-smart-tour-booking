@@ -1,5 +1,5 @@
 /* TripMozy PWA Service Worker — Non-intrusive live behavior + offline app-shell support */
-const CACHE_NAME = 'tripmozy-pwa-v3';
+const CACHE_NAME = 'tripmozy-pwa-v4';
 
 const PRECACHE_ASSETS = [
   '/offline',
