@@ -49,6 +49,7 @@ const { AuthService } = require('./src/auth/auth-service');
 const { applySecurityHeaders } = require('./src/security/headers');
 const { rateLimiter } = require('./src/security/rate-limiter');
 const { generateReceiptPdfBuffer, buildReceiptModel } = require('./src/receipt/pdf-receipt-generator');
+const { getReleaseInfo, renderManifestJson, renderServiceWorkerJs } = require('./src/pwa/pwa-assets');
 
 const PORT = process.env.PORT || 8080;
 let DB_PATH = process.env.DATABASE_FILE || path.join(__dirname, 'tripmozy.db');
@@ -166,7 +167,7 @@ const appHandler = async (req, res) => {
     return;
   }
 
-  const needsRemoteDbSync = remoteSync.isEnabled() && (pathname.startsWith('/api/') || pathname === '/action' || pathname === '/health');
+  const needsRemoteDbSync = remoteSync.isEnabled() && ((pathname.startsWith('/api/') && pathname !== '/api/pwa-version') || pathname === '/action' || pathname === '/health');
   let responseDone = null;
   if (needsRemoteDbSync) {
     let resolveResponseDone;
@@ -633,6 +634,34 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   if (pathname === '/health' && method === 'GET') {
     const metrics = adminService.getOperationalMetrics(systemAdminContext);
     sendJson(200, { status: 'healthy', version: '1.0.0', metrics, dbSync: remoteSync.getStatus() });
+    return;
+  }
+
+  if (pathname === '/api/pwa-version' && method === 'GET') {
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate'
+    });
+    res.end(JSON.stringify(getReleaseInfo()));
+    return;
+  }
+
+  if (pathname === '/sw.js' && method === 'GET') {
+    res.writeHead(200, {
+      'Content-Type': 'application/javascript; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Service-Worker-Allowed': '/'
+    });
+    res.end(renderServiceWorkerJs());
+    return;
+  }
+
+  if (pathname === '/manifest.webmanifest' && method === 'GET') {
+    res.writeHead(200, {
+      'Content-Type': 'application/manifest+json; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate'
+    });
+    res.end(renderManifestJson());
     return;
   }
 
@@ -1904,11 +1933,8 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       '.woff2': 'font/woff2'
     };
     const respHeaders = { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' };
-    if (staticFile === 'sw.js') {
-      respHeaders['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-      respHeaders['Service-Worker-Allowed'] = '/';
-    } else if (staticFile === 'manifest.webmanifest') {
-      respHeaders['Cache-Control'] = 'no-cache';
+    if (ext === '.html' || staticFile.startsWith('assets/')) {
+      respHeaders['Cache-Control'] = 'no-cache, must-revalidate';
     }
     res.writeHead(200, respHeaders);
     fs.createReadStream(resolvedPath).pipe(res);

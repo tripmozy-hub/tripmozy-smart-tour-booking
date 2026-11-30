@@ -26,17 +26,25 @@
       "source": "/manifest.webmanifest",
       "headers": [
         { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
-        { "key": "Cache-Control", "value": "no-cache" }
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
       ]
     },
     {
-      "source": "/assets/tripmozy-pwa.js",
+      "source": "/assets/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }
+        { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/(.*\\.html)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
       ]
     }
   ],
   "rewrites": [
+    { "source": "/sw.js", "destination": "/api/index.js?__url=/sw.js" },
+    { "source": "/manifest.webmanifest", "destination": "/api/index.js?__url=/manifest.webmanifest" },
     { "source": "/", "destination": "/index.html" },
     { "source": "/smart-tour-booking", "destination": "/smart-tour-booking.html" },
     { "source": "/smart-hotel-booking", "destination": "/smart-tour-booking.html" },

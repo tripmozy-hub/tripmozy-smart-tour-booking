@@ -1,4 +1,4 @@
-/* TripMozy Universal PWA Registration & Cross-Device Download App Popup */
+/* TripMozy Universal Auto-Updating PWA Engine & Cross-Device Download App Popup */
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (window.__tmPwaLoaded) return;
@@ -7,14 +7,30 @@
   var SESSION_DISMISS_KEY = 'tm_pwa_dismissed_session';
   var INSTALLED_KEY = 'tm_pwa_installed_v1';
   var LEGACY_DISMISS_KEY = 'tm_pwa_dismissed_until';
+  var RELOADED_VER_KEY = 'tm_pwa_reloaded_for_ver';
+  var RUNNING_VER_KEY = 'tm_pwa_running_ver';
   var SHOW_DELAY_MS = 750;
+  var MIN_UPDATE_CHECK_MS = 15000;
+  var PERIODIC_UPDATE_CHECK_MS = 120000;
 
   var deferredPrompt = null;
   var popupRoot = null;
+  var updateBannerRoot = null;
   var swRegistration = null;
+  var initialControllerPresent = Boolean(
+    typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller
+  );
+  var currentRunningVersion = null;
+  var hasDirtyFormInteraction = false;
+  var lastUpdateCheckAt = 0;
+  var reloadScheduled = false;
 
   try {
     window.localStorage.removeItem(LEGACY_DISMISS_KEY);
+  } catch (_) {}
+
+  try {
+    currentRunningVersion = window.sessionStorage.getItem(RUNNING_VER_KEY) || null;
   } catch (_) {}
 
   function isStandaloneApp() {
@@ -62,6 +78,159 @@
     } catch (_) {}
   }
 
+  function trackUserActivity() {
+    document.addEventListener('input', function (e) {
+      if (e && e.isTrusted) {
+        hasDirtyFormInteraction = true;
+      }
+    }, { passive: true, capture: true });
+    document.addEventListener('change', function (e) {
+      if (e && e.isTrusted) {
+        hasDirtyFormInteraction = true;
+      }
+    }, { passive: true, capture: true });
+  }
+
+  function isUserBusyInModalOrInput() {
+    try {
+      var active = document.activeElement;
+      if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) {
+        return true;
+      }
+      var busyModalIds = [
+        'checkoutModal',
+        'demoGatewayModal',
+        'cancelModal',
+        'receiptViewerModal',
+        'quoteModal',
+        'rejectModal',
+        'editProfileModal',
+        'resetPasswordModal',
+        'tourModal'
+      ];
+      for (var i = 0; i < busyModalIds.length; i++) {
+        var el = document.getElementById(busyModalIds[i]);
+        if (!el) continue;
+        var st = window.getComputedStyle(el);
+        if (!el.classList.contains('hidden') && st.display !== 'none' && st.visibility !== 'hidden') {
+          return true;
+        }
+      }
+      return hasDirtyFormInteraction;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clearStaleCaches() {
+    if (!('caches' in window)) return Promise.resolve();
+    return caches.keys()
+      .then(function (keys) {
+        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      })
+      .catch(function () {});
+  }
+
+  function showUpdateToast(version) {
+    if (!document.body || document.getElementById('tmUpdateBanner')) return;
+    injectStyles();
+    var banner = document.createElement('div');
+    banner.id = 'tmUpdateBanner';
+    banner.setAttribute('role', 'status');
+    banner.innerHTML = [
+      '<div class="tm-upd-card">',
+      '  <img class="tm-upd-icon" src="/icons/icon-192.png" alt="TripMozy" width="28" height="28">',
+      '  <div class="tm-upd-text">',
+      '    <strong>New TripMozy Update Ready</strong>',
+      '    <span>Refresh to load the latest features &amp; live quotes.</span>',
+      '  </div>',
+      '  <button type="button" class="tm-upd-btn" id="tmUpdNowBtn">Update</button>',
+      '  <button type="button" class="tm-upd-close" id="tmUpdCloseBtn" aria-label="Dismiss update notice">&times;</button>',
+      '</div>'
+    ].join('\n');
+    document.body.appendChild(banner);
+    updateBannerRoot = banner;
+
+    var btn = document.getElementById('tmUpdNowBtn');
+    var close = document.getElementById('tmUpdCloseBtn');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        if (version) {
+          try { window.sessionStorage.setItem(RELOADED_VER_KEY, String(version)); } catch (_) {}
+          try { window.sessionStorage.setItem(RUNNING_VER_KEY, String(version)); } catch (_) {}
+        }
+        clearStaleCaches().finally(function () {
+          window.location.reload();
+        });
+      });
+    }
+    if (close) {
+      close.addEventListener('click', function () {
+        banner.remove();
+      });
+    }
+  }
+
+  function applyLiveUpdate(targetVersion) {
+    if (reloadScheduled) return;
+    var verStr = String(targetVersion || Date.now());
+    try {
+      if (window.sessionStorage.getItem(RELOADED_VER_KEY) === verStr) return;
+    } catch (_) {}
+
+    if (isUserBusyInModalOrInput()) {
+      showUpdateToast(verStr);
+      return;
+    }
+
+    reloadScheduled = true;
+    try { window.sessionStorage.setItem(RELOADED_VER_KEY, verStr); } catch (_) {}
+    try { window.sessionStorage.setItem(RUNNING_VER_KEY, verStr); } catch (_) {}
+
+    clearStaleCaches().finally(function () {
+      window.location.reload();
+    });
+  }
+
+  function activateWaitingWorker(worker) {
+    if (!worker) return;
+    try {
+      worker.postMessage({ type: 'SKIP_WAITING' });
+    } catch (_) {}
+  }
+
+  function checkForAppUpdate(force) {
+    var now = Date.now();
+    if (!force && now - lastUpdateCheckAt < MIN_UPDATE_CHECK_MS) return;
+    lastUpdateCheckAt = now;
+
+    if (swRegistration && typeof swRegistration.update === 'function') {
+      try {
+        swRegistration.update().catch(function () {});
+      } catch (_) {}
+    }
+
+    try {
+      fetch('/api/pwa-version?t=' + now, { cache: 'no-store' })
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !data.version) return;
+          if (!currentRunningVersion) {
+            currentRunningVersion = data.version;
+            try { window.sessionStorage.setItem(RUNNING_VER_KEY, data.version); } catch (_) {}
+            return;
+          }
+          if (data.version !== currentRunningVersion) {
+            if (swRegistration && swRegistration.waiting) {
+              activateWaitingWorker(swRegistration.waiting);
+            }
+            applyLiveUpdate(data.version);
+          }
+        })
+        .catch(function () {});
+    } catch (_) {}
+  }
+
   function detectPlatform() {
     var ua = (navigator.userAgent || '').toLowerCase();
     var isIpadTouch =
@@ -93,7 +262,10 @@
   }
 
   function registerServiceWorker() {
-    if (!('serviceWorker' in navigator)) return;
+    if (!('serviceWorker' in navigator)) {
+      checkForAppUpdate(true);
+      return;
+    }
     var isLocal =
       window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1' ||
@@ -101,25 +273,72 @@
     if (window.location.protocol !== 'https:' && !isLocal) return;
 
     try {
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!initialControllerPresent) {
+          initialControllerPresent = true;
+          return;
+        }
+        applyLiveUpdate(currentRunningVersion || ('sw-' + Date.now()));
+      });
+
+      navigator.serviceWorker.addEventListener('message', function (event) {
+        if (event && event.data && event.data.type === 'TM_PWA_UPDATED') {
+          if (event.data.version && currentRunningVersion && event.data.version !== currentRunningVersion) {
+            applyLiveUpdate(event.data.version);
+          }
+        }
+      });
+
       navigator.serviceWorker
-        .register('/sw.js', { scope: '/' })
+        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
         .then(function (reg) {
           swRegistration = reg;
-          if (reg && typeof reg.update === 'function') {
-            setTimeout(function () {
-              try { reg.update(); } catch (_) {}
-            }, 4000);
+          if (reg.waiting) {
+            activateWaitingWorker(reg.waiting);
           }
+          reg.addEventListener('updatefound', function () {
+            var newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', function () {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                activateWaitingWorker(newWorker);
+              }
+            });
+          });
+          setTimeout(function () { checkForAppUpdate(true); }, 1000);
         })
         .catch(function () {});
     } catch (_) {}
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        checkForAppUpdate(false);
+      }
+    });
+    window.addEventListener('pageshow', function (e) {
+      if (e && e.persisted) {
+        checkForAppUpdate(true);
+      } else {
+        checkForAppUpdate(false);
+      }
+    });
+    window.addEventListener('focus', function () {
+      checkForAppUpdate(false);
+    });
+    window.addEventListener('online', function () {
+      checkForAppUpdate(true);
+    });
+    setInterval(function () {
+      if (document.visibilityState === 'visible') {
+        checkForAppUpdate(false);
+      }
+    }, PERIODIC_UPDATE_CHECK_MS);
   }
 
   // Capture Chrome / Android / Edge native install event as early as possible
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredPrompt = e;
-    // If browser fires beforeinstallprompt again, the app is not currently installed
     clearInstalledMark();
     syncButtonCopy();
     if (!isStandaloneApp() && !isDismissedOrInstalled() && document.body) {
@@ -296,6 +515,31 @@
       '  white-space: nowrap;',
       '}',
       '.tm-pwa-btn-later:hover { background: #F7F5F0; color: #14171C; }',
+      '#tmUpdateBanner {',
+      '  position: fixed;',
+      '  top: calc(14px + env(safe-area-inset-top, 0px));',
+      '  left: 50%;',
+      '  transform: translateX(-50%);',
+      '  z-index: 9800;',
+      '  width: min(420px, calc(100vw - 24px));',
+      '  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
+      '}',
+      '.tm-upd-card {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 10px;',
+      '  padding: 10px 12px;',
+      '  background: #14171C;',
+      '  color: #F7F5F0;',
+      '  border: 1px solid #9E6B30;',
+      '  border-radius: 3px;',
+      '  box-shadow: 0 14px 36px rgba(17, 19, 23, 0.35);',
+      '}',
+      '.tm-upd-icon { width: 28px; height: 28px; border-radius: 6px; background: #FFFFFF; padding: 2px; flex-shrink: 0; }',
+      '.tm-upd-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 11.5px; color: #D1D5DB; }',
+      '.tm-upd-text strong { font-size: 12.5px; color: #FFFFFF; }',
+      '.tm-upd-btn { background: #9E6B30; color: #FFFFFF; border: none; border-radius: 2px; padding: 7px 11px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; white-space: nowrap; }',
+      '.tm-upd-close { background: transparent; color: #9CA3AF; border: none; font-size: 17px; line-height: 1; padding: 4px; cursor: pointer; }',
       '@media (max-width: 640px) {',
       '  #tmPwaRoot {',
       '    left: 12px;',
@@ -318,7 +562,7 @@
       '  .tm-pwa-btn-install { transition: none; }',
       '}',
       '@media print {',
-      '  #tmPwaRoot { display: none !important; }',
+      '  #tmPwaRoot, #tmUpdateBanner { display: none !important; }',
       '}'
     ].join('\n');
     document.head.appendChild(style);
@@ -511,6 +755,11 @@
     showPopup();
   };
 
+  window.tmCheckForAppUpdate = function () {
+    checkForAppUpdate(true);
+  };
+
+  trackUserActivity();
   registerServiceWorker();
 
   if (document.readyState === 'loading') {
