@@ -99,11 +99,43 @@
     <img class="offline-logo" src="/images/tripmozy-logo.png" alt="TripMozy logo">
     <div class="offline-kicker">TripMozy App</div>
     <h1>Connection Unavailable</h1>
-    <p>Your device is currently offline. Reconnect to browse tour circuits, review live operator quotes, and manage bookings.</p>
+    <p id="offlineDesc">Your device is currently offline. Reconnect to browse tour circuits, review live operator quotes, and manage bookings.</p>
     <div class="offline-actions">
-      <button type="button" class="btn-primary" onclick="window.location.reload()">Retry Connection</button>
+      <button type="button" class="btn-primary" id="retryBtn">Retry Connection</button>
       <a href="/" class="btn-secondary">Back Home</a>
     </div>
   </main>
+  <script>
+    (function () {
+      var btn = document.getElementById('retryBtn');
+      var desc = document.getElementById('offlineDesc');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Checking...';
+        var onDedicatedOfflineRoute = /^\/offline(\.html)?\/?$/i.test(window.location.pathname || '');
+        fetch('/health', { cache: 'no-store' })
+          .then(function (res) {
+            if (res && res.ok) {
+              if (onDedicatedOfflineRoute) {
+                window.location.replace('/');
+              } else {
+                window.location.reload();
+              }
+            } else {
+              throw new Error('Offline');
+            }
+          })
+          .catch(function () {
+            btn.disabled = false;
+            btn.textContent = orig;
+            if (desc) {
+              desc.textContent = 'Still offline. Please check your internet connection and tap Retry Connection again.';
+            }
+          });
+      });
+    })();
+  </script>
 </body>
 </html>
