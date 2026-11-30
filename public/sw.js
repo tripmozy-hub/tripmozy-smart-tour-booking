@@ -1,5 +1,5 @@
 /* TripMozy PWA Service Worker — Non-intrusive live behavior + offline app-shell support */
-const CACHE_NAME = 'tripmozy-pwa-v2';
+const CACHE_NAME = 'tripmozy-pwa-v3';
 
 const PRECACHE_ASSETS = [
   '/offline',
@@ -31,7 +31,7 @@ const INLINE_OFFLINE_HTML = `<!DOCTYPE html>
 </head>
 <body>
   <div class="card">
-    <img class="logo" src="/images/tripmozy-logo.png" alt="TripMozy">
+    <img class="logo" src="/icons/icon-192.png" alt="TripMozy">
     <h1>You Are Offline</h1>
     <p id="tmOfflineMsg">Reconnect to the internet to commission new journeys, inspect live partner quotes, or complete escrow payments.</p>
     <button type="button" onclick="(function(b){b.disabled=true;b.textContent='Checking...';fetch('/health',{cache:'no-store'}).then(function(r){if(r&&r.ok){if(/^\\/offline(\\.html)?\\/?$/i.test(location.pathname)){location.replace('/');}else{location.reload();}}else{throw 0;}}).catch(function(){b.disabled=false;b.textContent='Try Again';var m=document.getElementById('tmOfflineMsg');if(m)m.textContent='Still offline. Please check your connection and try again.';});})(this)">Try Again</button>

@@ -374,7 +374,7 @@
     root.innerHTML = [
       '<div class="tm-pwa-card" role="dialog" aria-modal="false" aria-labelledby="tmPwaTitle">',
       '  <div class="tm-pwa-head">',
-      '    <img class="tm-pwa-icon" src="/images/tripmozy-logo.png" alt="TripMozy logo" width="42" height="42">',
+      '    <img class="tm-pwa-icon" src="/icons/icon-192.png" alt="TripMozy app logo" width="42" height="42">',
       '    <div class="tm-pwa-head-text">',
       '      <div class="tm-pwa-kicker">TripMozy App</div>',
       '      <h3 class="tm-pwa-title" id="tmPwaTitle">Install TripMozy</h3>',
