@@ -60,6 +60,7 @@ async function main() {
     assert.ok(html.includes('/api/auth/me?portal=vendor'), 'Dashboard must resolve isolated vendor portal session');
     assert.ok(html.includes('tm_vendor_session_token'), 'Dashboard must read isolated vendor session token');
     assert.ok(!html.includes('Operator Sign In'), 'Dashboard must not show Operator Sign In button');
+    assert.ok(!html.includes('refresh-chip') && !html.includes('Live Sync Active (4s)'), 'Dashboard must not render Live Sync chip');
     assert.ok(html.includes('Sign Out'), 'Dashboard must preserve Sign Out action');
 
     // 2. Unauthenticated /api/vendor/list exposes no operator directory

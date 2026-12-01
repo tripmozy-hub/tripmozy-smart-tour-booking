@@ -167,35 +167,6 @@
       max-width: 190px;
     }
 
-    .refresh-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 11px;
-      border-radius: var(--radius-sm);
-      background: rgba(27, 94, 68, 0.18);
-      border: 1px solid rgba(134, 239, 172, 0.25);
-      color: #A7F3D0;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .pulse {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #34D399;
-      animation: livePulse 2s ease-in-out infinite;
-    }
-
-    @keyframes livePulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
-    }
-
     .vendor-identity-block {
       display: flex;
       flex-direction: column;
@@ -870,10 +841,6 @@
         <select id="vendorPicker" onchange="switchVendor(this.value)">
           <option value="">Loading operators...</option>
         </select>
-      </div>
-      <div class="refresh-chip" onclick="loadDashboard()" title="Click to refresh incoming requests immediately">
-        <div class="pulse"></div>
-        <span id="countdown">Live Sync (4s)</span>
       </div>
       <div class="vendor-identity-block">
         <div class="vendor-name-display" id="vendorName">Loading...</div>
@@ -1749,11 +1716,6 @@ function showToast(msg, type) {
 function startAutoRefresh() {
   if (autoTimer) clearInterval(autoTimer);
   autoTimer = setInterval(() => loadDashboard(true), 4000);
-  resetCountdown();
-}
-function resetCountdown() {
-  const el = document.getElementById('countdown');
-  if (el) el.textContent = 'Live Sync Active (4s)';
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
