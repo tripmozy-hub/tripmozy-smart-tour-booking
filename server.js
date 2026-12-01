@@ -719,11 +719,14 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   }
 
   if (pathname === '/manifest.webmanifest' && method === 'GET') {
+    const reqProto = (req.headers['x-forwarded-proto'] || (req.socket && req.socket.encrypted ? 'https' : 'http')).split(',')[0].trim();
+    const reqHost = (req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const manifestOrigin = reqHost ? `${reqProto}://${reqHost}` : '';
     res.writeHead(200, {
       'Content-Type': 'application/manifest+json; charset=utf-8',
       'Cache-Control': 'no-cache, no-store, must-revalidate'
     });
-    res.end(renderManifestJson());
+    res.end(renderManifestJson(manifestOrigin));
     return;
   }
 

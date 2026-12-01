@@ -79,8 +79,12 @@ function getReleaseInfo() {
   };
 }
 
-function renderManifestJson() {
+function renderManifestJson(origin) {
   const iv = encodeURIComponent(RELEASE.iconVersion);
+  const cleanOrigin = (origin && typeof origin === 'string') ? origin.replace(/\/+$/, '') : '';
+  const relatedApps = cleanOrigin
+    ? [{ platform: 'webapp', url: `${cleanOrigin}/manifest.webmanifest` }]
+    : [];
   return JSON.stringify({
     id: '/',
     name: 'TripMozy — Private India Journeys & Direct Tour Commissioning',
@@ -97,6 +101,7 @@ function renderManifestJson() {
     dir: 'ltr',
     categories: ['travel', 'lifestyle'],
     prefer_related_applications: false,
+    related_applications: relatedApps,
     icons: [
       {
         src: `/icons/icon-96.png?v=${iv}`,
