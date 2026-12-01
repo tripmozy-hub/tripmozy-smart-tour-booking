@@ -2052,6 +2052,7 @@ if (require.main === module) {
 // Attach helpers to appHandler function so it can be called directly as a function OR accessed as an object
 appHandler.server = server;
 appHandler.db = db;
+appHandler.notifService = notifService;
 appHandler.remoteSync = remoteSync;
 appHandler.appHandler = appHandler;
 

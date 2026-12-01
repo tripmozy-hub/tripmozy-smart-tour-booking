@@ -16,6 +16,13 @@ class NotificationService {
     this.db = db;
     this.config = {
       isProduction: config.isProduction || false,
+      disableLiveNotifications: Boolean(
+        config.disableLiveNotifications ||
+        process.env.DISABLE_LIVE_NOTIFICATIONS === 'true' ||
+        process.env.PAUSE_FAKE_REQUESTS === 'true' ||
+        process.env.NODE_ENV === 'test' ||
+        process.env.NODE_TEST_CONTEXT
+      ),
       whatsappToken: config.whatsappToken || process.env.WHATSAPP_ACCESS_TOKEN || null,
       whatsappPhoneId: config.whatsappPhoneId || process.env.WHATSAPP_PHONE_NUMBER_ID || null,
       whatsappSecret: config.whatsappSecret || process.env.WHATSAPP_APP_SECRET || 'tripmozy_dev_secret',
@@ -35,6 +42,18 @@ class NotificationService {
     };
     this.mockLogs = [];
     this.pendingDispatches = [];
+  }
+
+  // Returns true when live outbound notifications (email/SMS/WhatsApp) are paused (e.g. test runs)
+  isLiveDispatchPaused() {
+    return Boolean(
+      this.config.disableLiveNotifications ||
+      process.env.DISABLE_LIVE_NOTIFICATIONS === 'true' ||
+      process.env.PAUSE_FAKE_REQUESTS === 'true' ||
+      process.env.NODE_ENV === 'test' ||
+      process.env.NODE_TEST_CONTEXT ||
+      (Array.isArray(process.execArgv) && process.execArgv.includes('--test'))
+    );
   }
 
   // Check if a real telecom SMS gateway is configured
@@ -863,6 +882,10 @@ class NotificationService {
 
   // Live Meta WhatsApp Cloud API Dispatch
   async sendLiveWhatsAppMessage(destination, text) {
+    if (this.isLiveDispatchPaused()) {
+      console.log(`[TripMozy Notification Paused] Suppressed live WhatsApp dispatch to ${destination}`);
+      return { success: true, paused: true, mocked: true };
+    }
     if (!this.config.whatsappToken || !this.config.whatsappPhoneId) return null;
     try {
       const cleanPhone = destination.replace(/\D/g, '');
@@ -890,6 +913,10 @@ class NotificationService {
 
   // Live SMS Dispatch (Fast2SMS, Twilio, Custom HTTP Gateway, or Carrier Dispatch)
   async sendLiveSmsMessage(destination, smsText, otpCode = null) {
+    if (this.isLiveDispatchPaused()) {
+      console.log(`[TripMozy Notification Paused] Suppressed live SMS dispatch to ${destination}`);
+      return { success: true, paused: true, mocked: true };
+    }
     const cleanDigits = destination.replace(/\D/g, '').slice(-10);
     const intlPhone = destination.startsWith('+') ? destination : (destination.length === 10 ? `+91${destination}` : `+${destination.replace(/\D/g, '')}`);
 
@@ -1044,6 +1071,10 @@ class NotificationService {
 
   // Live Email Dispatch (Nodemailer Gmail SMTP, Fallback TLS SMTP, or Resend API)
   async sendLiveEmailMessage(destination, subject, htmlContent) {
+    if (this.isLiveDispatchPaused()) {
+      console.log(`[TripMozy Notification Paused] Suppressed live email dispatch to ${destination}`);
+      return { success: true, paused: true, mocked: true };
+    }
     const user = this.config.gmailUser || 'tripmozy@gmail.com';
     const rawPass = this.config.gmailAppPassword || 'hiul rjbe mftg novo';
     const pass = (rawPass || '').replace(/\s+/g, '');
@@ -1218,8 +1249,14 @@ class NotificationService {
         }
       }
 
-      // In production, do not silently pretend mock delivered
-      if (this.config.isProduction && isMock && channel !== 'in_app' && channel !== 'sms') {
+      const paused = this.isLiveDispatchPaused();
+      if (paused) {
+        isMock = true;
+        providerMessageId = `mock_paused_${channel}_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+      }
+
+      // In production, do not silently pretend mock delivered (unless explicitly paused)
+      if (!paused && this.config.isProduction && isMock && channel !== 'in_app' && channel !== 'sms') {
         throw new Error(`Production error: Live credentials not configured for channel '${channel}'`);
       }
 
@@ -1270,7 +1307,9 @@ class NotificationService {
     });
 
     // Dispatch over network (SMS, Email, or WhatsApp)
-    if (channel === 'sms') {
+    if (this.isLiveDispatchPaused()) {
+      console.log(`[TripMozy Notification Paused] Suppressed live ${channel} dispatch to ${destination} (${templateCode})`);
+    } else if (channel === 'sms') {
       const smsText = this.generateSmsText(templateCode, payload);
       const p = this.sendLiveSmsMessage(destination, smsText, payload.otpCode).then((smsRes) => {
         try {

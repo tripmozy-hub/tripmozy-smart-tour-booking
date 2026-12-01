@@ -1,18 +1,34 @@
 const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const assert = require('assert');
 
 // Require server or spawn
 const { spawn } = require('child_process');
 
 async function main() {
+  const repoRoot = path.resolve(__dirname, '..');
+  const tmpDbPath = path.join(os.tmpdir(), `tripmozy-e2e-test-${Date.now()}.db`);
+  fs.copyFileSync(path.join(repoRoot, 'tripmozy.db'), tmpDbPath);
+
   const serverProcess = spawn('node', ['server.js'], {
-    cwd: __dirname + '/..',
-    env: { ...process.env, PORT: '8099', PAYMENT_GATEWAY_PAUSED: 'true', DISABLE_REMOTE_SYNC: 'true' },
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      PORT: '8099',
+      PAYMENT_GATEWAY_PAUSED: 'true',
+      DISABLE_REMOTE_SYNC: 'true',
+      DISABLE_LIVE_NOTIFICATIONS: 'true',
+      NODE_ENV: 'test',
+      DATABASE_FILE: tmpDbPath
+    },
     stdio: 'pipe'
   });
 
+  let serverStdout = '';
   serverProcess.stdout.on('data', (d) => {
-    // console.log('[Server stdout]', d.toString());
+    serverStdout += d.toString();
   });
   serverProcess.stderr.on('data', (d) => {
     console.error('[Server stderr]', d.toString());
@@ -150,9 +166,13 @@ async function main() {
     assert.strictEqual(bookedRow.guest_email, 'rohit.sharma@example.com');
     console.log('HTTP Vendor Dashboard Contact unmasked verified! Name:', bookedRow.guest_name, 'Phone:', bookedRow.guest_phone);
 
+    assert.ok(!serverStdout.includes('Sending live email'), 'Test run must suppress live emails');
+    assert.ok(!serverStdout.includes('Sending live SMS'), 'Test run must suppress live SMS');
     console.log('ALL HTTP END-TO-END TESTS PASSED SUCCESSFULLY!');
   } finally {
     serverProcess.kill('SIGTERM');
+    await new Promise(r => setTimeout(r, 150));
+    try { fs.unlinkSync(tmpDbPath); } catch (_) {}
   }
 }
 

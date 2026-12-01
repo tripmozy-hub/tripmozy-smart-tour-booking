@@ -1,6 +1,17 @@
 process.env.DISABLE_REMOTE_SYNC = 'true';
+process.env.DISABLE_LIVE_NOTIFICATIONS = 'true';
+process.env.NODE_ENV = 'test';
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const http = require('node:http');
 const assert = require('node:assert');
+
+const repoRoot = path.resolve(__dirname, '..');
+const tmpDbPath = path.join(os.tmpdir(), `tripmozy-customer-iso-test-${Date.now()}.db`);
+fs.copyFileSync(path.join(repoRoot, 'tripmozy.db'), tmpDbPath);
+process.env.DATABASE_FILE = tmpDbPath;
+
 const app = require('../server');
 
 async function main() {
@@ -102,9 +113,17 @@ async function main() {
     const myB0 = await myB0Res.json();
     assert.strictEqual(myB0.requests.length, 0, 'Traveler B must never see Traveler A requests');
 
+    // Confirm live outbound email/SMS/WhatsApp dispatches were paused during test execution
+    const notifRows = app.db.query("SELECT channel, status, provider_message_id FROM notifications ORDER BY rowid DESC LIMIT 10");
+    for (const nr of notifRows) {
+      assert.ok(String(nr.provider_message_id || '').startsWith('mock_'), `Expected mocked notification during test, got ${nr.provider_message_id}`);
+    }
+    assert.strictEqual(app.notifService.pendingDispatches.length, 0, 'Test run must not queue live outbound SMTP/SMS dispatches');
+
     console.log(`TRAVELER_ISOLATION_TESTS_PASSED reqId=${reqA.id}`);
   } finally {
     srv.close();
+    try { fs.unlinkSync(tmpDbPath); } catch (_) {}
   }
 }
 

@@ -1,4 +1,6 @@
 process.env.DISABLE_REMOTE_SYNC = 'true';
+process.env.DISABLE_LIVE_NOTIFICATIONS = 'true';
+process.env.NODE_ENV = 'test';
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

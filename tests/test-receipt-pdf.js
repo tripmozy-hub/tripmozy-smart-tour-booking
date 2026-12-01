@@ -5,6 +5,8 @@
 const assert = require('node:assert');
 const http = require('node:http');
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 async function requestHttp(method, urlPath, body = null, headers = {}) {
@@ -33,10 +35,26 @@ async function requestHttp(method, urlPath, body = null, headers = {}) {
 }
 
 async function runTests() {
+  const repoRoot = path.resolve(__dirname, '..');
+  const tmpDbPath = path.join(os.tmpdir(), `tripmozy-pdf-test-${Date.now()}.db`);
+  fs.copyFileSync(path.join(repoRoot, 'tripmozy.db'), tmpDbPath);
+
   const serverProcess = spawn('node', ['server.js'], {
-    cwd: __dirname + '/..',
-    env: { ...process.env, PORT: '18089', PAYMENT_GATEWAY_PAUSED: 'true', DISABLE_REMOTE_SYNC: 'true' },
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      PORT: '18089',
+      PAYMENT_GATEWAY_PAUSED: 'true',
+      DISABLE_REMOTE_SYNC: 'true',
+      DISABLE_LIVE_NOTIFICATIONS: 'true',
+      NODE_ENV: 'test',
+      DATABASE_FILE: tmpDbPath
+    },
     stdio: 'pipe'
+  });
+  let serverStdout = '';
+  serverProcess.stdout.on('data', (d) => {
+    serverStdout += d.toString();
   });
   await new Promise(r => setTimeout(r, 1500));
 
@@ -137,9 +155,13 @@ async function runTests() {
       fs.writeFileSync(process.env.SAVE_SAMPLE_PDF_PATH, dlPdfRes.buffer);
     }
 
+    assert.ok(!serverStdout.includes('Sending live email'), 'Test run must suppress live emails');
+    assert.ok(!serverStdout.includes('Sending live SMS'), 'Test run must suppress live SMS');
     console.log('PDF RECEIPT TESTS PASSED!', jsonPayload.receipt.invoiceNumber, 'size=' + dlPdfRes.buffer.length + 'B');
   } finally {
     serverProcess.kill();
+    await new Promise(r => setTimeout(r, 150));
+    try { fs.unlinkSync(tmpDbPath); } catch (_) {}
   }
 }
 
