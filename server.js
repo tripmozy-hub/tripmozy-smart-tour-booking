@@ -270,6 +270,34 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     });
   };
 
+  // Operator-directory & cross-fleet switcher privilege is reserved strictly for amanvishwakarma8016@gmail.com
+  const AMAN_OPERATOR_EMAIL = 'amanvishwakarma8016@gmail.com';
+
+  const getAuthenticatedVendorSession = () => {
+    const token = getAuthToken();
+    if (!token) return null;
+    try {
+      const session = authService.validateSession(token);
+      if (session && session.authenticated) {
+        if (session.role === 'vendor' && session.vendorId) {
+          vendorService.rehydrateVendorFromSession(session);
+        }
+        return session;
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  const isAmanVendorSession = (session) => {
+    if (!session || !session.authenticated || session.role !== 'vendor') return false;
+    const sessionEmail = (
+      (session.user && session.user.email) ||
+      (session.vendor && session.vendor.contactEmail) ||
+      ''
+    ).trim().toLowerCase();
+    return sessionEmail === AMAN_OPERATOR_EMAIL;
+  };
+
   // Helper to read JSON request body with DoS payload size limits
   const readBody = (callback) => {
     if (req.body !== undefined && req.body !== null) {
@@ -897,7 +925,14 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     readBody((err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON' });
       try {
-        const vendorId = body.vendorId;
+        const session = getAuthenticatedVendorSession();
+        const requestedVendorId = body && body.vendorId ? String(body.vendorId) : null;
+        if (session && session.authenticated && session.role === 'vendor' && !isAmanVendorSession(session)) {
+          if (!session.vendorId || (requestedVendorId && requestedVendorId !== session.vendorId)) {
+            return sendJson(403, { error: 'Access denied: you can only update your own tour operator profile.' });
+          }
+        }
+        const vendorId = requestedVendorId || (session && session.vendorId);
         const updated = authService.updateVendorProfile(vendorId, body);
         sendJson(200, { success: true, vendor: updated });
       } catch (e) {
@@ -1492,18 +1527,33 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   // ROUTING: Vendor API Endpoints
   // --------------------------------------------------------------------------
 
-  // Helper to resolve & cold-start rehydrate an authenticated vendor from HMAC session token
-  const ensureSessionVendorRehydrated = () => {
-    const token = getAuthToken();
-    if (!token) return null;
-    try {
-      const session = authService.validateSession(token);
-      if (session && session.authenticated && session.role === 'vendor' && session.vendorId) {
-        vendorService.rehydrateVendorFromSession(session);
-        return session.vendorId;
+  // Resolve vendor scope for GET /api/vendor/requests and /api/vendor/info.
+  // Non-Aman signed-in operators are strictly pinned to their own vendorId.
+  const resolveScopedVendorId = () => {
+    const session = getAuthenticatedVendorSession();
+    const rawParam = reqUrl.searchParams.get('vendorId');
+    const requestedVendorId = (rawParam && rawParam !== 'null' && rawParam !== 'undefined') ? rawParam : null;
+
+    if (session && session.authenticated && session.role === 'vendor' && !isAmanVendorSession(session)) {
+      if (!session.vendorId) {
+        return { forbidden: true, error: 'No vendor account linked to this session.' };
       }
-    } catch (_) {}
-    return null;
+      if (requestedVendorId && requestedVendorId !== session.vendorId) {
+        return { forbidden: true, error: 'Access denied: you can only view your own tour operator dashboard.' };
+      }
+      return { vendorId: session.vendorId, session };
+    }
+
+    let vendorId = requestedVendorId || ((session && session.role === 'vendor' && session.vendorId) ? session.vendorId : null);
+    if (!vendorId) {
+      const cookieHeader = req.headers['cookie'] || '';
+      const vMatch = cookieHeader.match(/(^|;\s*)tm_vendor_id=([^;]*)/);
+      if (vMatch) vendorId = decodeURIComponent(vMatch[2]);
+    }
+    if (!vendorId || vendorId === 'null' || vendorId === 'undefined') {
+      vendorId = '30913fc5-870f-44a9-a077-99a5bfbd9f6e';
+    }
+    return { vendorId, session };
   };
 
   // POST /api/vendor/rehydrate-requests — Ensure HMAC-signed active tour requests exist on this instance for all active vendors
@@ -1528,19 +1578,11 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
 
   // GET /api/vendor/requests?vendorId=xxx  — List all incoming requests for a vendor
   if (pathname === '/api/vendor/requests' && method === 'GET') {
-    const sessionVendorId = ensureSessionVendorRehydrated();
-    let vendorId = reqUrl.searchParams.get('vendorId');
-    if (!vendorId || vendorId === 'null' || vendorId === 'undefined') {
-      vendorId = sessionVendorId;
+    const scope = resolveScopedVendorId();
+    if (scope.forbidden) {
+      return sendJson(403, { error: scope.error });
     }
-    if (!vendorId || vendorId === 'null' || vendorId === 'undefined') {
-      const cookieHeader = req.headers['cookie'] || '';
-      const vMatch = cookieHeader.match(/(^|;\s*)tm_vendor_id=([^;]*)/);
-      if (vMatch) vendorId = decodeURIComponent(vMatch[2]);
-    }
-    if (!vendorId || vendorId === 'null' || vendorId === 'undefined') {
-      vendorId = '30913fc5-870f-44a9-a077-99a5bfbd9f6e';
-    }
+    const vendorId = scope.vendorId;
     try {
       const requests = vendorService.getIncomingRequests(vendorId, null);
       const enriched = requests.map(r => {
@@ -1572,19 +1614,11 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
 
   // GET /api/vendor/info?vendorId=xxx  — Get vendor and property info
   if (pathname === '/api/vendor/info' && method === 'GET') {
-    const sessionVendorId = ensureSessionVendorRehydrated();
-    let vendorId = reqUrl.searchParams.get('vendorId');
-    if (!vendorId || vendorId === 'null' || vendorId === 'undefined') {
-      vendorId = sessionVendorId;
+    const scope = resolveScopedVendorId();
+    if (scope.forbidden) {
+      return sendJson(403, { error: scope.error });
     }
-    if (!vendorId || vendorId === 'null' || vendorId === 'undefined') {
-      const cookieHeader = req.headers['cookie'] || '';
-      const vMatch = cookieHeader.match(/(^|;\s*)tm_vendor_id=([^;]*)/);
-      if (vMatch) vendorId = decodeURIComponent(vMatch[2]);
-    }
-    if (!vendorId || vendorId === 'null' || vendorId === 'undefined') {
-      vendorId = '30913fc5-870f-44a9-a077-99a5bfbd9f6e';
-    }
+    const vendorId = scope.vendorId;
     try {
       let vendor = db.queryOne('SELECT id, business_name, contact_person, contact_email, contact_phone, verification_status, status FROM vendor_accounts WHERE id = ?', [vendorId]);
       if (!vendor) return sendJson(404, { error: 'Vendor not found' });
@@ -1597,19 +1631,30 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
-  // GET /api/vendor/list  — List all vendors (for dashboard login/selection)
+  // GET /api/vendor/list  — Full active operator switcher is restricted exclusively to amanvishwakarma8016@gmail.com
   if (pathname === '/api/vendor/list' && method === 'GET') {
-    ensureSessionVendorRehydrated();
+    const session = getAuthenticatedVendorSession();
     try {
-      const vendors = db.query(`
-        SELECT id, business_name, contact_person, verification_status, status 
-        FROM vendor_accounts 
-        WHERE LOWER(TRIM(status)) = 'active'
-        ORDER BY 
-          CASE WHEN id = '2f9816f8-f5e9-4f65-bee1-4b378133da81' THEN 0 ELSE 1 END,
-          business_name ASC
-      `);
-      sendJson(200, { success: true, vendors });
+      if (isAmanVendorSession(session)) {
+        const vendors = db.query(`
+          SELECT id, business_name, contact_person, verification_status, status 
+          FROM vendor_accounts 
+          WHERE LOWER(TRIM(status)) = 'active'
+          ORDER BY 
+            CASE WHEN id = '2f9816f8-f5e9-4f65-bee1-4b378133da81' THEN 0 ELSE 1 END,
+            business_name ASC
+        `);
+        return sendJson(200, { success: true, canSwitchVendors: true, vendors });
+      }
+      if (session && session.authenticated && session.role === 'vendor' && session.vendorId) {
+        const ownVendor = db.queryOne(`
+          SELECT id, business_name, contact_person, verification_status, status
+          FROM vendor_accounts
+          WHERE id = ? AND LOWER(TRIM(status)) = 'active'
+        `, [session.vendorId]);
+        return sendJson(200, { success: true, canSwitchVendors: false, vendors: ownVendor ? [ownVendor] : [] });
+      }
+      sendJson(200, { success: true, canSwitchVendors: false, vendors: [] });
     } catch (e) {
       sendJson(400, { error: e.message });
     }

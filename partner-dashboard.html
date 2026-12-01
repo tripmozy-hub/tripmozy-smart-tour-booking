@@ -865,7 +865,7 @@
       <div class="brand-badge">Dispatch Desk</div>
     </a>
     <div class="header-right">
-      <div class="fleet-picker-wrap">
+      <div class="fleet-picker-wrap" id="fleetPickerWrap" style="display:none;">
         <label for="vendorPicker" class="fleet-label">Fleet</label>
         <select id="vendorPicker" onchange="switchVendor(this.value)">
           <option value="">Loading operators...</option>
@@ -971,8 +971,9 @@
 // TripMozy Partner Dashboard — Page-based navigation
 // =============================================================================
 
-let vendorId       = null;
-let allRequests    = [];
+let vendorId        = null;
+let isAmanOperator  = false;
+let allRequests     = [];
 let activePage     = 'pending';   // default → pending only
 let rejectTarget   = null;
 let autoTimer      = null;
@@ -1060,49 +1061,81 @@ async function init() {
   let targetVendorId = params.get('vendorId');
   const authHeaders = getPartnerAuthHeaders();
 
-  // 0. If no vendorId in URL, resolve authenticated session's vendorId FIRST (fixes stale localStorage / vendor_id typo)
-  if (!targetVendorId) {
-    try {
-      const meRes = await fetch('/api/auth/me', { headers: authHeaders });
-      const meData = await meRes.json();
-      const resolvedId = meData.vendorId || meData.vendor_id || (meData.vendor && meData.vendor.id);
-      if (meData.authenticated && meData.role === 'vendor' && resolvedId) {
-        targetVendorId = resolvedId;
-      }
-    } catch (_) {}
+  // 0. Always check the signed-in session first so Fleet switching only appears for amanvishwakarma8016@gmail.com
+  let meData = null;
+  try {
+    const meRes = await fetch('/api/auth/me', { headers: authHeaders });
+    meData = await meRes.json();
+  } catch (_) {}
+
+  const sessionEmail = (
+    (meData && meData.user && meData.user.email) ||
+    (meData && meData.vendor && meData.vendor.contactEmail) ||
+    ''
+  ).trim().toLowerCase();
+  const sessionVendorId = (
+    (meData && (meData.vendorId || meData.vendor_id || (meData.vendor && meData.vendor.id))) ||
+    ''
+  );
+  const isVendorAuth = Boolean(meData && meData.authenticated && meData.role === 'vendor');
+  isAmanOperator = Boolean(isVendorAuth && sessionEmail === 'amanvishwakarma8016@gmail.com');
+
+  const pickerWrap = document.getElementById('fleetPickerWrap');
+  const picker = document.getElementById('vendorPicker');
+  if (pickerWrap) {
+    pickerWrap.style.display = isAmanOperator ? 'inline-flex' : 'none';
   }
 
   // 1. Ensure active requests in recent tokens exist before querying vendors & queues
   await syncRecentRequestTokens();
 
-  // 2. Populate vendor selector from active vendors list
-  let listedVendors = [];
-  try {
-    const r = await fetch('/api/vendor/list', { headers: authHeaders });
-    const d = await r.json();
-    if (d.vendors && d.vendors.length > 0) {
-      listedVendors = d.vendors;
-      const picker = document.getElementById('vendorPicker');
-      if (picker) {
-        picker.innerHTML = listedVendors.map(v =>
-          `<option value="${v.id}">${v.business_name} (${v.contact_person || 'Partner'})</option>`
-        ).join('');
-      }
-    }
-  } catch (_) {}
-
+  // 2. Only populate and display #vendorPicker when signed in as amanvishwakarma8016@gmail.com
   const defaultAman = '2f9816f8-f5e9-4f65-bee1-4b378133da81';
-  vendorId = targetVendorId || localStorage.getItem('tm_vendor_id') || defaultAman || (listedVendors[0] && listedVendors[0].id);
-
-  const picker = document.getElementById('vendorPicker');
-  if (picker && vendorId) {
-    if (!Array.from(picker.options).some(opt => opt.value === vendorId)) {
-      const opt = document.createElement('option');
-      opt.value = vendorId;
-      opt.textContent = 'Authenticated Partner Desk';
-      picker.appendChild(opt);
+  if (isAmanOperator) {
+    let listedVendors = [];
+    try {
+      const r = await fetch('/api/vendor/list', { headers: authHeaders });
+      const d = await r.json();
+      if (d.canSwitchVendors && d.vendors && d.vendors.length > 0) {
+        listedVendors = d.vendors;
+        if (picker) {
+          picker.innerHTML = listedVendors.map(v =>
+            `<option value="${v.id}">${v.business_name} (${v.contact_person || 'Partner'})</option>`
+          ).join('');
+        }
+      } else if (pickerWrap) {
+        pickerWrap.style.display = 'none';
+      }
+    } catch (_) {
+      if (pickerWrap) pickerWrap.style.display = 'none';
     }
-    picker.value = vendorId;
+
+    vendorId = targetVendorId || sessionVendorId || localStorage.getItem('tm_vendor_id') || defaultAman || (listedVendors[0] && listedVendors[0].id);
+
+    if (picker && vendorId) {
+      if (!Array.from(picker.options).some(opt => opt.value === vendorId)) {
+        const opt = document.createElement('option');
+        opt.value = vendorId;
+        opt.textContent = 'Authenticated Partner Desk';
+        picker.appendChild(opt);
+      }
+      picker.value = vendorId;
+    }
+  } else {
+    if (picker) picker.innerHTML = '';
+    if (isVendorAuth && sessionVendorId) {
+      // Lock every other tour operator strictly to their own desk
+      vendorId = sessionVendorId;
+      if (targetVendorId && targetVendorId !== sessionVendorId) {
+        try {
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.set('vendorId', sessionVendorId);
+          window.history.replaceState({}, '', cleanUrl.toString());
+        } catch (_) {}
+      }
+    } else {
+      vendorId = targetVendorId || localStorage.getItem('tm_vendor_id') || defaultAman;
+    }
   }
 
   localStorage.setItem('tm_vendor_id', vendorId);
@@ -1114,7 +1147,7 @@ async function init() {
 }
 
 function switchVendor(newVendorId) {
-  if (!newVendorId) return;
+  if (!isAmanOperator || !newVendorId) return;
   vendorId = newVendorId;
   localStorage.setItem('tm_vendor_id', vendorId);
   document.cookie = `tm_vendor_id=${vendorId}; path=/; max-age=2592000; SameSite=Lax`;
@@ -1167,7 +1200,7 @@ async function saveContactSettings(btn) {
   try {
     const res = await fetch('/api/vendor/profile/update', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getPartnerAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ vendorId, contactPhone, contactEmail, businessName })
     });
     const d = await res.json();
@@ -1194,6 +1227,7 @@ function logout() {
   localStorage.removeItem('tm_vendor_id');
   localStorage.removeItem('tm_session_token');
   localStorage.removeItem('tm_vendor_info');
+  localStorage.removeItem('tm_user_info');
   localStorage.removeItem('tm_user_role');
   document.cookie = 'tm_vendor_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
   document.cookie = 'tm_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
