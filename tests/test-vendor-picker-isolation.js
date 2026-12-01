@@ -61,7 +61,8 @@ async function main() {
     assert.ok(html.includes('tm_vendor_session_token'), 'Dashboard must read isolated vendor session token');
     assert.ok(!html.includes('Operator Sign In'), 'Dashboard must not show Operator Sign In button');
     assert.ok(!html.includes('refresh-chip') && !html.includes('Live Sync Active (4s)'), 'Dashboard must not render Live Sync chip');
-    assert.ok(html.includes('Sign Out'), 'Dashboard must preserve Sign Out action');
+    assert.ok(html.includes('id="operatorMenuBtn"') && html.includes('id="operatorMenuPanel"'), 'Dashboard must include 3-line right-corner Settings menu');
+    assert.ok(html.includes('Update Contact Settings') && html.includes('Refresh Requests') && html.includes('Sign Out'), 'Settings menu must house details, settings update, refresh, and sign out');
 
     // 2. Unauthenticated /api/vendor/list exposes no operator directory
     const unauthListRes = await fetch(`${base}/api/vendor/list`);
