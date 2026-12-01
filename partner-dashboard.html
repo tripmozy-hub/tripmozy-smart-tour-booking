@@ -885,7 +885,7 @@
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
         <span>Refresh</span>
       </button>
-      <button class="refresh-btn danger-btn" onclick="logout()">Sign Out</button>
+      <button class="refresh-btn danger-btn" id="authActionBtn" onclick="logout()">Sign Out</button>
     </div>
   </div>
 </header>
@@ -1022,7 +1022,11 @@ function playChimeNotification() {
 }
 
 function getPartnerAuthHeaders(extra = {}) {
-  const token = localStorage.getItem('tm_session_token') || getCookie('tm_session_token') || '';
+  const vendorToken = localStorage.getItem('tm_vendor_session_token') || getCookie('tm_vendor_session_token') || '';
+  const legacyToken = localStorage.getItem('tm_session_token') || getCookie('tm_session_token') || '';
+  const adminToken = localStorage.getItem('tm_admin_session_token') || '';
+  const safeLegacy = (legacyToken && legacyToken !== adminToken) ? legacyToken : '';
+  const token = vendorToken || safeLegacy;
   const headers = { ...extra };
   if (token) headers['Authorization'] = `Bearer ${token}`;
   return headers;
@@ -1061,10 +1065,10 @@ async function init() {
   let targetVendorId = params.get('vendorId');
   const authHeaders = getPartnerAuthHeaders();
 
-  // 0. Always check the signed-in session first so Fleet switching only appears for amanvishwakarma8016@gmail.com
+  // 0. Always check the signed-in vendor session first (?portal=vendor prevents Admin/Customer cookies from shadowing it)
   let meData = null;
   try {
-    const meRes = await fetch('/api/auth/me', { headers: authHeaders });
+    const meRes = await fetch('/api/auth/me?portal=vendor', { headers: authHeaders });
     meData = await meRes.json();
   } catch (_) {}
 
@@ -1079,6 +1083,28 @@ async function init() {
   );
   const isVendorAuth = Boolean(meData && meData.authenticated && meData.role === 'vendor');
   isAmanOperator = Boolean(isVendorAuth && sessionEmail === 'amanvishwakarma8016@gmail.com');
+
+  const authBtn = document.getElementById('authActionBtn');
+  if (authBtn) {
+    if (isVendorAuth) {
+      authBtn.textContent = 'Sign Out';
+      authBtn.classList.add('danger-btn');
+      authBtn.style.background = '';
+      authBtn.style.borderColor = '';
+      authBtn.style.color = '';
+      authBtn.onclick = logout;
+    } else {
+      authBtn.textContent = 'Operator Sign In';
+      authBtn.classList.remove('danger-btn');
+      authBtn.style.background = '#9E6B30';
+      authBtn.style.borderColor = '#C28A48';
+      authBtn.style.color = '#FAF8F5';
+      authBtn.onclick = () => {
+        const ret = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/partner/login?returnUrl=${ret}`;
+      };
+    }
+  }
 
   const pickerWrap = document.getElementById('fleetPickerWrap');
   const picker = document.getElementById('vendorPicker');
@@ -1225,14 +1251,21 @@ async function saveContactSettings(btn) {
 // ─── Sign Out ─────────────────────────────────────────────────────────────────
 function logout() {
   localStorage.removeItem('tm_vendor_id');
-  localStorage.removeItem('tm_session_token');
+  localStorage.removeItem('tm_vendor_session_token');
   localStorage.removeItem('tm_vendor_info');
   localStorage.removeItem('tm_user_info');
-  localStorage.removeItem('tm_user_role');
+  if (!localStorage.getItem('tm_admin_session_token')) {
+    localStorage.removeItem('tm_session_token');
+    localStorage.removeItem('tm_user_role');
+    document.cookie = 'tm_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    document.cookie = 'tm_user_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  }
   document.cookie = 'tm_vendor_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-  document.cookie = 'tm_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-  document.cookie = 'tm_user_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-  fetch('/api/auth/logout', { method: 'POST' }).finally(() => {
+  document.cookie = 'tm_vendor_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  fetch('/api/auth/logout?portal=vendor', {
+    method: 'POST',
+    headers: getPartnerAuthHeaders()
+  }).finally(() => {
     window.location.href = '/partner/login';
   });
 }

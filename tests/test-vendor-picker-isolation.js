@@ -41,13 +41,25 @@ async function main() {
     vendorId: GOA_VENDOR_ID
   });
 
+  const adminToken = authService.generateSignedToken({
+    userId: 'admin_user_001',
+    role: 'admin',
+    email: 'tripmozy@gmail.com',
+    phone: null,
+    displayName: 'TripMozy Super Admin',
+    vendorId: null
+  });
+
   try {
-    // 1. HTML defaults #fleetPickerWrap hidden on initial render
+    // 1. HTML defaults #fleetPickerWrap hidden & supports isolated tm_vendor_session_token + Operator Sign In CTA
     const htmlRes = await fetch(`${base}/partner/dashboard`);
     assert.strictEqual(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.ok(html.includes('id="fleetPickerWrap" style="display:none;"'), 'Fleet picker must be hidden by default');
     assert.ok(html.includes("amanvishwakarma8016@gmail.com"), 'Dashboard must gate Fleet switcher to amanvishwakarma8016@gmail.com');
+    assert.ok(html.includes('/api/auth/me?portal=vendor'), 'Dashboard must resolve isolated vendor portal session');
+    assert.ok(html.includes('tm_vendor_session_token'), 'Dashboard must read isolated vendor session token');
+    assert.ok(html.includes('Operator Sign In'), 'Dashboard must offer Operator Sign In action when vendor session is absent');
 
     // 2. Unauthenticated /api/vendor/list exposes no operator directory
     const unauthListRes = await fetch(`${base}/api/vendor/list`);
@@ -94,6 +106,37 @@ async function main() {
 
     const amanSwitchInfo = await fetch(`${base}/api/vendor/info?vendorId=${GOA_VENDOR_ID}`, { headers: amanHeaders });
     assert.strictEqual(amanSwitchInfo.status, 200, 'Aman must be able to inspect other fleet operators via switcher');
+
+    // 5. Role-isolated cookies: Admin session alongside Aman vendor session must not shadow Aman's portal
+    const mixedCookies = {
+      Cookie: `tm_session_token=${adminToken}; tm_admin_session_token=${adminToken}; tm_vendor_session_token=${amanToken}`
+    };
+    const meVendor = await (await fetch(`${base}/api/auth/me?portal=vendor`, { headers: mixedCookies })).json();
+    assert.strictEqual(meVendor.authenticated, true);
+    assert.strictEqual(meVendor.role, 'vendor');
+    assert.strictEqual(meVendor.user.email, 'amanvishwakarma8016@gmail.com');
+
+    const meAdmin = await (await fetch(`${base}/api/auth/me?portal=admin`, { headers: mixedCookies })).json();
+    assert.strictEqual(meAdmin.authenticated, true);
+    assert.strictEqual(meAdmin.role, 'admin');
+
+    const mixedAmanList = await (await fetch(`${base}/api/vendor/list`, { headers: mixedCookies })).json();
+    assert.strictEqual(mixedAmanList.canSwitchVendors, true, 'Aman cookie must unlock Fleet switcher even with Admin cookie present');
+    assert.ok(mixedAmanList.vendors.length > 1);
+
+    const mixedGoaCookies = {
+      Cookie: `tm_session_token=${adminToken}; tm_admin_session_token=${adminToken}; tm_vendor_session_token=${goaToken}`
+    };
+    const mixedGoaList = await (await fetch(`${base}/api/vendor/list`, { headers: mixedGoaCookies })).json();
+    assert.strictEqual(mixedGoaList.canSwitchVendors, false, 'Non-Aman cookie must stay isolated even with Admin cookie present');
+    assert.strictEqual(mixedGoaList.vendors.length, 1);
+
+    // Vendor logout must only clear tm_vendor_session_token, not tm_admin_session_token / tm_session_token
+    const logoutRes = await fetch(`${base}/api/auth/logout?portal=vendor`, { method: 'POST', headers: mixedCookies });
+    assert.strictEqual(logoutRes.status, 200);
+    const cleared = (logoutRes.headers.getSetCookie ? logoutRes.headers.getSetCookie() : [logoutRes.headers.get('set-cookie') || '']).join('; ');
+    assert.ok(cleared.includes('tm_vendor_session_token=;'), 'Vendor logout must clear tm_vendor_session_token');
+    assert.ok(!cleared.includes('tm_admin_session_token=;'), 'Vendor logout must leave tm_admin_session_token untouched');
 
     console.log('TEST PASSED: Vendor Fleet switcher & directory strictly isolated to amanvishwakarma8016@gmail.com.');
   } finally {

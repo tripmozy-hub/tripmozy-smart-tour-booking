@@ -236,14 +236,34 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return req.socket?.remoteAddress || req.connection?.remoteAddress || '127.0.0.1';
   };
 
-  // Auth token extraction helper (Header, Cookie, or Query Auth)
-  const getAuthToken = () => {
+  // Auth token extraction helper (Header, role-isolated Cookie, or Query Auth)
+  const readCookieValue = (name) => {
+    const cookieHeader = req.headers['cookie'] || '';
+    const match = cookieHeader.match(new RegExp(`(^|;\\s*)${name}=([^;]*)`));
+    return match ? decodeURIComponent(match[2]).trim() : '';
+  };
+
+  const resolveRequestPortal = (portalHint = null) => {
+    if (portalHint) return portalHint;
+    const qPortal = (reqUrl.searchParams.get('portal') || '').trim().toLowerCase();
+    if (qPortal === 'vendor' || qPortal === 'admin' || qPortal === 'customer') return qPortal;
+    if (pathname.startsWith('/api/vendor/')) return 'vendor';
+    if (pathname.startsWith('/api/admin/')) return 'admin';
+    return null;
+  };
+
+  const getAuthToken = (portalHint = null) => {
     const authHeader = req.headers['authorization'] || '';
     let token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (!token) {
-      const cookieHeader = req.headers['cookie'] || '';
-      const match = cookieHeader.match(/(^|;\s*)tm_session_token=([^;]*)/);
-      if (match) token = decodeURIComponent(match[2]).trim();
+    if (token) return token;
+
+    const portal = resolveRequestPortal(portalHint);
+    if (portal === 'vendor') {
+      token = readCookieValue('tm_vendor_session_token') || readCookieValue('tm_session_token');
+    } else if (portal === 'admin') {
+      token = readCookieValue('tm_admin_session_token') || readCookieValue('tm_session_token');
+    } else {
+      token = readCookieValue('tm_session_token') || readCookieValue('tm_vendor_session_token') || readCookieValue('tm_admin_session_token');
     }
     if (!token) {
       const qAuth = reqUrl.searchParams.get('auth');
@@ -252,9 +272,23 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return token;
   };
 
+  const buildSessionCookies = (role, sessionToken) => {
+    if (!sessionToken) return [];
+    if (role === 'vendor') {
+      return [`tm_vendor_session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`];
+    }
+    if (role === 'admin') {
+      return [
+        `tm_admin_session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`,
+        `tm_session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+      ];
+    }
+    return [`tm_session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax`];
+  };
+
   // Strict Admin Context Validator: Ensures private admin endpoints cannot be accessed without valid session
   const verifyAdminAuth = () => {
-    const token = getAuthToken();
+    const token = getAuthToken('admin');
     if (!token) {
       sendJson(401, { error: 'Administrator authorization required. Please sign in.' });
       return null;
@@ -274,7 +308,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   const AMAN_OPERATOR_EMAIL = 'amanvishwakarma8016@gmail.com';
 
   const getAuthenticatedVendorSession = () => {
-    const token = getAuthToken();
+    const token = getAuthToken('vendor');
     if (!token) return null;
     try {
       const session = authService.validateSession(token);
@@ -749,10 +783,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       try {
         const result = authService.verifyOtp(body);
         if (targetId) rateLimiter.reset(`verify_otp:${targetId}`);
-        const cookieAttrs = result.role === 'customer'
-          ? `tm_session_token=${result.sessionToken}; Path=/; HttpOnly; SameSite=Lax`
-          : `tm_session_token=${result.sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`;
-        res.setHeader('Set-Cookie', cookieAttrs);
+        res.setHeader('Set-Cookie', buildSessionCookies(result.role, result.sessionToken));
         sendJson(200, result);
       } catch (e) {
         const statusCode = e.acceptedByOther ? 409 : 400;
@@ -793,7 +824,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         const result = authService.adminPasswordLogin(body);
         if (targetId) rateLimiter.reset(`admin_login_user:${targetId}`);
         rateLimiter.reset(`admin_login_ip:${clientIp}`);
-        res.setHeader('Set-Cookie', `tm_session_token=${result.sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`);
+        res.setHeader('Set-Cookie', buildSessionCookies('admin', result.sessionToken));
         sendJson(200, result);
       } catch (e) {
         sendJson(401, { error: e.message || 'Invalid admin credentials' });
@@ -824,10 +855,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         const result = authService.passwordLogin(body);
         if (targetId) rateLimiter.reset(`login_user:${targetId}`);
         rateLimiter.reset(`login_ip:${clientIp}`);
-        const cookieAttrs = result.role === 'customer'
-          ? `tm_session_token=${result.sessionToken}; Path=/; HttpOnly; SameSite=Lax`
-          : `tm_session_token=${result.sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`;
-        res.setHeader('Set-Cookie', cookieAttrs);
+        res.setHeader('Set-Cookie', buildSessionCookies(result.role, result.sessionToken));
         sendJson(200, result);
       } catch (e) {
         sendJson(401, { error: e.message || 'Invalid email or password' });
@@ -894,28 +922,34 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   }
 
   if (pathname === '/api/auth/me' && method === 'GET') {
-    const authHeader = req.headers['authorization'] || '';
-    const cookieHeader = req.headers['cookie'] || '';
-    let token = authHeader.replace(/^Bearer\s+/i, '');
-    if (!token && cookieHeader) {
-      const match = cookieHeader.match(/(^|;\s*)tm_session_token=([^;]*)/);
-      if (match) token = decodeURIComponent(match[2]);
-    }
+    const token = getAuthToken();
     const session = authService.validateSession(token);
     sendJson(200, session);
     return;
   }
 
   if (pathname === '/api/auth/logout' && method === 'POST') {
-    const authHeader = req.headers['authorization'] || '';
-    const cookieHeader = req.headers['cookie'] || '';
-    let token = authHeader.replace(/^Bearer\s+/i, '');
-    if (!token && cookieHeader) {
-      const match = cookieHeader.match(/(^|;\s*)tm_session_token=([^;]*)/);
-      if (match) token = decodeURIComponent(match[2]);
-    }
+    const portal = resolveRequestPortal();
+    const token = getAuthToken(portal);
     authService.logout(token);
-    res.setHeader('Set-Cookie', 'tm_session_token=; Path=/; HttpOnly; Max-Age=0');
+    if (portal === 'vendor') {
+      const clearVendorCookies = ['tm_vendor_session_token=; Path=/; HttpOnly; Max-Age=0'];
+      if (readCookieValue('tm_session_token') && readCookieValue('tm_session_token') === token) {
+        clearVendorCookies.push('tm_session_token=; Path=/; HttpOnly; Max-Age=0');
+      }
+      res.setHeader('Set-Cookie', clearVendorCookies);
+    } else if (portal === 'admin') {
+      res.setHeader('Set-Cookie', [
+        'tm_admin_session_token=; Path=/; HttpOnly; Max-Age=0',
+        'tm_session_token=; Path=/; HttpOnly; Max-Age=0'
+      ]);
+    } else {
+      res.setHeader('Set-Cookie', [
+        'tm_session_token=; Path=/; HttpOnly; Max-Age=0',
+        'tm_vendor_session_token=; Path=/; HttpOnly; Max-Age=0',
+        'tm_admin_session_token=; Path=/; HttpOnly; Max-Age=0'
+      ]);
+    }
     sendJson(200, { success: true, message: 'Logged out successfully' });
     return;
   }

@@ -1077,13 +1077,11 @@
                   localStorage.removeItem('tm_user_info');
                   localStorage.removeItem('tm_registered_profile');
                 } catch (_) {}
-              } else {
+              } else if (resolvedRole === 'vendor') {
                 if (sessionToken) {
-                  localStorage.setItem('tm_session_token', sessionToken);
-                  document.cookie = `tm_session_token=${sessionToken}; path=/; max-age=2592000; SameSite=Lax`;
+                  localStorage.setItem('tm_vendor_session_token', sessionToken);
+                  document.cookie = `tm_vendor_session_token=${sessionToken}; path=/; max-age=2592000; SameSite=Lax`;
                 }
-                localStorage.setItem('tm_user_role', resolvedRole);
-                document.cookie = `tm_user_role=${resolvedRole}; path=/; max-age=2592000; SameSite=Lax`;
                 if (loginData.user) localStorage.setItem('tm_user_info', JSON.stringify(loginData.user));
                 if (loginData.vendor) {
                   localStorage.setItem('tm_vendor_info', JSON.stringify(loginData.vendor));
@@ -1092,6 +1090,16 @@
                     document.cookie = `tm_vendor_id=${loginData.vendor.id}; path=/; max-age=2592000; SameSite=Lax`;
                   }
                 }
+              } else {
+                if (sessionToken) {
+                  localStorage.setItem('tm_admin_session_token', sessionToken);
+                  localStorage.setItem('tm_session_token', sessionToken);
+                  document.cookie = `tm_admin_session_token=${sessionToken}; path=/; max-age=2592000; SameSite=Lax`;
+                  document.cookie = `tm_session_token=${sessionToken}; path=/; max-age=2592000; SameSite=Lax`;
+                }
+                localStorage.setItem('tm_user_role', resolvedRole);
+                document.cookie = `tm_user_role=${resolvedRole}; path=/; max-age=2592000; SameSite=Lax`;
+                if (loginData.user) localStorage.setItem('tm_user_info', JSON.stringify(loginData.user));
               }
               showAlert('Signed in successfully. Redirecting...', 'success');
               setTimeout(() => {
@@ -1099,15 +1107,19 @@
                   window.location.href = loginData.redirectUrl || '/admin';
                   return;
                 }
-                if (resolvedRole === 'vendor') {
-                  window.location.href = loginData.redirectUrl || '/partner/dashboard';
-                  return;
-                }
                 const params = new URLSearchParams(window.location.search);
                 const rawReturn = params.get('returnUrl') || params.get('redirect') || '';
                 let decodedReturn = '';
                 try { decodedReturn = rawReturn ? decodeURIComponent(rawReturn) : ''; } catch (_) { decodedReturn = rawReturn; }
                 const safeReturn = (decodedReturn.startsWith('/') && !decodedReturn.startsWith('//')) ? decodedReturn : '';
+                if (resolvedRole === 'vendor') {
+                  if (safeReturn && safeReturn.startsWith('/partner')) {
+                    window.location.href = safeReturn;
+                  } else {
+                    window.location.href = loginData.redirectUrl || '/partner/dashboard';
+                  }
+                  return;
+                }
                 const pendingDraft = localStorage.getItem('tm_pending_tour_request');
                 if (safeReturn) window.location.href = safeReturn;
                 else if (pendingDraft) window.location.href = '/smart-tour-booking?action=submit';
@@ -1294,9 +1306,36 @@
             localStorage.removeItem('tm_user_info');
             localStorage.removeItem('tm_registered_profile');
           } catch (_) {}
+        } else if (data.role === 'vendor') {
+          if (data.token) {
+            localStorage.setItem('tm_vendor_session_token', data.token);
+            document.cookie = `tm_vendor_session_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`;
+          }
+          if (data.user) {
+            localStorage.setItem('tm_user_info', JSON.stringify(data.user));
+          }
+          if (data.vendor) {
+            localStorage.setItem('tm_vendor_info', JSON.stringify(data.vendor));
+            if (data.vendor.id) {
+              localStorage.setItem('tm_vendor_id', data.vendor.id);
+              document.cookie = `tm_vendor_id=${data.vendor.id}; path=/; max-age=2592000; SameSite=Lax`;
+            }
+          }
+
+          const persistentProfile = {
+            role: data.role,
+            email: (data.user && data.user.email) || (data.vendor && data.vendor.contactEmail) || currentIdentifier,
+            phone: (data.user && data.user.phone) || (data.vendor && data.vendor.contactPhone) || (signinPhoneInput ? signinPhoneInput.value : ''),
+            name: (data.user && data.user.displayName) || (data.vendor && data.vendor.contactPerson) || '',
+            businessName: (data.vendor && data.vendor.businessName) || '',
+            vendorId: (data.vendor && data.vendor.id) || ''
+          };
+          try { localStorage.setItem('tm_registered_profile', JSON.stringify(persistentProfile)); } catch (_) {}
         } else {
           if (data.token) {
+            localStorage.setItem('tm_admin_session_token', data.token);
             localStorage.setItem('tm_session_token', data.token);
+            document.cookie = `tm_admin_session_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`;
             document.cookie = `tm_session_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`;
           }
           if (data.role) {
@@ -1312,21 +1351,6 @@
             document.cookie = `tm_user_email=${encodeURIComponent(uEmail)}; path=/; max-age=2592000; SameSite=Lax`;
             document.cookie = `tm_user_phone=${encodeURIComponent(uPhone)}; path=/; max-age=2592000; SameSite=Lax`;
           }
-
-          if (data.role === 'vendor' && data.vendor && data.vendor.id) {
-            localStorage.setItem('tm_vendor_id', data.vendor.id);
-            document.cookie = `tm_vendor_id=${data.vendor.id}; path=/; max-age=2592000; SameSite=Lax`;
-          }
-
-          const persistentProfile = {
-            role: data.role,
-            email: (data.user && data.user.email) || (data.vendor && data.vendor.contactEmail) || currentIdentifier,
-            phone: (data.user && data.user.phone) || (data.vendor && data.vendor.contactPhone) || (signinPhoneInput ? signinPhoneInput.value : ''),
-            name: (data.user && data.user.displayName) || (data.vendor && data.vendor.contactPerson) || '',
-            businessName: (data.vendor && data.vendor.businessName) || '',
-            vendorId: (data.vendor && data.vendor.id) || ''
-          };
-          try { localStorage.setItem('tm_registered_profile', JSON.stringify(persistentProfile)); } catch (_) {}
         }
 
         if (data.role === 'admin') {
