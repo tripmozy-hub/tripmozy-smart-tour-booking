@@ -128,6 +128,42 @@
       white-space: nowrap;
     }
 
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .header-operator-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-left: 1px solid #2F3542;
+      padding-left: 14px;
+      min-width: 0;
+      max-width: 440px;
+    }
+
+    .header-op-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--brass);
+      flex-shrink: 0;
+    }
+
+    .header-operator-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #F7F5F0;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .header-right {
       display: flex;
       align-items: center;
@@ -818,7 +854,9 @@
     @media (max-width: 900px) {
       .requests-grid { grid-template-columns: 1fr; }
       .header-inner { padding: 10px 16px; gap: 10px; flex-wrap: nowrap; }
-      .header-right { justify-content: flex-end; gap: 8px; flex-wrap: nowrap; }
+      .header-right { justify-content: flex-end; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
+      .header-operator-badge { max-width: 210px; padding-left: 10px; }
+      .header-operator-name { font-size: 12.5px; }
       #vendorPicker { max-width: 140px; }
       .stats-bar { grid-template-columns: repeat(2, 1fr); }
       .stat-card:nth-child(2n) { border-right: none; }
@@ -832,6 +870,7 @@
       .card-body { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
       .card-header, .card-footer { padding: 16px; }
       .brand-badge { display: none; }
+      .header-operator-badge { max-width: 150px; }
     }
   </style>
 </head>
@@ -886,10 +925,16 @@
 <!-- Header -->
 <header>
   <div class="header-inner">
-    <a href="/partner/dashboard" class="brand">
-      <div class="brand-logo">Trip<span>Mozy</span></div>
-      <div class="brand-badge">Dispatch Desk</div>
-    </a>
+    <div class="header-left">
+      <a href="/partner/dashboard" class="brand">
+        <div class="brand-logo">Trip<span>Mozy</span></div>
+        <div class="brand-badge">Dispatch Desk</div>
+      </a>
+      <div class="header-operator-badge" title="Active Tour Operator">
+        <span class="header-op-dot"></span>
+        <span class="header-operator-name" id="headerVendorName">Loading...</span>
+      </div>
+    </div>
     <div class="header-right">
       <div class="fleet-picker-wrap" id="fleetPickerWrap" style="display:none;">
         <label for="vendorPicker" class="fleet-label">Fleet</label>
@@ -1206,13 +1251,21 @@ function switchVendor(newVendorId) {
 }
 
 // ─── Vendor info ─────────────────────────────────────────────────────────────
+function syncVendorDisplayName(businessName) {
+  const safeName = businessName || 'Tour Operator Desk';
+  const menuNameEl = document.getElementById('vendorName');
+  const headerNameEl = document.getElementById('headerVendorName');
+  if (menuNameEl) menuNameEl.textContent = safeName;
+  if (headerNameEl) headerNameEl.textContent = safeName;
+}
+
 async function loadVendorInfo() {
   try {
     const r = await fetch(`/api/vendor/info?vendorId=${encodeURIComponent(vendorId)}`, { headers: getPartnerAuthHeaders() });
     const d = await r.json();
     if (d.vendor) {
       currentVendorData = d.vendor;
-      document.getElementById('vendorName').textContent = d.vendor.business_name;
+      syncVendorDisplayName(d.vendor.business_name);
       document.getElementById('vendorMeta').textContent =
         `✓ ${d.properties.length} propert${d.properties.length === 1 ? 'y' : 'ies'} · ${d.vendor.verification_status}`;
       document.getElementById('vPhone').textContent = d.vendor.contact_phone || 'None';
@@ -1252,7 +1305,7 @@ async function saveContactSettings(btn) {
     const d = await res.json();
     if (res.ok && d.success) {
       currentVendorData = d.vendor;
-      document.getElementById('vendorName').textContent = d.vendor.business_name;
+      syncVendorDisplayName(d.vendor.business_name);
       document.getElementById('vPhone').textContent = d.vendor.contact_phone;
       document.getElementById('vEmail').textContent = d.vendor.contact_email;
       closeContactSettingsModal();
