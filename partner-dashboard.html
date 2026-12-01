@@ -853,9 +853,10 @@
     /* ── Responsive ─────────────────────────────────────────────────── */
     @media (max-width: 900px) {
       .requests-grid { grid-template-columns: 1fr; }
-      .header-inner { padding: 10px 16px; gap: 10px; flex-wrap: nowrap; }
-      .header-right { justify-content: flex-end; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
-      .header-operator-badge { max-width: 210px; padding-left: 10px; }
+      .header-inner { padding: 10px 16px; gap: 10px; flex-wrap: wrap; }
+      .header-left { flex: 1 1 auto; min-width: 0; }
+      .header-right { justify-content: flex-end; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; margin-left: auto; }
+      .header-operator-badge { max-width: 190px; padding-left: 10px; }
       .header-operator-name { font-size: 12.5px; }
       #vendorPicker { max-width: 140px; }
       .stats-bar { grid-template-columns: repeat(2, 1fr); }
@@ -869,8 +870,14 @@
       .page-tab { padding: 12px 10px; font-size: 12px; gap: 5px; }
       .card-body { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
       .card-header, .card-footer { padding: 16px; }
+      .brand-logo { font-size: 22px; }
       .brand-badge { display: none; }
-      .header-operator-badge { max-width: 150px; }
+      .header-inner { padding: 10px 12px; gap: 8px; }
+      .header-left { flex: 1 1 55%; }
+      .header-right { max-width: 100%; }
+      .header-operator-badge { max-width: 145px; padding-left: 8px; }
+      .fleet-picker-wrap { padding: 4px 8px; gap: 6px; }
+      #vendorPicker { max-width: 105px; font-size: 11.5px; padding: 3px 6px; }
     }
   </style>
 </head>
@@ -966,9 +973,9 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
               <span>Refresh Requests</span>
             </button>
-            <button type="button" class="menu-action-item danger" onclick="closeOperatorMenu(); logout();" role="menuitem">
+            <button type="button" class="menu-action-item danger" id="menuSignOutBtn" onclick="closeOperatorMenu(); logout();" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-              <span>Sign Out</span>
+              <span id="menuSignOutLabel">Sign Out</span>
             </button>
           </div>
         </div>
@@ -1170,6 +1177,24 @@ async function init() {
   );
   const isVendorAuth = Boolean(meData && meData.authenticated && meData.role === 'vendor');
   isAmanOperator = Boolean(isVendorAuth && sessionEmail === 'amanvishwakarma8016@gmail.com');
+
+  const menuSignOutBtn = document.getElementById('menuSignOutBtn');
+  const menuSignOutLabel = document.getElementById('menuSignOutLabel');
+  if (menuSignOutBtn && menuSignOutLabel) {
+    if (isVendorAuth) {
+      menuSignOutBtn.classList.add('danger');
+      menuSignOutLabel.textContent = 'Sign Out';
+      menuSignOutBtn.onclick = () => { closeOperatorMenu(); logout(); };
+    } else {
+      menuSignOutBtn.classList.remove('danger');
+      menuSignOutLabel.textContent = 'Sign In as Operator';
+      menuSignOutBtn.onclick = () => {
+        closeOperatorMenu();
+        const ret = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/partner/login?returnUrl=${ret}`;
+      };
+    }
+  }
 
   const pickerWrap = document.getElementById('fleetPickerWrap');
   const picker = document.getElementById('vendorPicker');
