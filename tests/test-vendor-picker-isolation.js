@@ -51,7 +51,7 @@ async function main() {
   });
 
   try {
-    // 1. HTML defaults #fleetPickerWrap hidden & supports isolated tm_vendor_session_token + Operator Sign In CTA
+    // 1. HTML defaults #fleetPickerWrap hidden, preserves Sign Out, and excludes Operator Sign In button
     const htmlRes = await fetch(`${base}/partner/dashboard`);
     assert.strictEqual(htmlRes.status, 200);
     const html = await htmlRes.text();
@@ -59,7 +59,8 @@ async function main() {
     assert.ok(html.includes("amanvishwakarma8016@gmail.com"), 'Dashboard must gate Fleet switcher to amanvishwakarma8016@gmail.com');
     assert.ok(html.includes('/api/auth/me?portal=vendor'), 'Dashboard must resolve isolated vendor portal session');
     assert.ok(html.includes('tm_vendor_session_token'), 'Dashboard must read isolated vendor session token');
-    assert.ok(html.includes('Operator Sign In'), 'Dashboard must offer Operator Sign In action when vendor session is absent');
+    assert.ok(!html.includes('Operator Sign In'), 'Dashboard must not show Operator Sign In button');
+    assert.ok(html.includes('Sign Out'), 'Dashboard must preserve Sign Out action');
 
     // 2. Unauthenticated /api/vendor/list exposes no operator directory
     const unauthListRes = await fetch(`${base}/api/vendor/list`);
