@@ -680,11 +680,6 @@
       gap: 36px;
       align-items: start;
     }
-    @media (max-width: 959px) {
-      .commission-form-col {
-        order: -1;
-      }
-    }
     @media (min-width: 960px) {
       .commission-section {
         grid-template-columns: 4fr 8fr;
@@ -694,6 +689,18 @@
       .commission-aside {
         position: sticky;
         top: 96px;
+      }
+    }
+    @media (max-width: 959px) {
+      .commission-aside h2 {
+        font-size: 30px;
+        margin-bottom: 10px;
+      }
+      .commission-aside p {
+        margin-bottom: 16px;
+      }
+      .assurance-item {
+        padding: 11px 0;
       }
     }
     .commission-aside h2 {

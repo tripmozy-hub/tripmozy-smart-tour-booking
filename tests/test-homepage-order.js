@@ -187,9 +187,9 @@ async function main() {
     })()`);
 
     assert.ok(layoutMobile.scrollWidth <= layoutMobile.clientWidth, `Mobile overflow: ${JSON.stringify(layoutMobile)}`);
-    assert.ok(layoutMobile.formCardTop > 0 && layoutMobile.formCardTop < 140, `Mobile formCard should start right at top: ${layoutMobile.formCardTop}`);
-    assert.ok(layoutMobile.formCardTop < layoutMobile.asideTop, 'On mobile, formCard must appear above aside details');
-    assert.ok(layoutMobile.asideTop < layoutMobile.heroTop, 'Mobile aside must precede Hero overview');
+    assert.ok(layoutMobile.asideTop > 0 && layoutMobile.asideTop < 140, `Mobile Commission intro aside should start right at top: ${layoutMobile.asideTop}`);
+    assert.ok(layoutMobile.asideTop < layoutMobile.formCardTop, 'On mobile, Commission intro aside must appear above formCard');
+    assert.ok(layoutMobile.formCardTop < layoutMobile.heroTop, 'Mobile formCard must precede Hero overview');
     assert.ok(layoutMobile.heroTop < layoutMobile.circuitsTop && layoutMobile.circuitsTop < layoutMobile.processTop);
 
     // Clicking Select Route down below populates #destination and keeps working cleanly
