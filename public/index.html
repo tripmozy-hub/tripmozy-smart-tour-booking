@@ -47,7 +47,7 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; scroll-padding-top: 86px; }
     body {
       font-family: var(--font-sans);
       background: var(--bg-paper);
@@ -176,11 +176,15 @@
     .nav-hide-mobile { display: none; }
     @media (min-width: 768px) { .nav-hide-mobile { display: inline-block; } }
 
-    /* Asymmetrical Editorial Hero */
+    /* Asymmetrical Editorial Hero (Overview Details) */
+    .hero-band {
+      border-top: 1px solid var(--hairline);
+      background: var(--bg-paper);
+    }
     .hero {
       max-width: 1320px;
       margin: 0 auto;
-      padding: 44px 28px 64px;
+      padding: 56px 28px 68px;
       display: grid;
       grid-template-columns: 1fr;
       gap: 40px;
@@ -190,7 +194,7 @@
       .hero {
         grid-template-columns: 7fr 5fr;
         gap: 56px;
-        padding: 58px 28px 80px;
+        padding: 72px 28px 80px;
       }
     }
     .hero-kicker {
@@ -319,11 +323,10 @@
     }
     .hero-frame-main img {
       width: 100%;
-      height: 112%;
+      height: 100%;
       object-fit: cover;
       object-position: center;
       display: block;
-      margin-top: -4%;
       transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .hero-caption-strip {
@@ -667,20 +670,26 @@
       line-height: 1.65;
     }
 
-    /* Section 4: Interactive Tour Brief Builder */
+    /* Section 1: Interactive Tour Brief Builder (Primary Entry Point) */
     .commission-section {
       max-width: 1320px;
       margin: 0 auto;
-      padding: 80px 28px 96px;
+      padding: 36px 28px 68px;
       display: grid;
       grid-template-columns: 1fr;
-      gap: 44px;
+      gap: 36px;
       align-items: start;
+    }
+    @media (max-width: 959px) {
+      .commission-form-col {
+        order: -1;
+      }
     }
     @media (min-width: 960px) {
       .commission-section {
         grid-template-columns: 4fr 8fr;
-        gap: 56px;
+        gap: 52px;
+        padding: 44px 28px 76px;
       }
       .commission-aside {
         position: sticky;
@@ -1182,7 +1191,8 @@
       .hero-inset-card { width: 68%; left: 10px; bottom: 6px; padding: 8px; }
       .hero-inset-title { font-size: 14px; }
 
-      .circuits-section, .process-section, .commission-section { padding: 44px 16px; }
+      .commission-section { padding: 24px 16px 48px; gap: 28px; }
+      .circuits-section, .process-section, .hero { padding: 44px 16px; }
       .spotlight-body { padding: 22px 18px; }
       .spotlight-title { font-size: 25px; }
       .form-card { padding: 24px 16px; }
@@ -1206,6 +1216,7 @@
         <div class="brand-tagline">Private India Concierge</div>
       </a>
       <nav class="header-nav" aria-label="Primary navigation">
+        <a href="#formCard" class="nav-link nav-hide-mobile">Commission</a>
         <a href="#featured-circuits" class="nav-link nav-hide-mobile">Circuits</a>
         <a href="/smart-tour-booking" class="nav-link nav-hide-mobile">Studio</a>
         <a href="/booking" class="nav-link" id="navMyOffersLink" style="display:none;">My Offers</a>
@@ -1216,223 +1227,11 @@
     </div>
   </header>
 
-  <!-- Asymmetrical Editorial Hero -->
-  <section class="hero">
-    <div>
-      <div class="hero-kicker hero-anim-1">01 — Direct Operator Commissioning</div>
-      <h1 class="hero-anim-2">Bespoke journeys across India, <em>commissioned direct.</em></h1>
-      <p class="hero-lead hero-anim-3">
-        Share your destination, travel dates, and total group budget once. Your brief routes exclusively to verified regional operators who lock one clear price backed by TripMozy 30% escrow protection.
-      </p>
-      <div class="hero-actions hero-anim-4">
-        <a href="#formCard" class="btn-editorial-primary">
-          <span>Commission a Journey</span>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
-        </a>
-        <a href="/smart-tour-booking" class="btn-editorial-outline">
-          <span>Open Tailoring Studio</span>
-        </a>
-      </div>
-
-      <div class="hero-specs hero-anim-4">
-        <div>
-          <div class="spec-num">30%</div>
-          <div class="spec-label">Escrow advance deposit</div>
-        </div>
-        <div>
-          <div class="spec-num">1:1</div>
-          <div class="spec-label">Single-operator exclusivity</div>
-        </div>
-        <div>
-          <div class="spec-num">15m</div>
-          <div class="spec-label">Guaranteed quote hold</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="hero-visual hero-anim-3">
-      <div class="hero-frame-main">
-        <img src="/images/circuit-rajasthan.jpg" alt="Sunlit ramparts of Amer Fort above Maota Lake in Jaipur, Rajasthan" data-parallax data-parallax-speed="0.08" fetchpriority="high">
-      </div>
-      <div class="hero-caption-strip">
-        <span>Amer Fort · Jaipur</span>
-        <span>26.9855° N, 75.8513° E</span>
-      </div>
-
-      <div class="hero-inset-card" data-parallax data-parallax-speed="-0.04">
-        <div class="hero-inset-img-wrap">
-          <img src="/images/hero-jaipur-palace.jpg" alt="Hawa Mahal sandstone facade in Jaipur" loading="eager">
-        </div>
-        <div class="hero-inset-meta">
-          <div class="hero-inset-title">Heritage Circuits</div>
-          <div class="hero-inset-tag">VERIFIED FLEET</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Asymmetric 1 + 4 Curated Signature Circuits (Zero Orphan Rows) -->
-  <section class="circuits-section" id="featured-circuits">
-    <div class="circuits-inner">
-      <div class="section-header-row" data-reveal>
-        <div>
-          <div class="kicker-pill">02 — Curated Inspiration</div>
-          <h2>Five routes our operators run best.</h2>
-        </div>
-        <p class="section-header-desc">
-          Select any fixed-scope route below to populate your request brief with calibrated budgets, or design your own itinerary from scratch further down.
-        </p>
-      </div>
-
-      <!-- Featured Circuit Spotlight (1 Asymmetric Hero Card) -->
-      <article class="spotlight-circuit" data-reveal>
-        <div class="spotlight-media">
-          <img src="/images/circuit-kashmir.jpg" alt="Wooden cedar houseboats resting on Dal Lake beneath snow-dusted Kashmiri peaks" loading="eager">
-        </div>
-        <div class="spotlight-body">
-          <div>
-            <div class="circuit-meta-line">Signature Alpine Route · 5 Nights / 6 Days</div>
-            <h3 class="spotlight-title">Kashmir Alpine Haven</h3>
-            <div class="spotlight-route">Srinagar · Gulmarg · Pahalgam</div>
-            <p class="spotlight-desc">
-              Private cab transfers across the valley, cedar heritage houseboat stay on Dal Lake, private sunset shikara navigation, and meadow excursions through Betaab Valley.
-            </p>
-          </div>
-          <div class="circuit-footer">
-            <div>
-              <div class="price-block-lbl">Estimated From</div>
-              <div class="price-block-val">&#8377;28,000</div>
-            </div>
-            <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Srinagar, Jammu and Kashmir', 5, 28000, ['wifi', 'parking', 'breakfast', 'mountain_view'], 'resort')">
-              <span>Select Route</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-            </button>
-          </div>
-        </div>
-      </article>
-
-      <!-- Supporting 4 Circuits Grid (Clean 4-across / 2x2 / 1-col) -->
-      <div class="circuits-grid">
-        <article class="circuit-card" data-reveal data-reveal-delay="40">
-          <div class="circuit-img-box">
-            <img src="/images/hero-jaipur-palace.jpg" alt="Royal Rajasthan heritage architecture in Jaipur" loading="eager">
-            <span class="circuit-duration-tag">6 Nights · 7 Days</span>
-          </div>
-          <div class="circuit-body">
-            <h3 class="circuit-title">Royal Rajasthan Heritage</h3>
-            <div class="circuit-sub">Jaipur · Jodhpur · Udaipur</div>
-            <p class="circuit-desc">Boutique haveli stays, dedicated AC chauffeur sedan, Amer Fort tour, and Lake Pichola twilight cruise.</p>
-            <div class="circuit-footer">
-              <div>
-                <div class="price-block-lbl">From</div>
-                <div class="price-block-val">&#8377;36,000</div>
-              </div>
-              <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Jaipur, Rajasthan', 6, 36000, ['wifi', 'parking', 'breakfast'], 'homestay')">
-                <span>Select</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-              </button>
-            </div>
-          </div>
-        </article>
-
-        <article class="circuit-card" data-reveal data-reveal-delay="90">
-          <div class="circuit-img-box">
-            <img src="/images/circuit-kerala.jpg" alt="Traditional wooden houseboat navigating coconut-lined Kerala backwaters" loading="eager">
-            <span class="circuit-duration-tag">4 Nights · 5 Days</span>
-          </div>
-          <div class="circuit-body">
-            <h3 class="circuit-title">Kerala Serenity &amp; Hills</h3>
-            <div class="circuit-sub">Munnar · Thekkady · Alleppey</div>
-            <p class="circuit-desc">Private backwaters houseboat, mist-clad tea estate resort, spice trail, and private airport transfers.</p>
-            <div class="circuit-footer">
-              <div>
-                <div class="price-block-lbl">From</div>
-                <div class="price-block-val">&#8377;24,000</div>
-              </div>
-              <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Munnar, Kerala', 4, 24000, ['wifi', 'parking', 'breakfast', 'pool'], 'resort')">
-                <span>Select</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-              </button>
-            </div>
-          </div>
-        </article>
-
-        <article class="circuit-card" data-reveal data-reveal-delay="140">
-          <div class="circuit-img-box">
-            <img src="/images/hero-himalaya.jpg" alt="Alpine snow trail along high Himalayan mountain peaks in Himachal" loading="eager">
-            <span class="circuit-duration-tag">4 Nights · 5 Days</span>
-          </div>
-          <div class="circuit-body">
-            <h3 class="circuit-title">Himachal Snow Panorama</h3>
-            <div class="circuit-sub">Manali · Solang · Rohtang</div>
-            <p class="circuit-desc">Timber mountain lodge, dedicated alpine excursion cab, valley viewpoints, and daily breakfast included.</p>
-            <div class="circuit-footer">
-              <div>
-                <div class="price-block-lbl">From</div>
-                <div class="price-block-val">&#8377;22,000</div>
-              </div>
-              <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Manali, Himachal Pradesh', 4, 22000, ['wifi', 'parking', 'breakfast', 'mountain_view'], 'hotel')">
-                <span>Select</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-              </button>
-            </div>
-          </div>
-        </article>
-
-        <article class="circuit-card" data-reveal data-reveal-delay="190">
-          <div class="circuit-img-box">
-            <img src="/images/circuit-golden-triangle.jpg" alt="Taj Mahal morning reflection across classic symmetrical pools in Agra" loading="eager">
-            <span class="circuit-duration-tag">4 Nights · 5 Days</span>
-          </div>
-          <div class="circuit-body">
-            <h3 class="circuit-title">Golden Triangle Classic</h3>
-            <div class="circuit-sub">Delhi · Agra · Jaipur</div>
-            <p class="circuit-desc">Taj Mahal dawn viewing, Mughal &amp; Rajput fort architecture, AC chauffeur sedan, and boutique stays.</p>
-            <div class="circuit-footer">
-              <div>
-                <div class="price-block-lbl">From</div>
-                <div class="price-block-val">&#8377;20,000</div>
-              </div>
-              <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Jaipur, Rajasthan', 4, 20000, ['wifi', 'parking', 'breakfast'], 'hotel')">
-                <span>Select</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-              </button>
-            </div>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- Section 3: Architectural Process Strip -->
-  <section class="process-section">
-    <div class="process-inner">
-      <div class="kicker-pill" data-reveal>03 — Marketplace Protocol</div>
-      <div class="process-grid">
-        <div class="process-step" data-reveal data-reveal-delay="0">
-          <span class="process-num">STEP / 01</span>
-          <h3>Submit One Brief</h3>
-          <p>Outline your destination, party count, inclusions, and true target budget. No cold sales calls or third-party broker markups.</p>
-        </div>
-        <div class="process-step" data-reveal data-reveal-delay="80">
-          <span class="process-num">STEP / 02</span>
-          <h3>Exclusive Operator Lock</h3>
-          <p>Active regional tour operators review your brief simultaneously. The first verified operator to match your price secures exclusive coordination.</p>
-        </div>
-        <div class="process-step" data-reveal data-reveal-delay="160">
-          <span class="process-num">STEP / 03</span>
-          <h3>30% Escrow Hold</h3>
-          <p>Confirm the tour with a 30% deposit (+5% GST) held inside TripMozy Escrow, unmasking direct operator phone and driver contacts immediately.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Section 4: Interactive Tour Commissioning Form -->
-  <main class="commission-section">
+  <!-- Section 1: Interactive Tour Commissioning Form (Primary First View) -->
+  <main class="commission-section" id="commission-journey">
     <aside class="commission-aside">
-      <div class="kicker-pill">04 — Custom Brief</div>
-      <h2>Design your private tour brief.</h2>
+      <div class="kicker-pill">01 — Commission a Journey</div>
+      <h2>Commission your private tour brief.</h2>
       <p>
         Whether adapting one of our featured circuits or specifying a custom regional route, your request reaches verified local operators in seconds.
       </p>
@@ -1466,9 +1265,12 @@
           </div>
         </div>
       </div>
+      <a href="#featured-circuits" style="display:inline-flex;align-items:center;gap:6px;margin-top:18px;font-size:12.5px;font-weight:600;color:var(--accent-dark);text-decoration:none;letter-spacing:0.2px;">
+        <span>Or explore 5 curated India routes &amp; overview below &darr;</span>
+      </a>
     </aside>
 
-    <div>
+    <div class="commission-form-col">
       <div class="form-card" id="formCard">
         <div class="form-header-meta">
           <div>
@@ -1742,6 +1544,221 @@
     </div>
   </main>
 
+  <!-- Section 2: Asymmetrical Editorial Hero Overview -->
+  <div class="hero-band" id="overview">
+  <section class="hero">
+    <div>
+      <div class="hero-kicker hero-anim-1">02 — Direct Operator Commissioning</div>
+      <h1 class="hero-anim-2">Bespoke journeys across India, <em>commissioned direct.</em></h1>
+      <p class="hero-lead hero-anim-3">
+        Share your destination, travel dates, and total group budget once. Your brief routes exclusively to verified regional operators who lock one clear price backed by TripMozy 30% escrow protection.
+      </p>
+      <div class="hero-actions hero-anim-4">
+        <a href="#formCard" class="btn-editorial-primary">
+          <span>Commission a Journey</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+        </a>
+        <a href="/smart-tour-booking" class="btn-editorial-outline">
+          <span>Open Tailoring Studio</span>
+        </a>
+      </div>
+
+      <div class="hero-specs hero-anim-4">
+        <div>
+          <div class="spec-num">30%</div>
+          <div class="spec-label">Escrow advance deposit</div>
+        </div>
+        <div>
+          <div class="spec-num">1:1</div>
+          <div class="spec-label">Single-operator exclusivity</div>
+        </div>
+        <div>
+          <div class="spec-num">15m</div>
+          <div class="spec-label">Guaranteed quote hold</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-visual hero-anim-3">
+      <div class="hero-frame-main">
+        <img src="/images/circuit-rajasthan.jpg" alt="Sunlit ramparts of Amer Fort above Maota Lake in Jaipur, Rajasthan" fetchpriority="high">
+      </div>
+      <div class="hero-caption-strip">
+        <span>Amer Fort · Jaipur</span>
+        <span>26.9855° N, 75.8513° E</span>
+      </div>
+
+      <div class="hero-inset-card">
+        <div class="hero-inset-img-wrap">
+          <img src="/images/hero-jaipur-palace.jpg" alt="Hawa Mahal sandstone facade in Jaipur" loading="eager">
+        </div>
+        <div class="hero-inset-meta">
+          <div class="hero-inset-title">Heritage Circuits</div>
+          <div class="hero-inset-tag">VERIFIED FLEET</div>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- Asymmetric 1 + 4 Curated Signature Circuits (Zero Orphan Rows) -->
+  <section class="circuits-section" id="featured-circuits">
+    <div class="circuits-inner">
+      <div class="section-header-row" data-reveal>
+        <div>
+          <div class="kicker-pill">03 — Curated Inspiration</div>
+          <h2>Five routes our operators run best.</h2>
+        </div>
+        <p class="section-header-desc">
+          Select any fixed-scope route below to populate your request brief with calibrated budgets, or design your own itinerary from scratch further down.
+        </p>
+      </div>
+
+      <!-- Featured Circuit Spotlight (1 Asymmetric Hero Card) -->
+      <article class="spotlight-circuit" data-reveal>
+        <div class="spotlight-media">
+          <img src="/images/circuit-kashmir.jpg" alt="Wooden cedar houseboats resting on Dal Lake beneath snow-dusted Kashmiri peaks" loading="eager">
+        </div>
+        <div class="spotlight-body">
+          <div>
+            <div class="circuit-meta-line">Signature Alpine Route · 5 Nights / 6 Days</div>
+            <h3 class="spotlight-title">Kashmir Alpine Haven</h3>
+            <div class="spotlight-route">Srinagar · Gulmarg · Pahalgam</div>
+            <p class="spotlight-desc">
+              Private cab transfers across the valley, cedar heritage houseboat stay on Dal Lake, private sunset shikara navigation, and meadow excursions through Betaab Valley.
+            </p>
+          </div>
+          <div class="circuit-footer">
+            <div>
+              <div class="price-block-lbl">Estimated From</div>
+              <div class="price-block-val">&#8377;28,000</div>
+            </div>
+            <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Srinagar, Jammu and Kashmir', 5, 28000, ['wifi', 'parking', 'breakfast', 'mountain_view'], 'resort')">
+              <span>Select Route</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Supporting 4 Circuits Grid (Clean 4-across / 2x2 / 1-col) -->
+      <div class="circuits-grid">
+        <article class="circuit-card" data-reveal data-reveal-delay="40">
+          <div class="circuit-img-box">
+            <img src="/images/hero-jaipur-palace.jpg" alt="Royal Rajasthan heritage architecture in Jaipur" loading="eager">
+            <span class="circuit-duration-tag">6 Nights · 7 Days</span>
+          </div>
+          <div class="circuit-body">
+            <h3 class="circuit-title">Royal Rajasthan Heritage</h3>
+            <div class="circuit-sub">Jaipur · Jodhpur · Udaipur</div>
+            <p class="circuit-desc">Boutique haveli stays, dedicated AC chauffeur sedan, Amer Fort tour, and Lake Pichola twilight cruise.</p>
+            <div class="circuit-footer">
+              <div>
+                <div class="price-block-lbl">From</div>
+                <div class="price-block-val">&#8377;36,000</div>
+              </div>
+              <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Jaipur, Rajasthan', 6, 36000, ['wifi', 'parking', 'breakfast'], 'homestay')">
+                <span>Select</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <article class="circuit-card" data-reveal data-reveal-delay="90">
+          <div class="circuit-img-box">
+            <img src="/images/circuit-kerala.jpg" alt="Traditional wooden houseboat navigating coconut-lined Kerala backwaters" loading="eager">
+            <span class="circuit-duration-tag">4 Nights · 5 Days</span>
+          </div>
+          <div class="circuit-body">
+            <h3 class="circuit-title">Kerala Serenity &amp; Hills</h3>
+            <div class="circuit-sub">Munnar · Thekkady · Alleppey</div>
+            <p class="circuit-desc">Private backwaters houseboat, mist-clad tea estate resort, spice trail, and private airport transfers.</p>
+            <div class="circuit-footer">
+              <div>
+                <div class="price-block-lbl">From</div>
+                <div class="price-block-val">&#8377;24,000</div>
+              </div>
+              <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Munnar, Kerala', 4, 24000, ['wifi', 'parking', 'breakfast', 'pool'], 'resort')">
+                <span>Select</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <article class="circuit-card" data-reveal data-reveal-delay="140">
+          <div class="circuit-img-box">
+            <img src="/images/hero-himalaya.jpg" alt="Alpine snow trail along high Himalayan mountain peaks in Himachal" loading="eager">
+            <span class="circuit-duration-tag">4 Nights · 5 Days</span>
+          </div>
+          <div class="circuit-body">
+            <h3 class="circuit-title">Himachal Snow Panorama</h3>
+            <div class="circuit-sub">Manali · Solang · Rohtang</div>
+            <p class="circuit-desc">Timber mountain lodge, dedicated alpine excursion cab, valley viewpoints, and daily breakfast included.</p>
+            <div class="circuit-footer">
+              <div>
+                <div class="price-block-lbl">From</div>
+                <div class="price-block-val">&#8377;22,000</div>
+              </div>
+              <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Manali, Himachal Pradesh', 4, 22000, ['wifi', 'parking', 'breakfast', 'mountain_view'], 'hotel')">
+                <span>Select</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <article class="circuit-card" data-reveal data-reveal-delay="190">
+          <div class="circuit-img-box">
+            <img src="/images/circuit-golden-triangle.jpg" alt="Taj Mahal morning reflection across classic symmetrical pools in Agra" loading="eager">
+            <span class="circuit-duration-tag">4 Nights · 5 Days</span>
+          </div>
+          <div class="circuit-body">
+            <h3 class="circuit-title">Golden Triangle Classic</h3>
+            <div class="circuit-sub">Delhi · Agra · Jaipur</div>
+            <p class="circuit-desc">Taj Mahal dawn viewing, Mughal &amp; Rajput fort architecture, AC chauffeur sedan, and boutique stays.</p>
+            <div class="circuit-footer">
+              <div>
+                <div class="price-block-lbl">From</div>
+                <div class="price-block-val">&#8377;20,000</div>
+              </div>
+              <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Jaipur, Rajasthan', 4, 20000, ['wifi', 'parking', 'breakfast'], 'hotel')">
+                <span>Select</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: Architectural Process Strip -->
+  <section class="process-section">
+    <div class="process-inner">
+      <div class="kicker-pill" data-reveal>04 — Marketplace Protocol</div>
+      <div class="process-grid">
+        <div class="process-step" data-reveal data-reveal-delay="0">
+          <span class="process-num">STEP / 01</span>
+          <h3>Submit One Brief</h3>
+          <p>Outline your destination, party count, inclusions, and true target budget. No cold sales calls or third-party broker markups.</p>
+        </div>
+        <div class="process-step" data-reveal data-reveal-delay="80">
+          <span class="process-num">STEP / 02</span>
+          <h3>Exclusive Operator Lock</h3>
+          <p>Active regional tour operators review your brief simultaneously. The first verified operator to match your price secures exclusive coordination.</p>
+        </div>
+        <div class="process-step" data-reveal data-reveal-delay="160">
+          <span class="process-num">STEP / 03</span>
+          <h3>30% Escrow Hold</h3>
+          <p>Confirm the tour with a 30% deposit (+5% GST) held inside TripMozy Escrow, unmasking direct operator phone and driver contacts immediately.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
   <!-- Agency Footer -->
   <footer>
     <div class="footer-inner">
@@ -1754,7 +1771,8 @@
       <div class="footer-col">
         <h4>Commissioning</h4>
         <ul>
-          <li><a href="/">Featured Flagship</a></li>
+          <li><a href="#formCard">Commission a Journey</a></li>
+          <li><a href="#featured-circuits">Featured Circuits</a></li>
           <li><a href="/smart-tour-booking">Tour Tailoring Studio</a></li>
           <li id="footerTrackOffersItem" style="display:none;"><a href="/booking">Track My Offers</a></li>
         </ul>
