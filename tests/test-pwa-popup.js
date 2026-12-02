@@ -41,8 +41,20 @@ async function main() {
 
   const verRes = await fetch(`${base}/api/pwa-version`);
   assert.strictEqual(verRes.status, 200);
-  const { version: currentVer } = await verRes.json();
+  const { version: currentVer, iconVersion } = await verRes.json();
   assert.ok(currentVer, 'PWA version string must exist');
+  assert.ok(iconVersion && iconVersion !== 'tm3d2026v1', 'PWA iconVersion must reflect generated logo assets');
+
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 7, 'Manifest must declare all PWA icon sizes');
+  for (const ic of manifest.icons) {
+    assert.ok(ic.src.includes(`v=${iconVersion}`), `Icon src must include iconVersion cache-buster: ${ic.src}`);
+    const ir = await fetch(`${base}${ic.src}`);
+    assert.strictEqual(ir.status, 200, `Manifest icon must return 200: ${ic.src}`);
+    const ct = ir.headers.get('content-type') || '';
+    assert.ok(ct.includes('image/png'), `Icon must be image/png: ${ic.src}`);
+    const buf = Buffer.from(await ir.arrayBuffer());
+    assert.ok(buf.length > 1000, `Icon file too small: ${ic.src}`);
+  }
 
   const chromeBin = findChromePath();
   if (!chromeBin) {
@@ -99,15 +111,20 @@ async function main() {
       return out.result && out.result.value;
     };
 
-    // 2. New visitor sees Download App popup (no Update popup)
+    // 2. New visitor sees Download App popup (no Update popup) with crisp loaded PWA logo
     await send('Page.navigate', { url: `${base}/` });
     await new Promise((r) => setTimeout(r, 1200));
-    const s1 = await evalJs(`(() => ({
-      dlVisible: document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false,
-      updVisible: Boolean(document.getElementById('tmUpdateBanner'))
-    }))()`);
+    const s1 = await evalJs(`(() => {
+      const icon = document.querySelector('#tmPwaRoot .tm-pwa-icon');
+      return {
+        dlVisible: document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false,
+        updVisible: Boolean(document.getElementById('tmUpdateBanner')),
+        iconLoaded: Boolean(icon && icon.complete && icon.naturalWidth === 192 && icon.naturalHeight === 192)
+      };
+    })()`);
     assert.strictEqual(s1.dlVisible, true, 'Fresh visitor must see Download App popup');
     assert.strictEqual(s1.updVisible, false, 'Fresh visitor must not see Update popup');
+    assert.strictEqual(s1.iconLoaded, true, 'Download App popup must render 192x192 PWA app logo cleanly');
 
     // 3. Clicking Not Now hides on current page, but reloading shows Download popup again for non-downloaded visitor
     await evalJs(`document.getElementById('tmPwaLaterBtn').click(); true;`);

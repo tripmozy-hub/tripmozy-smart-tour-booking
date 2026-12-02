@@ -182,9 +182,9 @@ const ASSET_VERSION = '${RELEASE.version}';
 const PRECACHE_ASSETS = [
   '/offline',
   '/manifest.webmanifest',
-  '/images/tripmozy-logo.png',
-  '/favicon-32x32.png',
-  '/apple-touch-icon.png',
+  '/images/tripmozy-logo.png?v=${iv}',
+  '/favicon-32x32.png?v=${iv}',
+  '/apple-touch-icon.png?v=${iv}',
   '/icons/icon-144.png?v=${iv}',
   '/icons/icon-192.png?v=${iv}',
   '/icons/icon-256.png?v=${iv}',
@@ -203,7 +203,7 @@ const INLINE_OFFLINE_HTML = \`<!DOCTYPE html>
   <style>
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #F7F5F0; color: #14171C; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
     .card { max-width: 420px; width: 100%; background: #FFFFFF; border: 1px solid #C9C2B4; border-top: 3px solid #9E6B30; padding: 32px 26px; text-align: center; box-shadow: 0 20px 44px rgba(17,19,23,0.08); }
-    .logo { width: 56px; height: 56px; margin: 0 auto 16px; display: block; }
+    .logo { width: 64px; height: 64px; margin: 0 auto 16px; display: block; border-radius: 14px; }
     h1 { font-size: 24px; margin: 0 0 8px; font-weight: 600; }
     p { font-size: 14px; color: #484E57; line-height: 1.55; margin: 0 0 22px; }
     button { background: #14171C; color: #F7F5F0; border: 1px solid #9E6B30; padding: 11px 20px; font-size: 13px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
@@ -211,7 +211,7 @@ const INLINE_OFFLINE_HTML = \`<!DOCTYPE html>
 </head>
 <body>
   <div class="card">
-    <img class="logo" src="/icons/icon-192.png" alt="TripMozy">
+    <img class="logo" src="/icons/icon-192.png?v=${iv}" alt="TripMozy">
     <h1>You Are Offline</h1>
     <p id="tmOfflineMsg">Reconnect to the internet to commission new journeys, inspect live partner quotes, or complete escrow payments.</p>
     <button type="button" onclick="(function(b){b.disabled=true;b.textContent='Checking...';fetch('/health',{cache:'no-store'}).then(function(r){if(r&&r.ok){if(/^\\\\/offline(\\\\.html)?\\\\/?$/i.test(location.pathname)){location.replace('/');}else{location.reload();}}else{throw 0;}}).catch(function(){b.disabled=false;b.textContent='Try Again';var m=document.getElementById('tmOfflineMsg');if(m)m.textContent='Still offline. Please check your connection and try again.';});})(this)">Try Again</button>

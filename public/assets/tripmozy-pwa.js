@@ -23,7 +23,24 @@
     typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller
   );
   var currentRunningVersion = null;
+  var currentIconVersion = null;
   var dismissedInPageView = false;
+
+  function getAppLogoUrl() {
+    return currentIconVersion
+      ? '/icons/icon-192.png?v=' + encodeURIComponent(currentIconVersion)
+      : '/icons/icon-192.png';
+  }
+
+  function refreshRenderedLogos() {
+    var src = getAppLogoUrl();
+    var icons = document.querySelectorAll('.tm-pwa-icon, .tm-upd-icon');
+    for (var i = 0; i < icons.length; i++) {
+      if (icons[i].getAttribute('src') !== src) {
+        icons[i].setAttribute('src', src);
+      }
+    }
+  }
   var updateDismissedInPageView = false;
   var lastUpdateCheckAt = 0;
   var reloadScheduled = false;
@@ -123,7 +140,7 @@
     banner.setAttribute('role', 'status');
     banner.innerHTML = [
       '<div class="tm-upd-card">',
-      '  <img class="tm-upd-icon" src="/icons/icon-192.png" alt="TripMozy" width="28" height="28">',
+      '  <img class="tm-upd-icon" src="' + getAppLogoUrl() + '" alt="TripMozy" width="30" height="30">',
       '  <div class="tm-upd-text">',
       '    <strong>Update TripMozy App</strong>',
       '    <span>A new version is available. Tap Update App to get the latest updates.</span>',
@@ -198,6 +215,10 @@
         .then(function (data) {
           if (!data || !data.version) return;
           currentRunningVersion = data.version;
+          if (data.iconVersion) {
+            currentIconVersion = data.iconVersion;
+            refreshRenderedLogos();
+          }
           try { window.sessionStorage.setItem(RUNNING_VER_KEY, data.version); } catch (_) {}
 
           if (!isInstalledOnDevice()) {
@@ -389,13 +410,13 @@
       '  gap: 11px;',
       '}',
       '.tm-pwa-icon {',
-      '  width: 40px;',
-      '  height: 40px;',
-      '  border-radius: 8px;',
-      '  background: #FFFFFF;',
-      '  border: 1px solid #D9D2C5;',
-      '  padding: 2px;',
-      '  object-fit: contain;',
+      '  width: 42px;',
+      '  height: 42px;',
+      '  border-radius: 10px;',
+      '  background: transparent;',
+      '  border: none;',
+      '  padding: 0;',
+      '  object-fit: cover;',
       '  flex-shrink: 0;',
       '}',
       '.tm-pwa-head-text { flex: 1; min-width: 0; }',
@@ -528,7 +549,7 @@
       '  border-radius: 3px;',
       '  box-shadow: 0 14px 36px rgba(17, 19, 23, 0.35);',
       '}',
-      '.tm-upd-icon { width: 28px; height: 28px; border-radius: 6px; background: #FFFFFF; padding: 2px; flex-shrink: 0; }',
+      '.tm-upd-icon { width: 30px; height: 30px; border-radius: 7px; background: transparent; padding: 0; object-fit: cover; flex-shrink: 0; }',
       '.tm-upd-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 11.5px; color: #D1D5DB; }',
       '.tm-upd-text strong { font-size: 12.5px; color: #FFFFFF; }',
       '.tm-upd-btn { background: #9E6B30; color: #FFFFFF; border: none; border-radius: 2px; padding: 7px 11px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; white-space: nowrap; }',
@@ -635,7 +656,7 @@
     root.innerHTML = [
       '<div class="tm-pwa-card" role="dialog" aria-modal="false" aria-labelledby="tmPwaTitle">',
       '  <div class="tm-pwa-head">',
-      '    <img class="tm-pwa-icon" src="/icons/icon-192.png" alt="TripMozy app logo" width="40" height="40">',
+      '    <img class="tm-pwa-icon" src="' + getAppLogoUrl() + '" alt="TripMozy app logo" width="42" height="42">',
       '    <div class="tm-pwa-head-text">',
       '      <div class="tm-pwa-kicker">TripMozy App</div>',
       '      <h3 class="tm-pwa-title" id="tmPwaTitle">Download TripMozy App</h3>',
