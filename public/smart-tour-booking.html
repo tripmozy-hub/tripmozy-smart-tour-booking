@@ -1328,18 +1328,18 @@
 
           <div class="section-title">
             <span class="num">02</span>
-            <span>Travelers &amp; Vehicle Setup</span>
+            <span>Party Size &amp; Rooms</span>
           </div>
 
           <div class="grid-3">
             <div class="form-group">
-              <label for="numRooms">Vehicles / Rooms Required *</label>
+              <label for="numRooms">Rooms Required *</label>
               <select id="numRooms" class="form-control">
-                <option value="1" selected>1 Vehicle / Room</option>
-                <option value="2">2 Vehicles / Rooms</option>
-                <option value="3">3 Vehicles / Rooms</option>
-                <option value="4">4 Vehicles / Rooms</option>
-                <option value="5">5+ Vehicles / Rooms</option>
+                <option value="1" selected>1 Room</option>
+                <option value="2">2 Rooms</option>
+                <option value="3">3 Rooms</option>
+                <option value="4">4 Rooms</option>
+                <option value="5">5+ Rooms</option>
               </select>
             </div>
             <div class="form-group">
@@ -1530,7 +1530,7 @@
         </div>
         <div class="brief-row">
           <span class="brief-row-lbl">Travel Party</span>
-          <span class="brief-row-val" id="liveBriefParty">2 Adults &middot; 1 Vehicle</span>
+          <span class="brief-row-val" id="liveBriefParty">2 Adults &middot; 1 Room</span>
         </div>
         <div class="brief-row">
           <span class="brief-row-lbl">Package Style</span>
@@ -1636,7 +1636,7 @@
       const durEl = document.getElementById('liveBriefDuration');
       if (durEl) durEl.textContent = nightsDisplay.value;
       const partyEl = document.getElementById('liveBriefParty');
-      if (partyEl) partyEl.textContent = `${adults} Adults${kids > 0 ? ' + ' + kids + ' Child' : ''} · ${rooms} Veh.`;
+      if (partyEl) partyEl.textContent = `${adults} Adults${kids > 0 ? ' + ' + kids + ' Child' : ''} · ${rooms} Room${Number(rooms) > 1 ? 's' : ''}`;
       const stEl = document.getElementById('liveBriefStyle');
       if (stEl && styleSel.selectedOptions[0]) stEl.textContent = styleSel.selectedOptions[0].textContent;
       const totEl = document.getElementById('liveBriefTotal');

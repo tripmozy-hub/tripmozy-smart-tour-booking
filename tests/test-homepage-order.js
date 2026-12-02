@@ -155,6 +155,17 @@ async function main() {
     assert.strictEqual(layoutDesktop.kicker3, '03 — Curated Inspiration');
     assert.strictEqual(layoutDesktop.kicker4, '04 — Marketplace Protocol');
 
+    const numRoomsCheck = await evalJs(cdp, `(() => {
+      const sel = document.getElementById('numRooms');
+      const lbl = document.querySelector('label[for="numRooms"]');
+      return {
+        labelText: lbl ? lbl.textContent.trim() : '',
+        options: sel ? Array.from(sel.options).map(o => o.textContent.trim()) : []
+      };
+    })()`);
+    assert.strictEqual(numRoomsCheck.labelText, 'Rooms Required *');
+    assert.deepStrictEqual(numRoomsCheck.options, ['1 Room', '2 Rooms', '3 Rooms', '4 Rooms', '5+ Rooms']);
+
     if (process.env.SAVE_SCREENSHOT_DIR) {
       fs.mkdirSync(process.env.SAVE_SCREENSHOT_DIR, { recursive: true });
       const desktopShot = await cdp.send('Page.captureScreenshot', { format: 'png' });
