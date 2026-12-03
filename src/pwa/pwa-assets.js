@@ -21,6 +21,7 @@ function computeReleaseVersions() {
     'package.json',
     'src/pwa/pwa-assets.js',
     'public/assets/tripmozy-pwa.js',
+    'public/assets/tripmozy-tour-guide.js',
     'public/assets/tripmozy-help.js',
     'public/assets/tripmozy-motion.js',
     'public/index.html',
@@ -191,7 +192,8 @@ const PRECACHE_ASSETS = [
   '/icons/icon-512.png?v=${iv}',
   '/assets/tripmozy-motion.js',
   '/assets/tripmozy-help.js',
-  '/assets/tripmozy-pwa.js'
+  '/assets/tripmozy-pwa.js',
+  '/assets/tripmozy-tour-guide.js'
 ];
 
 const INLINE_OFFLINE_HTML = \`<!DOCTYPE html>
