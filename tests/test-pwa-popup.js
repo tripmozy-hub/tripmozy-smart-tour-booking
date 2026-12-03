@@ -113,15 +113,19 @@ async function main() {
 
     // 2. New visitor sees Download App popup (no Update popup) with crisp loaded PWA logo
     await send('Page.navigate', { url: `${base}/` });
-    await new Promise((r) => setTimeout(r, 1200));
-    const s1 = await evalJs(`(() => {
-      const icon = document.querySelector('#tmPwaRoot .tm-pwa-icon');
-      return {
-        dlVisible: document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false,
-        updVisible: Boolean(document.getElementById('tmUpdateBanner')),
-        iconLoaded: Boolean(icon && icon.complete && icon.naturalWidth === 192 && icon.naturalHeight === 192)
-      };
-    })()`);
+    let s1 = null;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 150));
+      s1 = await evalJs(`(() => {
+        const icon = document.querySelector('#tmPwaRoot .tm-pwa-icon');
+        return {
+          dlVisible: document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false,
+          updVisible: Boolean(document.getElementById('tmUpdateBanner')),
+          iconLoaded: Boolean(icon && icon.complete && icon.naturalWidth === 192 && icon.naturalHeight === 192)
+        };
+      })()`);
+      if (s1 && s1.dlVisible && s1.iconLoaded) break;
+    }
     assert.strictEqual(s1.dlVisible, true, 'Fresh visitor must see Download App popup');
     assert.strictEqual(s1.updVisible, false, 'Fresh visitor must not see Update popup');
     assert.strictEqual(s1.iconLoaded, true, 'Download App popup must render 192x192 PWA app logo cleanly');
@@ -132,8 +136,12 @@ async function main() {
     assert.strictEqual(sDismissed, false, 'Not Now must dismiss popup on current view');
 
     await send('Page.navigate', { url: `${base}/` });
-    await new Promise((r) => setTimeout(r, 1200));
-    const sRevisit = await evalJs(`document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false`);
+    let sRevisit = false;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 150));
+      sRevisit = await evalJs(`document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false`);
+      if (sRevisit) break;
+    }
     assert.strictEqual(sRevisit, true, 'Non-downloaded visitor must see Download popup again on revisit/reload');
 
     // 4. Stale installed flag self-heals when browser still sees app as uninstalled (beforeinstallprompt)

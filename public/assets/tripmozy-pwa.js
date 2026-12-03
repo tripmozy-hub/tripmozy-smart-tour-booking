@@ -32,11 +32,14 @@
       : '/icons/icon-192.png';
   }
 
-  function refreshRenderedLogos() {
-    var src = getAppLogoUrl();
+  function refreshRenderedLogos(forceReload) {
+    var baseSrc = getAppLogoUrl();
+    var src = forceReload
+      ? (baseSrc + (baseSrc.indexOf('?') === -1 ? '?' : '&') + 'r=' + Date.now())
+      : baseSrc;
     var icons = document.querySelectorAll('.tm-pwa-icon, .tm-upd-icon');
     for (var i = 0; i < icons.length; i++) {
-      if (icons[i].getAttribute('src') !== src) {
+      if (forceReload || icons[i].getAttribute('src') !== src) {
         icons[i].setAttribute('src', src);
       }
     }
@@ -287,6 +290,7 @@
 
     try {
       navigator.serviceWorker.addEventListener('controllerchange', function () {
+        refreshRenderedLogos(true);
         if (!initialControllerPresent) {
           initialControllerPresent = true;
           return;
@@ -296,6 +300,7 @@
 
       navigator.serviceWorker.addEventListener('message', function (event) {
         if (event && event.data && event.data.type === 'TM_PWA_UPDATED') {
+          refreshRenderedLogos(true);
           if (event.data.version && currentRunningVersion && event.data.version !== currentRunningVersion) {
             applyLiveUpdate(event.data.version);
           }
@@ -776,6 +781,7 @@
   };
 
   registerServiceWorker();
+  checkForAppUpdate(true);
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', schedulePopup, { once: true });

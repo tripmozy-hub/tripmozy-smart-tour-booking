@@ -337,7 +337,7 @@ self.addEventListener('fetch', (event) => {
   ) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(req, { ignoreSearch: true });
+        const exactCached = await cache.match(req);
         const networkFetch = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
           .then((res) => {
             if (res && res.ok && !res.redirected && res.type === 'basic') {
@@ -345,8 +345,13 @@ self.addEventListener('fetch', (event) => {
             }
             return res;
           })
-          .catch(() => cached);
-        return cached || networkFetch;
+          .catch(() => null);
+        if (exactCached) {
+          return exactCached;
+        }
+        const netRes = await networkFetch;
+        if (netRes) return netRes;
+        return (await cache.match(req, { ignoreSearch: true })) || Response.error();
       })
     );
   }
