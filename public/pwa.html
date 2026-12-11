@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="TripMozy Installed App — Unified sign-in and live dashboard access for Travelers, Tour Operators, Cab Captains, and Admins.">
+  <meta name="theme-color" content="#14171C">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>TripMozy App</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-paper: #F7F5F0;
+      --bg-surface: #FFFFFF;
+      --ink: #14171C;
+      --ink-secondary: #484E57;
+      --ink-muted: #6E737D;
+      --hairline: #E2DDD3;
+      --hairline-strong: #C9C2B4;
+      --accent: #9E6B30;
+      --accent-dark: #7D5220;
+      --accent-tint: #F6EFE6;
+      --sage: #1B5E44;
+      --sage-bg: #EBF3EF;
+      --crimson: #8F2429;
+      --crimson-bg: #FCEEEF;
+      --font-serif: "Newsreader", Georgia, serif;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-paper);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .app-topbar {
+      background: var(--ink);
+      color: #F7F5F0;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 20px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(158, 107, 48, 0.45);
+    }
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #F7F5F0;
+    }
+    .app-brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+    .app-brand-name {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    .app-pill {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #E7C389;
+      border: 1px solid rgba(158, 107, 48, 0.55);
+      background: rgba(158, 107, 48, 0.14);
+      padding: 4px 8px;
+      border-radius: 2px;
+    }
+    .app-shell {
+      flex: 1;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 24px 18px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .app-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--hairline-strong);
+      border-top: 3px solid var(--accent);
+      padding: 26px 22px;
+      box-shadow: 0 18px 40px rgba(17, 19, 23, 0.06);
+    }
+    .kicker {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent-dark);
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1.15;
+      margin-bottom: 8px;
+    }
+    .sub {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+      margin-bottom: 20px;
+    }
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--hairline-strong);
+      margin-bottom: 20px;
+    }
+    .mode-tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 10px 6px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+    .mode-tab.active {
+      color: var(--ink);
+      border-bottom-color: var(--ink);
+    }
+    .role-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .role-btn {
+      padding: 10px 8px;
+      border: 1px solid var(--hairline-strong);
+      background: #fff;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+    }
+    .role-btn.active {
+      border-color: var(--accent-dark);
+      background: var(--accent-tint);
+      box-shadow: inset 0 0 0 1px var(--accent-dark);
+    }
+    .role-btn strong { display: block; font-size: 12px; color: var(--ink); }
+    .role-btn span { display: block; font-size: 10.5px; color: var(--ink-muted); margin-top: 2px; }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-bottom: 5px;
+    }
+    .field input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--hairline-strong);
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--ink);
+      background: #fff;
+      outline: none;
+    }
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(158, 107, 48, 0.12);
+    }
+    .pw-wrap { position: relative; display: flex; align-items: center; }
+    .pw-wrap input { padding-right: 44px; }
+    .pw-toggle {
+      position: absolute;
+      right: 10px;
+      background: none;
+      border: none;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      padding: 4px;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 13px 16px;
+      background: var(--ink);
+      color: #F7F5F0;
+      border: 1px solid var(--accent);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+    .btn-outline {
+      width: 100%;
+      padding: 11px 14px;
+      background: #fff;
+      color: var(--ink);
+      border: 1px solid var(--hairline-strong);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: block;
+      text-align: center;
+      margin-top: 10px;
+    }
+    .btn-danger {
+      color: var(--crimson);
+      border-color: rgba(143, 36, 41, 0.35);
+    }
+    .alert {
+      display: none;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+      border-radius: 2px;
+    }
+    .alert.error { display: block; background: var(--crimson-bg); color: var(--crimson); border: 1px solid rgba(143, 36, 41, 0.3); }
+    .alert.success { display: block; background: var(--sage-bg); color: var(--sage); border: 1px solid rgba(27, 94, 68, 0.3); }
+    .meta-note {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .meta-note a { color: var(--accent-dark); font-weight: 600; text-decoration: none; }
+    .customer-home-badge {
+      display: inline-block;
+      background: var(--sage-bg);
+      color: var(--sage);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 420px) {
+      .role-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="tm-pwa-app-mode">
+  <header class="app-topbar">
+    <a href="/pwa" class="app-brand">
+      <img src="/icons/icon-192.png" alt="TripMozy">
+      <span class="app-brand-name">TripMozy</span>
+    </a>
+    <span class="app-pill" id="pwaRolePill">App Mode</span>
+  </header>
+
+  <main class="app-shell">
+    <!-- Loading State -->
+    <section class="app-card" id="pwaLoadingView">
+      <div class="kicker">Central Identity Sync</div>
+      <h1>Opening TripMozy App...</h1>
+      <p class="sub">Verifying your active session across TripMozy portals.</p>
+    </section>
+
+    <!-- Signed-in Customer App Workspace -->
+    <section class="app-card" id="pwaCustomerHome" style="display:none;">
+      <div class="customer-home-badge">Traveler Account Active</div>
+      <h1 id="pwaCustName">Welcome back</h1>
+      <p class="sub" id="pwaCustMeta">Manage your custom tour briefs, verified partner quotes, and escrow receipts directly in the TripMozy app.</p>
+      <a href="/smart-tour-booking?pwa=1" class="btn-primary" style="display:block; text-align:center; text-decoration:none;">+ Commission New Tour</a>
+      <a href="/booking?pwa=1" class="btn-outline">My Tour Offers &amp; Bookings</a>
+      <button type="button" class="btn-outline btn-danger" onclick="pwaSignOut()">Sign Out</button>
+    </section>
+
+    <!-- Unified PWA Auth View -->
+    <section class="app-card" id="pwaAuthView" style="display:none;">
+      <div class="kicker">Unified TripMozy App</div>
+      <h1 id="pwaTitle">Sign in to TripMozy</h1>
+      <p class="sub" id="pwaSub">Use the same email or mobile number and password you registered on TripMozy website. Your dashboard opens automatically by role.</p>
+
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active" id="tabPwaLogin" onclick="setPwaMode('login')">Sign In</button>
+        <button type="button" class="mode-tab" id="tabPwaSignup" onclick="setPwaMode('signup')">Create Account</button>
+      </div>
+
+      <div id="pwaAlert" class="alert"></div>
+
+      <!-- Step 1: Password Login / Registration -->
+      <form id="pwaAuthForm" onsubmit="handlePwaSubmit(event)">
+        <div id="pwaLoginGroup">
+          <div class="field">
+            <label for="pwaIdentifier">Email or Registered Mobile Number</label>
+            <input type="text" id="pwaIdentifier" placeholder="name@gmail.com or +91 98765 43210" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <label for="pwaPassword" style="margin-bottom:0;">Password</label>
+              <a href="/login?pwa=1" style="font-size:11px; color:var(--accent-dark); font-weight:600; text-decoration:none;">Reset Password</a>
+            </div>
+            <div class="pw-wrap">
+              <input type="password" id="pwaPassword" placeholder="Enter your password" autocomplete="current-password" required>
+              <button type="button" class="pw-toggle" onclick="togglePw('pwaPassword', this)">Show</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="pwaSignupGroup" style="display:none;">
+          <div class="role-grid">
+            <button type="button" class="role-btn active" id="pwaRoleCustomer" onclick="setPwaRole('customer')">
+              <strong>Traveler</strong>
+              <span>Book tours</span>
+            </button>
+            <button type="button" class="role-btn" id="pwaRoleVendor" onclick="setPwaRole('vendor')">
+              <strong>Tour Operator</strong>
+              <span>Quote requests</span>
+            </button>
+            <button type="button" class="role-btn" id="pwaRoleCaptain" onclick="setPwaRole('cab_captain')">
+              <strong>Cab Captain</strong>
+              <span>Accept rides</span>
+            </button>
+          </div>
+
+          <div class="field">
+            <label for="pwaRegName">Full Name</label>
+            <input type="text" id="pwaRegName" placeholder="Your Full Name" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="pwaRegEmail">Email Address</label>
+            <input type="email" id="pwaRegEmail" placeholder="name@gmail.com" autocomplete="email">
+          </div>
+          <div class="field">
+            <label for="pwaRegPhone">Mobile Number</label>
+            <input type="tel" id="pwaRegPhone" placeholder="+91 98765 43210" autocomplete="tel">
+          </div>
+          <div class="field" id="pwaVendorBusinessField" style="display:none;">
+            <label for="pwaRegBusiness">Tour Agency / Fleet Name</label>
+            <input type="text" id="pwaRegBusiness" placeholder="e.g. Himalayan Explorers">
+          </div>
+          <div id="pwaCaptainVehicleGroup" style="display:none;">
+            <div class="field">
+              <label for="pwaRegVehicleType">Vehicle Type / Model</label>
+              <input type="text" id="pwaRegVehicleType" placeholder="e.g. Toyota Innova Crysta">
+            </div>
+            <div class="field">
+              <label for="pwaRegVehicleNum">Vehicle Registration &amp; City</label>
+              <input type="text" id="pwaRegVehicleNum" placeholder="e.g. DL-01-TA-4521">
+            </div>
+          </div>
+          <div class="field">
+            <label for="pwaRegPassword">Password (min 8 chars)</label>
+            <input type="password" id="pwaRegPassword" placeholder="Minimum 8 characters" autocomplete="new-password">
+          </div>
+          <div class="field">
+            <label for="pwaRegConfirm">Confirm Password</label>
+            <input type="password" id="pwaRegConfirm" placeholder="Re-enter password" autocomplete="new-password">
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" id="pwaSubmitBtn">Sign In</button>
+      </form>
+
+      <!-- Step 2: OTP if verification required -->
+      <form id="pwaOtpForm" onsubmit="handlePwaOtpVerify(event)" style="display:none;">
+        <div class="field">
+          <label for="pwaOtpCode">6-Digit Verification Code</label>
+          <input type="text" id="pwaOtpCode" maxlength="6" inputmode="numeric" placeholder="Enter 6 digits">
+        </div>
+        <button type="submit" class="btn-primary" id="pwaOtpBtn">Verify &amp; Continue</button>
+        <button type="button" class="btn-outline" onclick="backToPwaAuth()">&larr; Back</button>
+      </form>
+
+      <div class="meta-note">
+        <span>Traveler &middot; Tour Operator &middot; Cab Captain</span>
+        <a href="/login?pwa=1" style="font-size:11px;">Use OTP Login</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let pwaMode = 'login';
+    let pwaRole = 'customer';
+    let pendingOtpIdentifier = '';
+    let pendingOtpRole = 'customer';
+
+    function showPwaAlert(msg, type = 'error') {
+      const el = document.getElementById('pwaAlert');
+      el.className = 'alert ' + type;
+      el.textContent = msg;
+    }
+
+    function clearPwaAlert() {
+      const el = document.getElementById('pwaAlert');
+      el.className = 'alert';
+      el.textContent = '';
+    }
+
+    function togglePw(id, btn) {
+      const inp = document.getElementById(id);
+      if (!inp) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = 'Hide';
+      } else {
+        inp.type = 'password';
+        btn.textContent = 'Show';
+      }
+    }
+
+    function setPwaMode(mode) {
+      pwaMode = mode;
+      clearPwaAlert();
+      document.getElementById('pwaOtpForm').style.display = 'none';
+      document.getElementById('pwaAuthForm').style.display = 'block';
+      document.getElementById('tabPwaLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('tabPwaSignup').classList.toggle('active', mode === 'signup');
+      document.getElementById('pwaLoginGroup').style.display = mode === 'login' ? 'block' : 'none';
+      document.getElementById('pwaSignupGroup').style.display = mode === 'signup' ? 'block' : 'none';
+      document.getElementById('pwaIdentifier').required = mode === 'login';
+      document.getElementById('pwaPassword').required = mode === 'login';
+      document.getElementById('pwaRegName').required = mode === 'signup';
+      document.getElementById('pwaRegEmail').required = mode === 'signup';
+      document.getElementById('pwaRegPhone').required = mode === 'signup';
+      document.getElementById('pwaRegPassword').required = mode === 'signup';
+      document.getElementById('pwaRegConfirm').required = mode === 'signup';
+      document.getElementById('pwaTitle').textContent = mode === 'login' ? 'Sign in to TripMozy' : 'Create TripMozy Account';
+      document.getElementById('pwaSubmitBtn').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+    }
+
+    function setPwaRole(role) {
+      pwaRole = role;
+      document.getElementById('pwaRoleCustomer').classList.toggle('active', role === 'customer');
+      document.getElementById('pwaRoleVendor').classList.toggle('active', role === 'vendor');
+      document.getElementById('pwaRoleCaptain').classList.toggle('active', role === 'cab_captain');
+      document.getElementById('pwaVendorBusinessField').style.display = role === 'vendor' ? 'block' : 'none';
+      document.getElementById('pwaCaptainVehicleGroup').style.display = role === 'cab_captain' ? 'block' : 'none';
+    }
+
+    function routeAuthenticatedUser(data) {
+      const role = data.role || (data.user && data.user.role) || 'customer';
+      if (role === 'cab_captain' || role === 'captain') {
+        window.location.replace('/captain/dashboard?pwa=1');
+        return;
+      }
+      if (role === 'vendor') {
+        window.location.replace('/partner/dashboard?pwa=1');
+        return;
+      }
+      if (role === 'admin') {
+        window.location.replace('/admin?pwa=1');
+        return;
+      }
+      const user = data.user || {};
+      try {
+        sessionStorage.setItem('tm_customer_auth_ok', '1');
+        sessionStorage.setItem('tm_customer_role', 'customer');
+        sessionStorage.setItem('tm_customer_user', JSON.stringify(user));
+      } catch (_) {}
+      document.getElementById('pwaRolePill').textContent = 'Traveler';
+      document.getElementById('pwaCustName').textContent = user.displayName || 'Welcome back';
+      const identLine = [user.email, user.phone].filter(Boolean).join(' · ');
+      if (identLine) document.getElementById('pwaCustMeta').textContent = identLine;
+      document.getElementById('pwaLoadingView').style.display = 'none';
+      document.getElementById('pwaAuthView').style.display = 'none';
+      document.getElementById('pwaCustomerHome').style.display = 'block';
+    }
+
+    async function handlePwaSubmit(e) {
+      e.preventDefault();
+      clearPwaAlert();
+      const btn = document.getElementById('pwaSubmitBtn');
+
+      if (pwaMode === 'login') {
+        const identifier = document.getElementById('pwaIdentifier').value.trim();
+        const password = document.getElementById('pwaPassword').value;
+        const clean = identifier.toLowerCase();
+        const isAdmin = clean === 'tripmozy@gmail.com' || clean === 'admin@tripmozy.com' || clean === 'admin';
+        btn.disabled = true;
+        btn.textContent = 'Signing in...';
+        try {
+          const endpoint = isAdmin ? '/api/auth/admin-login' : '/api/auth/login';
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, email: identifier.includes('@') ? identifier : undefined, password })
+          });
+          const data = await res.json();
+          if (!res.ok || (!data.success && !data.role)) {
+            showPwaAlert(data.error || 'Invalid credentials.', 'error');
+            return;
+          }
+          routeAuthenticatedUser(data);
+        } catch (err) {
+          showPwaAlert('Network error: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In';
+        }
+        return;
+      }
+
+      const name = document.getElementById('pwaRegName').value.trim();
+      const email = document.getElementById('pwaRegEmail').value.trim();
+      const phone = document.getElementById('pwaRegPhone').value.trim();
+      const password = document.getElementById('pwaRegPassword').value;
+      const confirmPassword = document.getElementById('pwaRegConfirm').value;
+      const businessName = document.getElementById('pwaRegBusiness').value.trim();
+      const vehicleType = document.getElementById('pwaRegVehicleType').value.trim();
+      const vehicleNumber = document.getElementById('pwaRegVehicleNum').value.trim();
+
+      if (password.length < 8) { showPwaAlert('Password must be at least 8 characters long.', 'error'); return; }
+      if (password !== confirmPassword) { showPwaAlert('Passwords do not match.', 'error'); return; }
+
+      btn.disabled = true;
+      btn.textContent = 'Creating account...';
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            role: pwaRole,
+            name,
+            fullName: name,
+            email,
+            phone,
+            password,
+            confirmPassword,
+            businessName: pwaRole === 'vendor' ? businessName : undefined,
+            vehicleType: pwaRole === 'cab_captain' ? vehicleType : undefined,
+            vehicleNumber: pwaRole === 'cab_captain' ? vehicleNumber : undefined
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showPwaAlert(data.error || 'Registration failed.', 'error');
+          return;
+        }
+        if (data.requiresVerification || data.verificationRequired) {
+          pendingOtpIdentifier = data.identifier || email;
+          pendingOtpRole = data.role || pwaRole;
+          document.getElementById('pwaAuthForm').style.display = 'none';
+          document.getElementById('pwaOtpForm').style.display = 'block';
+          showPwaAlert('Enter the 6-digit verification code sent to ' + pendingOtpIdentifier, 'success');
+          return;
+        }
+        routeAuthenticatedUser(data);
+      } catch (err) {
+        showPwaAlert('Network error: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Create Account';
+      }
+    }
+
+    async function handlePwaOtpVerify(e) {
+      e.preventDefault();
+      const otpCode = document.getElementById('pwaOtpCode').value.trim();
+      const btn = document.getElementById('pwaOtpBtn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/verify-otp', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: pendingOtpIdentifier, otpCode, role: pendingOtpRole })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showPwaAlert(data.error || 'Invalid verification code.', 'error');
+          return;
+        }
+        routeAuthenticatedUser(data);
+      } catch (err) {
+        showPwaAlert('Network error: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function backToPwaAuth() {
+      document.getElementById('pwaOtpForm').style.display = 'none';
+      document.getElementById('pwaAuthForm').style.display = 'block';
+      clearPwaAlert();
+    }
+
+    async function pwaSignOut() {
+      try {
+        if (typeof window.tmClearPwaAuthState === 'function') await window.tmClearPwaAuthState();
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      } catch (_) {}
+      window.location.replace('/pwa');
+    }
+
+    (async function bootPwa() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'signup' || params.get('mode') === 'register') setPwaMode('signup');
+      const rqRole = (params.get('role') || '').toLowerCase();
+      if (rqRole === 'vendor' || rqRole === 'partner') setPwaRole('vendor');
+      else if (rqRole === 'cab_captain' || rqRole === 'captain') setPwaRole('cab_captain');
+
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.authenticated) {
+            routeAuthenticatedUser(data);
+            return;
+          }
+        }
+      } catch (_) {}
+
+      document.getElementById('pwaLoadingView').style.display = 'none';
+      document.getElementById('pwaAuthView').style.display = 'block';
+    })();
+  </script>
+  <script src="/assets/tripmozy-pwa.js" defer></script>
+</body>
+</html>

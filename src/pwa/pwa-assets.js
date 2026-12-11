@@ -31,6 +31,7 @@ function computeReleaseVersions() {
     'public/captain-dashboard.html',
     'public/admin.html',
     'public/login.html',
+    'public/pwa.html',
     'public/offline.html'
   ];
 
@@ -92,7 +93,7 @@ function renderManifestJson(origin) {
     name: 'TripMozy — Private India Journeys & Direct Tour Commissioning',
     short_name: 'TripMozy',
     description: 'Private Indian journey commissioning marketplace connecting travelers directly with verified regional tour operators and cab captains under full escrow protection.',
-    start_url: '/?source=pwa',
+    start_url: '/pwa',
     scope: '/',
     display: 'standalone',
     display_override: ['standalone', 'minimal-ui'],
@@ -288,7 +289,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const PRIVATE_HTML_ROUTES = /^\\/(admin|partner|captain|customer-booking|booking|login|logout|reset-password)/i;
+  const PRIVATE_HTML_ROUTES = /^\/(admin|partner|captain|customer-booking|booking|login|logout|reset-password|pwa)/i;
 
   // Never cache login responses, private dashboards, APIs, action links, or health endpoints
   if (PRIVATE_HTML_ROUTES.test(url.pathname)) {

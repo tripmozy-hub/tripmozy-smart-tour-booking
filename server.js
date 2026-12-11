@@ -505,6 +505,11 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/pwa' || pathname === '/pwa.html') {
+    sendHtml(path.join(__dirname, 'public', 'pwa.html'));
+    return;
+  }
+
   if (
     pathname === '/captain/dashboard' ||
     pathname === '/captain' ||

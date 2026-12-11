@@ -1011,26 +1011,6 @@
           <span>Featured Circuits</span>
           <span class="tab-counter" id="badgeFeatured">0</span>
         </button>
-        <button class="nav-tab-luxury" onclick="switchAdminTab('captains')">
-          <span>Cab Captains</span>
-          <span class="tab-counter" id="badgeCaptains">0</span>
-        </button>
-        <button class="nav-tab-luxury" onclick="switchAdminTab('users')">
-          <span>Users</span>
-          <span class="tab-counter" id="badgeUsers">0</span>
-        </button>
-        <button class="nav-tab-luxury" onclick="switchAdminTab('rides')">
-          <span>Cab Rides</span>
-          <span class="tab-counter" id="badgeRides">0</span>
-        </button>
-        <button class="nav-tab-luxury" onclick="switchAdminTab('packages')">
-          <span>Tour Packages</span>
-          <span class="tab-counter" id="badgePackages">0</span>
-        </button>
-        <button class="nav-tab-luxury" onclick="switchAdminTab('payments')">
-          <span>Payments &amp; Audit</span>
-          <span class="tab-counter" id="badgePayments">0</span>
-        </button>
       </nav>
     </div>
 
@@ -1110,92 +1090,6 @@
       </div>
 
       <div class="featured-grid-luxury" id="featuredGridContainer"></div>
-    </div>
-
-    <!-- TAB 4: CAB CAPTAINS -->
-    <div id="tabCaptains" class="tab-pane" style="display: none;">
-      <div class="controls-luxury">
-        <div>
-          <h3 style="font-family:var(--font-serif); font-size: 24px; font-weight: 600; color: #fff;">Cab Captain Fleet Oversight</h3>
-          <p style="font-size: 12.5px; color: var(--text-muted);">Verify, activate, reject, or suspend registered Cab Captains.</p>
-        </div>
-      </div>
-      <div class="table-container-luxury">
-        <table>
-          <thead><tr><th>Captain</th><th>Contact</th><th>City &amp; Vehicle</th><th>License / Reg</th><th>Verification</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody id="captainsTableBody"><tr><td colspan="7" style="text-align:center;padding:24px;">Loading Cab Captains...</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- TAB 5: PLATFORM USERS -->
-    <div id="tabUsers" class="tab-pane" style="display: none;">
-      <div class="controls-luxury">
-        <div>
-          <h3 style="font-family:var(--font-serif); font-size: 24px; font-weight: 600; color: #fff;">Unified Identity Directory</h3>
-          <p style="font-size: 12.5px; color: var(--text-muted);">All Customer, Tour Operator, Cab Captain, and Admin accounts.</p>
-        </div>
-      </div>
-      <div class="table-container-luxury">
-        <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Role</th><th>Verified</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody id="usersTableBody"><tr><td colspan="7" style="text-align:center;padding:24px;">Loading users...</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- TAB 6: CAB RIDES -->
-    <div id="tabRides" class="tab-pane" style="display: none;">
-      <div class="controls-luxury">
-        <div>
-          <h3 style="font-family:var(--font-serif); font-size: 24px; font-weight: 600; color: #fff;">Cab Ride Operations</h3>
-          <p style="font-size: 12.5px; color: var(--text-muted);">Live ride requests, captain assignments, and completion status.</p>
-        </div>
-      </div>
-      <div class="table-container-luxury">
-        <table>
-          <thead><tr><th>Reference</th><th>Traveler</th><th>Route</th><th>Assigned Captain</th><th>Fare</th><th>Status</th></tr></thead>
-          <tbody id="ridesTableBody"><tr><td colspan="6" style="text-align:center;padding:24px;">Loading rides...</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- TAB 7: OPERATOR PACKAGES -->
-    <div id="tabPackages" class="tab-pane" style="display: none;">
-      <div class="controls-luxury">
-        <div>
-          <h3 style="font-family:var(--font-serif); font-size: 24px; font-weight: 600; color: #fff;">Operator Tour Packages</h3>
-          <p style="font-size: 12.5px; color: var(--text-muted);">Published and draft tour packages authored by Tour Operators.</p>
-        </div>
-      </div>
-      <div class="table-container-luxury">
-        <table>
-          <thead><tr><th>Title</th><th>Operator</th><th>Destination</th><th>Duration</th><th>Price</th><th>Slots</th><th>Status</th></tr></thead>
-          <tbody id="packagesTableBody"><tr><td colspan="7" style="text-align:center;padding:24px;">Loading packages...</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- TAB 8: PAYMENTS & AUDIT LOGS -->
-    <div id="tabPayments" class="tab-pane" style="display: none;">
-      <div class="controls-luxury">
-        <div>
-          <h3 style="font-family:var(--font-serif); font-size: 24px; font-weight: 600; color: #fff;">Payment Transactions &amp; Security Audit Trail</h3>
-          <p style="font-size: 12.5px; color: var(--text-muted);">Gateway settlement transactions and sensitive administrative audit log events.</p>
-        </div>
-      </div>
-      <div class="table-container-luxury" style="margin-bottom:24px;">
-        <table>
-          <thead><tr><th>Provider / Order</th><th>Payment ID</th><th>Booking</th><th>Amount</th><th>Status</th><th>Timestamp</th></tr></thead>
-          <tbody id="paymentsTableBody"><tr><td colspan="6" style="text-align:center;padding:24px;">Loading payments...</td></tr></tbody>
-        </table>
-      </div>
-      <div class="table-container-luxury">
-        <table>
-          <thead><tr><th>Action</th><th>Entity</th><th>Actor Role</th><th>Details</th><th>Timestamp</th></tr></thead>
-          <tbody id="auditLogsTableBody"><tr><td colspan="5" style="text-align:center;padding:24px;">Loading audit logs...</td></tr></tbody>
-        </table>
-      </div>
     </div>
 
   </main>
@@ -1337,12 +1231,6 @@
     let movementsData = [];
     let operatorsData = [];
     let featuredData = [];
-    let captainsData = [];
-    let usersData = [];
-    let ridesData = [];
-    let packagesData = [];
-    let paymentsData = [];
-    let auditLogsData = [];
     let activeMovementFilter = 'all';
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -1356,17 +1244,13 @@
       }, 20000);
     });
 
-    function getAdminToken() {
-      return '';
-    }
-
     function getAdminHeaders(extra = {}) {
       return { ...extra };
     }
 
     async function checkAdminSession() {
       try {
-        const res = await fetch('/api/auth/me?portal=admin', { credentials: 'same-origin', cache: 'no-store' });
+        const res = await fetch('/api/auth/me?portal=admin', { credentials: 'same-origin', headers: getAdminHeaders() });
         if (res.ok) {
           const user = await res.json();
           if (user && user.authenticated && user.role === 'admin') {
@@ -1396,12 +1280,14 @@
       try {
         const res = await fetch('/api/auth/admin-login', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier, password })
         });
         const data = await res.json();
         if (res.ok && data.role === 'admin') {
+          localStorage.removeItem('tm_admin_session_token');
+          localStorage.removeItem('tm_session_token');
           document.body.classList.remove('gated');
           document.getElementById('authGateOverlay').style.display = 'none';
           document.getElementById('headerAdminEmail').textContent = (data.user && data.user.email) || data.email || identifier;
@@ -1419,56 +1305,42 @@
     }
 
     async function adminSignOut() {
-      if (window.tmClearPwaAuthState) {
-        try { await window.tmClearPwaAuthState(); } catch (_) {}
-      }
       try {
-        await fetch('/api/auth/logout?portal=admin', { method: 'POST', credentials: 'same-origin' });
+        await fetch('/api/auth/logout?portal=admin', { method: 'POST', credentials: 'same-origin', headers: getAdminHeaders() });
       } catch (_) {}
       localStorage.removeItem('tm_admin_session_token');
       localStorage.removeItem('tm_session_token');
-      window.location.href = '/login';
+      document.cookie = 'tm_admin_session_token=; Path=/; Max-Age=0';
+      document.cookie = 'tm_session_token=; Path=/; Max-Age=0';
+      if (typeof window.tmClearPwaAuthState === 'function') window.tmClearPwaAuthState();
+      const isPwaCtx = document.body.classList.contains('tm-pwa-app-mode') || new URLSearchParams(window.location.search).get('pwa') === '1' || window.matchMedia('(display-mode: standalone)').matches;
+      window.location.href = isPwaCtx ? '/pwa' : '/login';
     }
 
     // Switch Tabs
     function switchAdminTab(tabKey) {
-      const tabOrder = ['movements', 'operators', 'featured', 'captains', 'users', 'rides', 'packages', 'payments'];
-      const paneMap = {
-        movements: 'tabMovements',
-        operators: 'tabOperators',
-        featured: 'tabFeatured',
-        captains: 'tabCaptains',
-        users: 'tabUsers',
-        rides: 'tabRides',
-        packages: 'tabPackages',
-        payments: 'tabPayments'
-      };
       document.querySelectorAll('.nav-tab-luxury').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
 
-      const idx = tabOrder.indexOf(tabKey);
-      if (idx >= 0) {
-        const navBtn = document.querySelectorAll('.nav-tab-luxury')[idx];
-        if (navBtn) navBtn.classList.add('active');
-        const pane = document.getElementById(paneMap[tabKey]);
-        if (pane) pane.style.display = 'block';
+      if (tabKey === 'movements') {
+        document.querySelectorAll('.nav-tab-luxury')[0].classList.add('active');
+        document.getElementById('tabMovements').style.display = 'block';
+      } else if (tabKey === 'operators') {
+        document.querySelectorAll('.nav-tab-luxury')[1].classList.add('active');
+        document.getElementById('tabOperators').style.display = 'block';
+      } else if (tabKey === 'featured') {
+        document.querySelectorAll('.nav-tab-luxury')[2].classList.add('active');
+        document.getElementById('tabFeatured').style.display = 'block';
       }
     }
 
     // Load Data
     async function loadAllAdminData(isBackground = false) {
       try {
-        const opts = { credentials: 'same-origin', cache: 'no-store' };
-        const [movRes, venRes, featRes, capRes, usrRes, rideRes, pkgRes, payRes, audRes] = await Promise.all([
-          fetch('/api/admin/movements', opts),
-          fetch('/api/admin/vendors', opts),
-          fetch('/api/admin/featured-tours', opts),
-          fetch('/api/admin/captains', opts),
-          fetch('/api/admin/users', opts),
-          fetch('/api/admin/rides', opts),
-          fetch('/api/admin/packages', opts),
-          fetch('/api/admin/payments', opts),
-          fetch('/api/admin/audit-logs', opts)
+        const [movRes, venRes, featRes] = await Promise.all([
+          fetch('/api/admin/movements', { credentials: 'same-origin', headers: getAdminHeaders() }),
+          fetch('/api/admin/vendors', { credentials: 'same-origin', headers: getAdminHeaders() }),
+          fetch('/api/admin/featured-tours', { credentials: 'same-origin', headers: getAdminHeaders() })
         ]);
 
         if (movRes.status === 401 || movRes.status === 403) {
@@ -1484,52 +1356,19 @@
           updateStats(movJson.summary || {});
           renderMovements();
         }
+
         if (venRes.ok) {
           const venJson = await venRes.json();
           operatorsData = venJson.vendors || venJson.operators || [];
           document.getElementById('badgeOperators').textContent = operatorsData.length;
           renderOperators();
         }
+
         if (featRes.ok) {
           const featJson = await featRes.json();
           featuredData = featJson.featuredTours || featJson.tours || [];
           document.getElementById('badgeFeatured').textContent = featuredData.length;
           renderFeatured();
-        }
-        if (capRes.ok) {
-          const capJson = await capRes.json();
-          captainsData = capJson.captains || [];
-          document.getElementById('badgeCaptains').textContent = captainsData.length;
-          renderCaptains();
-        }
-        if (usrRes.ok) {
-          const usrJson = await usrRes.json();
-          usersData = usrJson.users || [];
-          document.getElementById('badgeUsers').textContent = usersData.length;
-          renderUsers();
-        }
-        if (rideRes.ok) {
-          const rideJson = await rideRes.json();
-          ridesData = rideJson.rides || [];
-          document.getElementById('badgeRides').textContent = ridesData.length;
-          renderRides();
-        }
-        if (pkgRes.ok) {
-          const pkgJson = await pkgRes.json();
-          packagesData = pkgJson.packages || [];
-          document.getElementById('badgePackages').textContent = packagesData.length;
-          renderPackagesAdmin();
-        }
-        if (payRes.ok) {
-          const payJson = await payRes.json();
-          paymentsData = payJson.payments || [];
-          document.getElementById('badgePayments').textContent = paymentsData.length;
-          renderPayments();
-        }
-        if (audRes.ok) {
-          const audJson = await audRes.json();
-          auditLogsData = audJson.logs || [];
-          renderAuditLogs();
         }
       } catch (err) {
         if (!isBackground) console.error('Failed to load admin data:', err);
@@ -2485,134 +2324,6 @@
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = orig; }
       }
-    }
-
-    function escAdm(v) {
-      if (v === null || v === undefined) return '';
-      return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function renderCaptains() {
-      const tb = document.getElementById('captainsTableBody');
-      if (!tb) return;
-      if (!captainsData.length) { tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;">No Cab Captains registered yet.</td></tr>'; return; }
-      tb.innerHTML = captainsData.map(c => `
-        <tr>
-          <td><strong>${escAdm(c.full_name)}</strong><div style="font-size:11px;color:#94a3b8;">${escAdm(c.completed_rides || 0)} rides</div></td>
-          <td>${escAdm(c.email)}<div style="font-size:11px;color:#94a3b8;">${escAdm(c.phone)}</div></td>
-          <td>${escAdm(c.city)} · ${escAdm(c.vehicle_type)} ${escAdm(c.vehicle_model)}</td>
-          <td>${escAdm(c.vehicle_number || '—')} / ${escAdm(c.license_number || '—')}</td>
-          <td>${escAdm(c.verification_status)}</td>
-          <td>${escAdm(c.status)}</td>
-          <td style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${c.status !== 'active' ? `<button class="btn-header-luxury" onclick="setCaptainStatus('${c.id}','active','verified')">Approve</button>` : `<button class="btn-header-luxury" onclick="setCaptainStatus('${c.id}','suspended')">Suspend</button>`}
-            ${c.status !== 'rejected' ? `<button class="btn-header-luxury" onclick="setCaptainStatus('${c.id}','rejected')">Reject</button>` : ''}
-          </td>
-        </tr>
-      `).join('');
-    }
-
-    async function setCaptainStatus(captainId, status, verificationStatus = null) {
-      await fetch(`/api/admin/captains/${captainId}/status`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ status, ...(verificationStatus ? { verificationStatus } : {}) })
-      });
-      await loadAllAdminData();
-    }
-
-    function renderUsers() {
-      const tb = document.getElementById('usersTableBody');
-      if (!tb) return;
-      if (!usersData.length) { tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;">No user accounts found.</td></tr>'; return; }
-      tb.innerHTML = usersData.map(u => `
-        <tr>
-          <td>${escAdm(u.full_name || u.display_name)}</td>
-          <td>${escAdm(u.email)}</td>
-          <td>${escAdm(u.phone)}</td>
-          <td><strong>${escAdm(u.role)}</strong></td>
-          <td>${u.is_verified ? 'Yes' : 'No'}</td>
-          <td>${escAdm(u.status)}</td>
-          <td>${u.role !== 'admin' ? (u.status === 'active'
-            ? `<button class="btn-header-luxury" onclick="setUserStatus('${u.id}','suspended')">Suspend</button>`
-            : `<button class="btn-header-luxury" onclick="setUserStatus('${u.id}','active')">Activate</button>`) : 'Protected'}</td>
-        </tr>
-      `).join('');
-    }
-
-    async function setUserStatus(userId, status) {
-      await fetch(`/api/admin/users/${userId}/status`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ status })
-      });
-      await loadAllAdminData();
-    }
-
-    function renderRides() {
-      const tb = document.getElementById('ridesTableBody');
-      if (!tb) return;
-      if (!ridesData.length) { tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;">No cab rides recorded yet.</td></tr>'; return; }
-      tb.innerHTML = ridesData.map(r => `
-        <tr>
-          <td><strong>${escAdm(r.ride_reference)}</strong></td>
-          <td>${escAdm(r.passenger_name || r.customer_name || 'Guest')}<div style="font-size:11px;color:#94a3b8;">${escAdm(r.passenger_phone || '')}</div></td>
-          <td>${escAdm(r.pickup_location)} &rarr; ${escAdm(r.drop_location)}</td>
-          <td>${escAdm(r.captain_name || 'Unassigned')}</td>
-          <td>₹${Math.round((r.fare_paise || 0) / 100).toLocaleString('en-IN')}</td>
-          <td>${escAdm(r.status)}</td>
-        </tr>
-      `).join('');
-    }
-
-    function renderPackagesAdmin() {
-      const tb = document.getElementById('packagesTableBody');
-      if (!tb) return;
-      if (!packagesData.length) { tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;">No tour packages created yet.</td></tr>'; return; }
-      tb.innerHTML = packagesData.map(p => `
-        <tr>
-          <td>${escAdm(p.title)}</td>
-          <td>${escAdm(p.operator_name || p.vendor_id)}</td>
-          <td>${escAdm(p.destination)}</td>
-          <td>${escAdm(p.duration_nights)}N</td>
-          <td>₹${Math.round((p.total_price_paise || 0) / 100).toLocaleString('en-IN')}</td>
-          <td>${escAdm(p.available_slots)}</td>
-          <td>${escAdm(p.status)}</td>
-        </tr>
-      `).join('');
-    }
-
-    function renderPayments() {
-      const tb = document.getElementById('paymentsTableBody');
-      if (!tb) return;
-      if (!paymentsData.length) { tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;">No gateway transactions recorded yet.</td></tr>'; return; }
-      tb.innerHTML = paymentsData.map(p => `
-        <tr>
-          <td>${escAdm(p.provider)} · ${escAdm(p.provider_order_id || '—')}</td>
-          <td>${escAdm(p.provider_payment_id || '—')}</td>
-          <td>${escAdm(p.booking_reference || p.hold_id || '—')}</td>
-          <td>₹${Math.round((p.amount_paise || 0) / 100).toLocaleString('en-IN')} ${escAdm(p.currency)}</td>
-          <td>${escAdm(p.status)}</td>
-          <td>${escAdm(p.created_at)}</td>
-        </tr>
-      `).join('');
-    }
-
-    function renderAuditLogs() {
-      const tb = document.getElementById('auditLogsTableBody');
-      if (!tb) return;
-      if (!auditLogsData.length) { tb.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;">No audit events recorded yet.</td></tr>'; return; }
-      tb.innerHTML = auditLogsData.slice(0, 50).map(a => `
-        <tr>
-          <td><strong>${escAdm(a.action)}</strong></td>
-          <td>${escAdm(a.entity_type)}:${escAdm(String(a.entity_id || '').slice(0, 8))}</td>
-          <td>${escAdm(a.actor_role)}</td>
-          <td style="font-size:11px;max-width:260px;overflow:hidden;text-overflow:ellipsis;">${escAdm(a.after_state_json || a.before_state_json || '—')}</td>
-          <td>${escAdm(a.created_at)}</td>
-        </tr>
-      `).join('');
     }
   </script>
 

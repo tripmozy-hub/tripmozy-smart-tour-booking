@@ -364,7 +364,81 @@ async function runTests() {
             break;
           }
         }
-        assert.strictEqual(backToLogin, true, 'Captain logout must redirect to /login');
+        assert.strictEqual(backToLogin, true, 'Captain logout from website must redirect to /login');
+
+        // 11. PWA-Only Separation Check (/pwa start_url, dedicated PWA view, Tour Operator PWA mobile login -> /partner/dashboard?pwa=1 -> logout -> /pwa)
+        const manifestCheck = await (await fetch(`${base}/manifest.webmanifest`)).json();
+        assert.strictEqual(manifestCheck.start_url, '/pwa', 'PWA manifest start_url must launch /pwa');
+
+        await send('Page.navigate', { url: `${base}/pwa` });
+        for (let i = 0; i < 30; i++) {
+          const pwaReady = await evalJs('document.readyState === "complete" && !!document.getElementById("pwaAuthView") && document.getElementById("pwaAuthView").style.display !== "none"');
+          if (pwaReady) break;
+          await new Promise(r => setTimeout(r, 150));
+        }
+        const pwaIsolation = await evalJs('({ isPwaBody: document.body.classList.contains("tm-pwa-app-mode"), hasMarketingHero: !!document.getElementById("circuitsGrid"), hasFooter: !!document.querySelector(".site-footer") })');
+        assert.strictEqual(pwaIsolation.isPwaBody, true, '/pwa must enable tm-pwa-app-mode');
+        assert.strictEqual(pwaIsolation.hasMarketingHero, false, '/pwa must not render website marketing circuits');
+        assert.strictEqual(pwaIsolation.hasFooter, false, '/pwa must not render website footer');
+
+        await evalJs(`(() => {
+          document.getElementById('pwaIdentifier').value = ${JSON.stringify(venPhone)};
+          document.getElementById('pwaPassword').value = 'VendorNewPass@456';
+          document.getElementById('pwaSubmitBtn').click();
+          return true;
+        })()`);
+
+        let pwaVendorDash = false;
+        for (let i = 0; i < 35; i++) {
+          await new Promise(r => setTimeout(r, 200));
+          const loc = await evalJs('window.location.pathname + window.location.search');
+          if (loc.includes('/partner/dashboard') && loc.includes('pwa=1')) {
+            pwaVendorDash = true;
+            break;
+          }
+        }
+        assert.strictEqual(pwaVendorDash, true, 'PWA login for Tour Operator must open /partner/dashboard?pwa=1');
+
+        let pwaVenName = '';
+        for (let i = 0; i < 30; i++) {
+          await new Promise(r => setTimeout(r, 200));
+          pwaVenName = await evalJs('document.getElementById("headerVendorName")?.textContent || ""');
+          if (pwaVenName && pwaVenName !== 'Loading...') break;
+        }
+        assert.ok(pwaVenName.includes('Mewar Heritage Tours'), `Expected Tour Operator header inside PWA, got: ${pwaVenName}`);
+
+        await evalJs('logout(); true;');
+        let backToPwa = false;
+        for (let i = 0; i < 25; i++) {
+          await new Promise(r => setTimeout(r, 200));
+          if ((await evalJs('window.location.pathname')) === '/pwa') {
+            backToPwa = true;
+            break;
+          }
+        }
+        assert.strictEqual(backToPwa, true, 'PWA Tour Operator logout must return to /pwa');
+
+        // 12. Customer logs in via /pwa -> sees dedicated PWA Customer Home (not website marketing homepage)
+        for (let i = 0; i < 30; i++) {
+          const rdy = await evalJs('document.readyState === "complete" && !!document.getElementById("pwaAuthView") && document.getElementById("pwaAuthView").style.display !== "none"');
+          if (rdy) break;
+          await new Promise(r => setTimeout(r, 150));
+        }
+        await evalJs(`(() => {
+          document.getElementById('pwaIdentifier').value = ${JSON.stringify(custPhone)};
+          document.getElementById('pwaPassword').value = 'CustomerPass@123';
+          document.getElementById('pwaSubmitBtn').click();
+          return true;
+        })()`);
+        let custPwaHome = false;
+        for (let i = 0; i < 30; i++) {
+          await new Promise(r => setTimeout(r, 150));
+          const ch = await evalJs('document.getElementById("pwaCustomerHome")?.style.display === "block"');
+          if (ch) { custPwaHome = true; break; }
+        }
+        assert.strictEqual(custPwaHome, true, 'PWA Customer login must show dedicated Customer App Home inside /pwa');
+        await evalJs('pwaSignOut(); true;');
+        await new Promise(r => setTimeout(r, 400));
       } finally {
         try { ws && ws.close(); } catch (_) {}
         try { chrome && chrome.kill('SIGKILL'); } catch (_) {}
