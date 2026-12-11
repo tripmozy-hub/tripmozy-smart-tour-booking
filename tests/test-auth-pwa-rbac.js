@@ -312,16 +312,20 @@ async function runTests() {
         await send('Page.enable');
         // Test Cab Captain mobile login via browser UI and dashboard redirect + refresh persistence
         await send('Page.navigate', { url: `${base}/login` });
-        await new Promise(r => setTimeout(r, 800));
+        for (let i = 0; i < 30; i++) {
+          const rdy = await evalJs('document.readyState === "complete" && typeof handleSendOtp === "function" && !!document.getElementById("signinEmail")');
+          if (rdy) break;
+          await new Promise(r => setTimeout(r, 150));
+        }
         await evalJs(`(() => {
           document.getElementById('signinEmail').value = ${JSON.stringify(capPhone)};
           document.getElementById('signinPassword').value = 'CaptainPass@123';
-          document.getElementById('authForm').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+          document.getElementById('sendBtn').click();
           return true;
         })()`);
 
         let reachedCaptain = false;
-        for (let i = 0; i < 30; i++) {
+        for (let i = 0; i < 40; i++) {
           await new Promise(r => setTimeout(r, 200));
           const loc = await evalJs('window.location.pathname');
           if (loc && loc.includes('/captain/dashboard')) {
@@ -330,14 +334,25 @@ async function runTests() {
           }
         }
         assert.strictEqual(reachedCaptain, true, 'Browser mobile login for Cab Captain must redirect to /captain/dashboard');
-        await new Promise(r => setTimeout(r, 600));
-        const capUiName = await evalJs('document.getElementById("captainHeaderName")?.textContent || ""');
+
+        let capUiName = '';
+        for (let i = 0; i < 30; i++) {
+          await new Promise(r => setTimeout(r, 200));
+          capUiName = await evalJs('document.getElementById("captainHeaderName")?.textContent || ""');
+          if (capUiName && capUiName !== 'Loading...') break;
+        }
         assert.ok(capUiName.includes('Vikram Singh'), `Expected Captain name on dashboard, got: ${capUiName}`);
 
         // Refresh & verify HttpOnly cookie preserves session
         await send('Page.reload');
-        await new Promise(r => setTimeout(r, 700));
+        let reloadedName = '';
+        for (let i = 0; i < 30; i++) {
+          await new Promise(r => setTimeout(r, 200));
+          reloadedName = await evalJs('document.getElementById("captainHeaderName")?.textContent || ""');
+          if (reloadedName && reloadedName !== 'Loading...') break;
+        }
         assert.ok((await evalJs('window.location.pathname')).includes('/captain/dashboard'), 'Refresh must preserve Captain session');
+        assert.ok(reloadedName.includes('Vikram Singh'), 'Refresh must reload Captain dashboard data');
 
         // Sign out via Captain UI -> blocks dashboard access on revisit
         await evalJs('logoutCaptain(); true;');

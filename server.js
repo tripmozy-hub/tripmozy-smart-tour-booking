@@ -141,11 +141,13 @@ db.withSuppressedTracking(() => {
 if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME && process.env.NODE_ENV !== 'test') {
   const cronTimer = setInterval(() => {
     try {
+      if (!db || !db.db) return;
       const res = holdEngine.releaseExpiredHolds();
       if (res.releasedCount > 0) {
         console.log(`[TripMozy Cron] Released ${res.releasedCount} expired inventory holds`);
       }
     } catch (err) {
+      if (String(err?.message || '').includes('not open')) return;
       console.error('[TripMozy Cron Error]', err.message);
     }
   }, 60 * 1000);
