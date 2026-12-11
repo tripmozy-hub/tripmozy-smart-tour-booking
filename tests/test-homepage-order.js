@@ -126,6 +126,7 @@ async function main() {
     for (let i = 0; i < 35; i++) {
       await new Promise((r) => setTimeout(r, 200));
       layoutDesktop = await evalJs(cdp, `(() => {
+        if (document.readyState !== 'complete' || !document.documentElement || !document.body) return null;
         const topOf = (sel) => {
           const el = document.querySelector(sel);
           return el ? Math.round(el.getBoundingClientRect().top + window.scrollY) : -1;
