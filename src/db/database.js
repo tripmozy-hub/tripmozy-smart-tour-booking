@@ -12,6 +12,9 @@ try {
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { DDL_STATEMENTS } = require('./schema');
+const { runMigrations } = require('./migrations');
+const { hashPassword } = require('../security/password');
+const { isProductionRuntime } = require('../security/config');
 
 class TripMozyDatabase {
   constructor(dbPath = ':memory:') {
@@ -119,6 +122,7 @@ class TripMozyDatabase {
       try {
         this.db.exec("ALTER TABLE user_profiles ADD COLUMN password_hash TEXT;");
       } catch (_) {}
+      runMigrations(this.db);
       this.seedDefaultSettings();
     } catch (e) {
       console.warn('[TripMozy DB] Init warning:', e.message);
@@ -133,8 +137,11 @@ class TripMozyDatabase {
       `);
       systemUser.run();
 
-      // Ensure Admin Profiles & Credentials
-      const adminPassHash = '466748976afcd72bec8a7c9bd0a7f25033e811fec64f541e86611435b987946a'; // Default SHA-256 of TripMozy@Admin2026!
+      // Ensure Admin Profiles & Credentials without overwriting custom passwords
+      const existingAdmins = this.db.prepare('SELECT COUNT(*) as count FROM admin_credentials').get().count;
+      const bootstrapPass = (process.env.ADMIN_BOOTSTRAP_PASSWORD || '').trim() ||
+        (!isProductionRuntime() ? 'TripMozy@Admin2026!' : '');
+      const adminPassHash = bootstrapPass ? hashPassword(bootstrapPass) : null;
       const adminUsers = [
         ['admin_user_001', 'tripmozy@gmail.com', 'TripMozy Main Admin'],
         ['admin_user_002', 'admin@tripmozy.com', 'TripMozy Super Admin']
@@ -148,11 +155,13 @@ class TripMozyDatabase {
         `).run(uid, email, dName);
 
         // Use DO NOTHING so custom updated passwords are never overwritten on boot
-        this.db.prepare(`
-          INSERT INTO admin_credentials (id, email, password_hash, role)
-          VALUES (?, ?, ?, 'admin')
-          ON CONFLICT(email) DO NOTHING
-        `).run(uid, email, adminPassHash);
+        if (adminPassHash && (existingAdmins === 0 || !isProductionRuntime())) {
+          this.db.prepare(`
+            INSERT INTO admin_credentials (id, email, password_hash, role)
+            VALUES (?, ?, ?, 'admin')
+            ON CONFLICT(email) DO NOTHING
+          `).run(uid, email, adminPassHash);
+        }
       }
 
       // Seed Default Featured Tour Cards if empty

@@ -265,9 +265,10 @@
 
     /* Signup Role Selector */
     .signup-role-box { margin-bottom: 20px; display: none; }
-    .role-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .role-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+    @media (max-width: 560px) { .role-pills { grid-template-columns: 1fr; } }
     .role-pill {
-      padding: 13px 12px;
+      padding: 12px 11px;
       border: 1px solid var(--hairline-strong);
       border-radius: var(--radius-sharp);
       cursor: pointer;
@@ -285,6 +286,11 @@
       border-color: var(--accent-dark);
       background: var(--accent-tint);
       box-shadow: inset 0 0 0 1px var(--accent-dark);
+    }
+    .role-pill.active.captain-pill {
+      border-color: #1B5E44;
+      background: #EBF3EF;
+      box-shadow: inset 0 0 0 1px #1B5E44;
     }
     .role-pill-title { font-size: 13px; font-weight: 700; color: var(--ink); }
     .role-pill-desc { font-size: 11px; color: var(--ink-muted); margin-top: 3px; line-height: 1.35; }
@@ -597,7 +603,7 @@
           <div class="badge-pill customer" id="headerBadge">Returning Account</div>
           <h1 id="pageTitle">Sign in to TripMozy</h1>
           <p class="subtitle" id="pageSub">
-            Sign in with your registered email and account password — or switch below to verify with an instant 6-digit email code.
+            Sign in with your registered email or mobile number and password — or verify with a 6-digit email OTP.
           </p>
 
           <!-- Signup Role Selector -->
@@ -606,11 +612,15 @@
             <div class="role-pills">
               <div class="role-pill active" id="rolePillCustomer" onclick="selectSignupRole('customer')">
                 <div class="role-pill-title">Traveler</div>
-                <div class="role-pill-desc">Commission private tour itineraries</div>
+                <div class="role-pill-desc">Book custom tours &amp; rides</div>
               </div>
               <div class="role-pill" id="rolePillPartner" onclick="selectSignupRole('vendor')">
                 <div class="role-pill-title">Tour Operator</div>
-                <div class="role-pill-desc">Receive &amp; claim direct client briefs</div>
+                <div class="role-pill-desc">Receive briefs &amp; list packages</div>
+              </div>
+              <div class="role-pill" id="rolePillCaptain" onclick="selectSignupRole('cab_captain')">
+                <div class="role-pill-title">Cab Captain</div>
+                <div class="role-pill-desc">Accept &amp; run tour cab rides</div>
               </div>
             </div>
           </div>
@@ -619,14 +629,14 @@
             <!-- Login Fields -->
             <div id="loginFieldsGroup">
               <div class="form-group">
-                <label for="signinEmail">Email Address</label>
+                <label for="signinEmail">Email Address or Mobile Number</label>
                 <input
-                  type="email"
+                  type="text"
                   id="signinEmail"
-                  placeholder="yourname@gmail.com"
+                  placeholder="yourname@gmail.com or +91 98765 43210"
                   required
                   autofocus
-                  autocomplete="email"
+                  autocomplete="username"
                   oninput="handleAdminEmailDetection(this.value)"
                 >
               </div>
@@ -647,18 +657,18 @@
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                   </button>
                 </div>
-                <div style="font-size:11.5px; color:var(--ink-muted); margin-top:5px;">Applies to Traveler, Tour Operator, and Admin accounts.</div>
+                <div style="font-size:11.5px; color:var(--ink-muted); margin-top:5px;">Applies to Traveler, Tour Operator, Cab Captain, and Admin accounts.</div>
               </div>
 
               <div class="form-group" id="signinPhoneGroup" style="display:none;">
-                <label for="signinPhone">Registered Mobile Number</label>
+                <label for="signinPhone">Registered Mobile Number (optional if entered above)</label>
                 <input
                   type="tel"
                   id="signinPhone"
                   placeholder="+91 98765 43210"
                   autocomplete="tel"
                 >
-                <div style="font-size:11.5px; color:var(--ink-muted); margin-top:5px;">Required for instant email &amp; SMS OTP verification.</div>
+                <div style="font-size:11.5px; color:var(--ink-muted); margin-top:5px;">Enter registered mobile number if your primary identifier above is an email.</div>
               </div>
             </div>
 
@@ -672,18 +682,76 @@
               <div class="form-group">
                 <label for="signupEmail">Email Address</label>
                 <input type="email" id="signupEmail" placeholder="yourname@gmail.com" autocomplete="email">
-                <div style="font-size:11.5px; color:var(--ink-muted); margin-top:5px;">Your 6-digit verification code will be sent here.</div>
               </div>
 
               <div class="form-group">
                 <label for="signupPhone">Mobile Phone Number</label>
                 <input type="tel" id="signupPhone" placeholder="+91 98765 43210" autocomplete="tel">
               </div>
+
+              <div class="form-group">
+                <label for="signupPassword">Create Password</label>
+                <div class="password-wrapper">
+                  <input type="password" id="signupPassword" placeholder="Minimum 8 characters" minlength="8" autocomplete="new-password">
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('signupPassword', this)" title="Show or hide password" aria-label="Toggle password visibility">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="signupConfirmPassword">Confirm Password</label>
+                <div class="password-wrapper">
+                  <input type="password" id="signupConfirmPassword" placeholder="Re-enter your password" minlength="8" autocomplete="new-password">
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('signupConfirmPassword', this)" title="Show or hide password" aria-label="Toggle password visibility">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div class="form-group" id="businessNameGroup" style="display:none;">
-              <label for="businessName">Tour Agency / Fleet Name</label>
-              <input type="text" id="businessName" placeholder="e.g. Himalayan Explorers Tours &amp; Travels">
+            <div id="businessNameGroup" style="display:none;">
+              <div class="form-group">
+                <label for="businessName">Tour Agency / Operator Business Name</label>
+                <input type="text" id="businessName" placeholder="e.g. Himalayan Explorers Tours &amp; Travels">
+              </div>
+              <div class="form-group">
+                <label for="vendorCity">Operating City / Hub</label>
+                <input type="text" id="vendorCity" placeholder="e.g. Jaipur, Manali, Pan India">
+              </div>
+            </div>
+
+            <div id="captainFieldsGroup" style="display:none;">
+              <div class="form-group">
+                <label for="captainCity">Base Operating City</label>
+                <input type="text" id="captainCity" placeholder="e.g. New Delhi, Jaipur, Bengaluru">
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="form-group">
+                  <label for="captainVehicleType">Vehicle Category</label>
+                  <select id="captainVehicleType" style="width:100%; padding:13px 12px; border:1px solid var(--hairline-strong); border-radius:var(--radius-sharp); font-family:inherit; font-size:14px; background:#fff; color:var(--ink);">
+                    <option value="sedan">Sedan (Dzire / Etios)</option>
+                    <option value="suv">SUV (Innova / Ertiga)</option>
+                    <option value="tempo_traveller">Tempo Traveller</option>
+                    <option value="hatchback">Compact Hatchback</option>
+                    <option value="luxury">Executive / Luxury</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="captainVehicleModel">Vehicle Model</label>
+                  <input type="text" id="captainVehicleModel" placeholder="e.g. Innova Crysta">
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="form-group">
+                  <label for="captainVehicleNumber">Registration Number</label>
+                  <input type="text" id="captainVehicleNumber" placeholder="e.g. DL01AB1234">
+                </div>
+                <div class="form-group">
+                  <label for="captainLicenseNumber">Driving License No.</label>
+                  <input type="text" id="captainLicenseNumber" placeholder="e.g. DL-0420180012345">
+                </div>
+              </div>
             </div>
 
             <button type="submit" class="btn" id="sendBtn">
@@ -878,6 +946,7 @@
     const signupRoleBox = document.getElementById('signupRoleBox');
     const rolePillCustomer = document.getElementById('rolePillCustomer');
     const rolePillPartner = document.getElementById('rolePillPartner');
+    const rolePillCaptain = document.getElementById('rolePillCaptain');
     const loginFieldsGroup = document.getElementById('loginFieldsGroup');
     const signinEmailInput = document.getElementById('signinEmail');
     const signinPhoneInput = document.getElementById('signinPhone');
@@ -885,8 +954,17 @@
     const signupNameInput = document.getElementById('signupName');
     const signupEmailInput = document.getElementById('signupEmail');
     const signupPhoneInput = document.getElementById('signupPhone');
+    const signupPasswordInput = document.getElementById('signupPassword');
+    const signupConfirmPasswordInput = document.getElementById('signupConfirmPassword');
     const businessNameGroup = document.getElementById('businessNameGroup');
     const businessNameInput = document.getElementById('businessName');
+    const vendorCityInput = document.getElementById('vendorCity');
+    const captainFieldsGroup = document.getElementById('captainFieldsGroup');
+    const captainCityInput = document.getElementById('captainCity');
+    const captainVehicleTypeInput = document.getElementById('captainVehicleType');
+    const captainVehicleModelInput = document.getElementById('captainVehicleModel');
+    const captainVehicleNumberInput = document.getElementById('captainVehicleNumber');
+    const captainLicenseNumberInput = document.getElementById('captainLicenseNumber');
     const sendBtn = document.getElementById('sendBtn');
     const sendBtnText = document.getElementById('sendBtnText');
     const switchModeNote = document.getElementById('switchModeNote');
@@ -925,19 +1003,22 @@
 
         pageTitle.textContent = 'Sign in to TripMozy';
         pageSub.textContent = activeLoginMethod === 'password'
-          ? 'Sign in with your registered email and account password — or switch below to verify with an instant 6-digit email code.'
-          : 'Enter your registered email address and mobile number to receive a 6-digit verification code.';
+          ? 'Sign in with your registered email or mobile number and password — or verify with a 6-digit email OTP.'
+          : 'Enter your registered email address or mobile number to receive a 6-digit verification code.';
 
         loginFieldsGroup.style.display = 'block';
         signupFieldsGroup.style.display = 'none';
         signupRoleBox.style.display = 'none';
         businessNameGroup.style.display = 'none';
+        if (captainFieldsGroup) captainFieldsGroup.style.display = 'none';
 
         if (signinEmailInput) signinEmailInput.required = true;
-        if (signinPhoneInput) signinPhoneInput.required = (activeLoginMethod === 'otp');
+        if (signinPhoneInput) signinPhoneInput.required = false;
         if (signupNameInput) signupNameInput.required = false;
         if (signupEmailInput) signupEmailInput.required = false;
         if (signupPhoneInput) signupPhoneInput.required = false;
+        if (signupPasswordInput) signupPasswordInput.required = false;
+        if (signupConfirmPasswordInput) signupConfirmPasswordInput.required = false;
 
         const methodToggleBox = document.getElementById('loginMethodToggleBox');
         if (methodToggleBox) methodToggleBox.style.display = 'block';
@@ -957,7 +1038,7 @@
         headerBadge.textContent = 'New Registration';
 
         pageTitle.textContent = 'Join TripMozy';
-        pageSub.textContent = 'Provide your name, email address, and mobile number. A 6-digit verification code will be sent directly to your inbox.';
+        pageSub.textContent = 'Create your unified TripMozy account for Website & PWA access. Select your role and set an account password.';
 
         loginFieldsGroup.style.display = 'none';
         signupFieldsGroup.style.display = 'block';
@@ -968,12 +1049,14 @@
         if (signupNameInput) signupNameInput.required = true;
         if (signupEmailInput) signupEmailInput.required = true;
         if (signupPhoneInput) signupPhoneInput.required = true;
+        if (signupPasswordInput) signupPasswordInput.required = true;
+        if (signupConfirmPasswordInput) signupConfirmPasswordInput.required = true;
 
         const methodToggleBox = document.getElementById('loginMethodToggleBox');
         if (methodToggleBox) methodToggleBox.style.display = 'none';
 
         updateSignupRoleUI();
-        sendBtnText.textContent = 'Register & Send Verification Code';
+        sendBtnText.textContent = 'Create Account & Continue';
 
         switchModeNote.innerHTML = `Already registered? <a href="javascript:void(0)" onclick="switchMode('login')">Sign in here</a>`;
         if (signupNameInput) signupNameInput.focus();
@@ -981,262 +1064,282 @@
     }
 
     function selectSignupRole(role) {
-      currentSignupRole = role;
+      currentSignupRole = role === 'captain' ? 'cab_captain' : (role || 'customer');
       updateSignupRoleUI();
     }
 
     function updateSignupRoleUI() {
+      rolePillCustomer.classList.remove('active');
+      rolePillPartner.classList.remove('active', 'partner-pill');
+      if (rolePillCaptain) rolePillCaptain.classList.remove('active', 'captain-pill');
+      businessNameGroup.style.display = 'none';
+      if (captainFieldsGroup) captainFieldsGroup.style.display = 'none';
+      sendBtn.classList.remove('partner-btn');
+
       if (currentSignupRole === 'vendor') {
-        rolePillCustomer.classList.remove('active');
         rolePillPartner.classList.add('active', 'partner-pill');
         businessNameGroup.style.display = 'block';
         sendBtn.classList.add('partner-btn');
+      } else if (currentSignupRole === 'cab_captain') {
+        if (rolePillCaptain) rolePillCaptain.classList.add('active', 'captain-pill');
+        if (captainFieldsGroup) captainFieldsGroup.style.display = 'block';
       } else {
-        rolePillPartner.classList.remove('active', 'partner-pill');
         rolePillCustomer.classList.add('active');
-        businessNameGroup.style.display = 'none';
-        sendBtn.classList.remove('partner-btn');
       }
     }
 
     function handleAdminEmailDetection(val) {
       const clean = (val || '').trim().toLowerCase();
-      const adminGroup = document.getElementById('adminPasswordGroup');
       const isAdmin = clean === 'tripmozy@gmail.com' || clean === 'admin@tripmozy.com' || clean === 'admin';
-      if (adminGroup) {
-        if (isAdmin) {
-          adminGroup.style.display = 'block';
-          if (signinPhoneInput) signinPhoneInput.required = false;
-          sendBtnText.textContent = 'Log In to Console';
-        } else {
-          adminGroup.style.display = 'none';
-          if (signinPhoneInput && currentMode === 'login') signinPhoneInput.required = true;
-          sendBtnText.textContent = 'Send Code to Email';
-        }
+      if (currentMode === 'login' && activeLoginMethod === 'password') {
+        sendBtnText.textContent = isAdmin ? 'Sign In to Admin Console' : 'Sign In with Password';
       }
+    }
+
+    function isValidEmailOrIndianPhone(val) {
+      const s = (val || '').trim();
+      if (!s) return false;
+      if (s.includes('@')) return s.indexOf('@') > 0 && s.indexOf('.', s.indexOf('@')) > -1;
+      const digits = s.replace(/\D/g, '');
+      return digits.length >= 10 && digits.length <= 13;
+    }
+
+    function navigateByBackendRole(data) {
+      const resolvedRole = data.role || (data.user && data.user.role) || 'customer';
+      if (resolvedRole === 'customer') {
+        try {
+          sessionStorage.setItem('tm_customer_auth_ok', '1');
+          sessionStorage.setItem('tm_customer_role', 'customer');
+          if (data.user) sessionStorage.setItem('tm_customer_user', JSON.stringify(data.user));
+          localStorage.removeItem('tm_session_token');
+          localStorage.removeItem('tm_user_role');
+          localStorage.removeItem('tm_user_info');
+          localStorage.removeItem('tm_registered_profile');
+        } catch (_) {}
+      } else if (resolvedRole === 'vendor') {
+        try {
+          if (data.user) localStorage.setItem('tm_user_info', JSON.stringify(data.user));
+          if (data.vendor) {
+            localStorage.setItem('tm_vendor_info', JSON.stringify(data.vendor));
+            if (data.vendor.id) localStorage.setItem('tm_vendor_id', data.vendor.id);
+          }
+        } catch (_) {}
+      } else if (resolvedRole === 'cab_captain') {
+        try {
+          if (data.user) localStorage.setItem('tm_user_info', JSON.stringify(data.user));
+          if (data.captain) localStorage.setItem('tm_captain_info', JSON.stringify(data.captain));
+        } catch (_) {}
+      } else if (resolvedRole === 'admin') {
+        try {
+          if (data.user) localStorage.setItem('tm_user_info', JSON.stringify(data.user));
+        } catch (_) {}
+      }
+
+      if (resolvedRole === 'admin') {
+        window.location.href = data.redirectUrl || '/admin';
+        return;
+      }
+      const params = new URLSearchParams(window.location.search);
+      const rawReturn = params.get('returnUrl') || params.get('redirect') || '';
+      let decodedReturn = '';
+      try { decodedReturn = rawReturn ? decodeURIComponent(rawReturn) : ''; } catch (_) { decodedReturn = rawReturn; }
+      const safeReturn = (decodedReturn.startsWith('/') && !decodedReturn.startsWith('//')) ? decodedReturn : '';
+
+      if (resolvedRole === 'vendor') {
+        window.location.href = (safeReturn && safeReturn.startsWith('/partner')) ? safeReturn : (data.redirectUrl || '/partner/dashboard');
+        return;
+      }
+      if (resolvedRole === 'cab_captain') {
+        window.location.href = (safeReturn && safeReturn.startsWith('/captain')) ? safeReturn : (data.redirectUrl || '/captain/dashboard');
+        return;
+      }
+      const pendingDraft = localStorage.getItem('tm_pending_tour_request');
+      if (safeReturn) window.location.href = safeReturn;
+      else if (pendingDraft) window.location.href = '/smart-tour-booking?action=submit';
+      else window.location.href = data.redirectUrl || '/customer-booking';
     }
 
     async function handleSendOtp(e) {
       e.preventDefault();
       hideAlert();
 
-      let payload = {};
-
       if (currentMode === 'signup') {
         const name = (signupNameInput.value || '').trim();
         const email = (signupEmailInput.value || '').trim();
         const phone = (signupPhoneInput.value || '').trim();
+        const password = signupPasswordInput ? signupPasswordInput.value : '';
+        const confirmPassword = signupConfirmPasswordInput ? signupConfirmPasswordInput.value : '';
         const businessName = (businessNameInput.value || '').trim();
+        const vendorCity = vendorCityInput ? vendorCityInput.value.trim() : '';
 
-        if (!name) { showAlert('Please enter your full name', 'error'); signupNameInput.focus(); return; }
+        if (!name || name.length < 2) { showAlert('Please enter your full name', 'error'); signupNameInput.focus(); return; }
         if (!email || !email.includes('@')) { showAlert('Please enter a valid email address', 'error'); signupEmailInput.focus(); return; }
         if (!phone || phone.replace(/\D/g, '').length < 10) { showAlert('Please enter a valid 10-digit mobile phone number', 'error'); signupPhoneInput.focus(); return; }
+        if (!password || password.length < 8) { showAlert('Please choose a password of at least 8 characters', 'error'); signupPasswordInput.focus(); return; }
+        if (password !== confirmPassword) { showAlert('Passwords do not match', 'error'); signupConfirmPasswordInput.focus(); return; }
+        if (currentSignupRole === 'vendor' && !businessName) { showAlert('Please enter your Tour Agency / Operator business name', 'error'); businessNameInput.focus(); return; }
 
-        payload = {
+        const payload = {
           mode: 'signup',
           role: currentSignupRole,
           name,
           fullName: name,
           email,
           phone,
+          password,
           identifier: email,
-          businessName: currentSignupRole === 'vendor' ? businessName : null
+          businessName: currentSignupRole === 'vendor' ? businessName : null,
+          city: currentSignupRole === 'cab_captain'
+            ? (captainCityInput?.value.trim() || 'Pan India')
+            : (currentSignupRole === 'vendor' ? (vendorCity || 'Pan India') : null),
+          vehicleType: currentSignupRole === 'cab_captain' ? (captainVehicleTypeInput?.value || 'sedan') : null,
+          vehicleModel: currentSignupRole === 'cab_captain' ? (captainVehicleModelInput?.value.trim() || '') : null,
+          vehicleNumber: currentSignupRole === 'cab_captain' ? (captainVehicleNumberInput?.value.trim() || '') : null,
+          licenseNumber: currentSignupRole === 'cab_captain' ? (captainLicenseNumberInput?.value.trim() || '') : null
         };
-      } else {
-        const email = (signinEmailInput.value || '').trim();
-        const passInput = document.getElementById('signinPassword');
-        const password = passInput ? passInput.value : '';
-        const isAdmin = email.toLowerCase() === 'tripmozy@gmail.com' || email.toLowerCase() === 'admin@tripmozy.com' || email.toLowerCase() === 'admin';
 
-        if (activeLoginMethod === 'password' || password) {
-          if (!email || !email.includes('@')) { showAlert('Please enter your valid email address', 'error'); signinEmailInput.focus(); return; }
-          if (!password) { showAlert('Please enter your account password or use Reset Password', 'error'); passInput.focus(); return; }
+        sendBtn.disabled = true;
+        sendBtnText.innerHTML = 'Creating account...';
 
-          sendBtn.disabled = true;
-          sendBtnText.innerHTML = 'Authenticating...';
+        try {
+          const regRes = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const regData = await regRes.json();
+          if (!regRes.ok) {
+            throw new Error(regData.error || 'Could not create account');
+          }
+          if (regData.verificationRequired || regData.requiresVerification) {
+            currentIdentifier = regData.identifier || email;
+            activeRole = regData.role || currentSignupRole;
+            maskedTarget.textContent = currentIdentifier;
+            step2Badge.className = activeRole === 'vendor' ? 'badge-pill partner' : 'badge-pill customer';
+            step2Badge.textContent = activeRole === 'cab_captain' ? 'Cab Captain Verification' : (activeRole === 'vendor' ? 'Tour Operator Verification' : 'Account Verification');
+            step2Subtitle.innerHTML = `Enter the 6-digit verification code sent to <strong>${currentIdentifier}</strong>.`;
+            step1.style.display = 'none';
+            step2.style.display = 'block';
+            otpBoxes.forEach(b => b.value = '');
+            setTimeout(() => otpBoxes[0].focus(), 150);
+            return;
+          }
+          showAlert('Account created & signed in. Opening your dashboard...', 'success');
+          setTimeout(() => navigateByBackendRole(regData), 400);
+        } catch (err) {
+          showAlert(err.message || 'Registration failed', 'error');
+        } finally {
+          sendBtn.disabled = false;
+          sendBtnText.textContent = 'Create Account & Continue';
+        }
+        return;
+      }
 
-          try {
-            const loginEndpoint = isAdmin ? '/api/auth/admin-login' : '/api/auth/login';
-            const loginRes = await fetch(loginEndpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ identifier: email, email, password })
-            });
-            const loginData = await loginRes.json();
-            if (loginRes.ok && (loginData.success || loginData.role)) {
-              const resolvedRole = loginData.role || (loginData.user && loginData.user.role) || 'customer';
-              const sessionToken = loginData.token || loginData.sessionToken;
-              if (resolvedRole === 'customer') {
-                try {
-                  sessionStorage.setItem('tm_customer_auth_ok', '1');
-                  if (sessionToken) sessionStorage.setItem('tm_customer_session_token', sessionToken);
-                  sessionStorage.setItem('tm_customer_role', 'customer');
-                  if (loginData.user) sessionStorage.setItem('tm_customer_user', JSON.stringify(loginData.user));
-                  localStorage.removeItem('tm_session_token');
-                  localStorage.removeItem('tm_user_role');
-                  localStorage.removeItem('tm_user_info');
-                  localStorage.removeItem('tm_registered_profile');
-                } catch (_) {}
-              } else if (resolvedRole === 'vendor') {
-                if (sessionToken) {
-                  localStorage.setItem('tm_vendor_session_token', sessionToken);
-                  document.cookie = `tm_vendor_session_token=${sessionToken}; path=/; max-age=2592000; SameSite=Lax`;
-                }
-                if (loginData.user) localStorage.setItem('tm_user_info', JSON.stringify(loginData.user));
-                if (loginData.vendor) {
-                  localStorage.setItem('tm_vendor_info', JSON.stringify(loginData.vendor));
-                  if (loginData.vendor.id) {
-                    localStorage.setItem('tm_vendor_id', loginData.vendor.id);
-                    document.cookie = `tm_vendor_id=${loginData.vendor.id}; path=/; max-age=2592000; SameSite=Lax`;
-                  }
-                }
-              } else {
-                if (sessionToken) {
-                  localStorage.setItem('tm_admin_session_token', sessionToken);
-                  localStorage.setItem('tm_session_token', sessionToken);
-                  document.cookie = `tm_admin_session_token=${sessionToken}; path=/; max-age=2592000; SameSite=Lax`;
-                  document.cookie = `tm_session_token=${sessionToken}; path=/; max-age=2592000; SameSite=Lax`;
-                }
-                localStorage.setItem('tm_user_role', resolvedRole);
-                document.cookie = `tm_user_role=${resolvedRole}; path=/; max-age=2592000; SameSite=Lax`;
-                if (loginData.user) localStorage.setItem('tm_user_info', JSON.stringify(loginData.user));
-              }
-              showAlert('Signed in successfully. Redirecting...', 'success');
-              setTimeout(() => {
-                if (resolvedRole === 'admin') {
-                  window.location.href = loginData.redirectUrl || '/admin';
-                  return;
-                }
-                const params = new URLSearchParams(window.location.search);
-                const rawReturn = params.get('returnUrl') || params.get('redirect') || '';
-                let decodedReturn = '';
-                try { decodedReturn = rawReturn ? decodeURIComponent(rawReturn) : ''; } catch (_) { decodedReturn = rawReturn; }
-                const safeReturn = (decodedReturn.startsWith('/') && !decodedReturn.startsWith('//')) ? decodedReturn : '';
-                if (resolvedRole === 'vendor') {
-                  if (safeReturn && safeReturn.startsWith('/partner')) {
-                    window.location.href = safeReturn;
-                  } else {
-                    window.location.href = loginData.redirectUrl || '/partner/dashboard';
-                  }
-                  return;
-                }
-                const pendingDraft = localStorage.getItem('tm_pending_tour_request');
-                if (safeReturn) window.location.href = safeReturn;
-                else if (pendingDraft) window.location.href = '/smart-tour-booking?action=submit';
-                else window.location.href = '/smart-tour-booking';
-              }, 400);
-              return;
-            } else {
-              showAlert(loginData.error || 'Invalid email or password', 'error');
-              sendBtn.disabled = false;
-              sendBtnText.textContent = 'Sign In with Password';
-              return;
-            }
-          } catch (err) {
-            showAlert('Login error: ' + err.message, 'error');
+      const identifier = (signinEmailInput.value || '').trim();
+      const passInput = document.getElementById('signinPassword');
+      const password = passInput ? passInput.value : '';
+      const isAdmin = identifier.toLowerCase() === 'tripmozy@gmail.com' || identifier.toLowerCase() === 'admin@tripmozy.com' || identifier.toLowerCase() === 'admin';
+
+      if (activeLoginMethod === 'password' || password) {
+        if (!isAdmin && !isValidEmailOrIndianPhone(identifier)) {
+          showAlert('Please enter your registered email address or 10-digit mobile number', 'error');
+          signinEmailInput.focus();
+          return;
+        }
+        if (!password) {
+          showAlert('Please enter your account password or click Reset Password', 'error');
+          passInput.focus();
+          return;
+        }
+
+        sendBtn.disabled = true;
+        sendBtnText.innerHTML = 'Authenticating...';
+
+        try {
+          const loginEndpoint = isAdmin ? '/api/auth/admin-login' : '/api/auth/login';
+          const loginRes = await fetch(loginEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, email: identifier.includes('@') ? identifier : undefined, phone: !identifier.includes('@') ? identifier : undefined, password })
+          });
+          const loginData = await loginRes.json();
+          if (loginRes.ok && (loginData.success || loginData.role)) {
+            showAlert('Signed in successfully. Redirecting...', 'success');
+            setTimeout(() => navigateByBackendRole(loginData), 350);
+            return;
+          } else {
+            showAlert(loginData.error || 'Invalid email/mobile number or password', 'error');
             sendBtn.disabled = false;
             sendBtnText.textContent = 'Sign In with Password';
             return;
           }
+        } catch (err) {
+          showAlert('Login error: ' + err.message, 'error');
+          sendBtn.disabled = false;
+          sendBtnText.textContent = 'Sign In with Password';
+          return;
         }
-
-        const phone = (signinPhoneInput.value || '').trim();
-        if (!email || !email.includes('@')) { showAlert('Please enter a valid email address', 'error'); signinEmailInput.focus(); return; }
-        if (!phone || phone.replace(/\D/g, '').length < 10) { showAlert('Please enter your 10-digit mobile phone number', 'error'); signinPhoneInput.focus(); return; }
-
-        payload = { mode: 'login', email, phone, identifier: email };
       }
 
+      const phone = (signinPhoneInput ? signinPhoneInput.value : '').trim();
+      if (!isValidEmailOrIndianPhone(identifier)) {
+        showAlert('Please enter a valid registered email address or mobile number', 'error');
+        signinEmailInput.focus();
+        return;
+      }
+      const payload = {
+        mode: 'login',
+        identifier,
+        email: identifier.includes('@') ? identifier : undefined,
+        phone: !identifier.includes('@') ? identifier : (phone || undefined)
+      };
+
       sendBtn.disabled = true;
-      sendBtnText.innerHTML = 'Sending code to email...';
+      sendBtnText.innerHTML = 'Sending verification code...';
 
       try {
-        let res = await fetch('/api/auth/send-otp', {
+        const res = await fetch('/api/auth/send-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-
-        let data = await res.json();
-
+        const data = await res.json();
         if (!res.ok) {
           if (data.needsSignup) {
-            let cached = null;
-            try { cached = JSON.parse(localStorage.getItem('tm_registered_profile') || 'null'); } catch (_) {}
-
-            const targetEmail = (payload.email || signinEmailInput.value || '').trim().toLowerCase();
-            const targetPhone = (payload.phone || signinPhoneInput.value || '').replace(/\D/g, '').slice(-10);
-
-            if (cached && (
-              (cached.email && cached.email.toLowerCase() === targetEmail) ||
-              (cached.phone && cached.phone.replace(/\D/g, '').slice(-10) === targetPhone)
-            )) {
-              const retryRes = await fetch('/api/auth/send-otp', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  mode: 'login',
-                  restoreProfile: true,
-                  email: targetEmail || cached.email,
-                  phone: payload.phone || cached.phone,
-                  identifier: targetEmail || cached.email,
-                  role: cached.role || 'customer',
-                  name: cached.name,
-                  fullName: cached.name,
-                  businessName: cached.businessName
-                })
-              });
-              if (retryRes.ok) {
-                res = retryRes;
-                data = await retryRes.json();
-              } else {
-                showNoAccountModal(payload.email || signinEmailInput.value, payload.phone || signinPhoneInput.value);
-                return;
-              }
-            } else {
-              showNoAccountModal(payload.email || signinEmailInput.value, payload.phone || signinPhoneInput.value);
-              return;
-            }
-          } else {
-            throw new Error(data.error || 'Failed to dispatch verification code');
+            showNoAccountModal(payload.email || identifier, payload.phone || '');
+            return;
           }
+          throw new Error(data.error || 'Failed to dispatch verification code');
         }
 
-        currentIdentifier = data.identifier || payload.email || payload.identifier;
-        activeRole = data.role || (currentMode === 'signup' ? currentSignupRole : 'customer');
+        currentIdentifier = data.identifier || identifier;
+        activeRole = data.role || 'customer';
         maskedTarget.textContent = currentIdentifier;
-
-        if (data.autoSwitchedToLogin) {
-          showAlert('Account already registered. Automatically switched to Sign In.', 'info');
-          tabModeLogin.classList.add('active');
-          tabModeSignup.classList.remove('active');
-        }
 
         if (activeRole === 'vendor') {
           step2Badge.className = 'badge-pill partner';
           step2Badge.innerHTML = 'Tour Operator Partner Desk';
           verifyBtn.classList.add('partner-btn');
+        } else if (activeRole === 'cab_captain') {
+          step2Badge.className = 'badge-pill partner';
+          step2Badge.innerHTML = 'Cab Captain Partner Desk';
+          verifyBtn.classList.remove('partner-btn');
         } else {
           step2Badge.className = 'badge-pill customer';
           step2Badge.innerHTML = 'Traveler Verification';
           verifyBtn.classList.remove('partner-btn');
         }
 
-        step2Subtitle.innerHTML = `We dispatched a 6-digit code to <strong style="color:var(--ink);">${currentIdentifier}</strong>.<br><span style="font-size:12.5px;color:var(--ink-muted);">Check your inbox (or Promotions/Spam folder) and enter it below.</span>`;
-
+        step2Subtitle.innerHTML = `We dispatched a 6-digit code to <strong style="color:var(--ink);">${currentIdentifier}</strong>.<br><span style="font-size:12.5px;color:var(--ink-muted);">Enter it below to continue.</span>`;
         step1.style.display = 'none';
         step2.style.display = 'block';
-
         otpBoxes.forEach(b => b.value = '');
         setTimeout(() => otpBoxes[0].focus(), 150);
-
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
         sendBtn.disabled = false;
-        sendBtnText.textContent = currentMode === 'signup'
-          ? 'Register & Send Verification Code'
-          : (activeLoginMethod === 'password' ? 'Sign In with Password' : 'Send 6-Digit Verification Code');
+        sendBtnText.textContent = activeLoginMethod === 'password' ? 'Sign In with Password' : 'Send 6-Digit Verification Code';
       }
     }
 
@@ -1295,84 +1398,8 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Invalid or expired verification code');
 
-        if (data.role === 'customer') {
-          try {
-            sessionStorage.setItem('tm_customer_auth_ok', '1');
-            if (data.token) sessionStorage.setItem('tm_customer_session_token', data.token);
-            sessionStorage.setItem('tm_customer_role', 'customer');
-            if (data.user) sessionStorage.setItem('tm_customer_user', JSON.stringify(data.user));
-            localStorage.removeItem('tm_session_token');
-            localStorage.removeItem('tm_user_role');
-            localStorage.removeItem('tm_user_info');
-            localStorage.removeItem('tm_registered_profile');
-          } catch (_) {}
-        } else if (data.role === 'vendor') {
-          if (data.token) {
-            localStorage.setItem('tm_vendor_session_token', data.token);
-            document.cookie = `tm_vendor_session_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`;
-          }
-          if (data.user) {
-            localStorage.setItem('tm_user_info', JSON.stringify(data.user));
-          }
-          if (data.vendor) {
-            localStorage.setItem('tm_vendor_info', JSON.stringify(data.vendor));
-            if (data.vendor.id) {
-              localStorage.setItem('tm_vendor_id', data.vendor.id);
-              document.cookie = `tm_vendor_id=${data.vendor.id}; path=/; max-age=2592000; SameSite=Lax`;
-            }
-          }
-
-          const persistentProfile = {
-            role: data.role,
-            email: (data.user && data.user.email) || (data.vendor && data.vendor.contactEmail) || currentIdentifier,
-            phone: (data.user && data.user.phone) || (data.vendor && data.vendor.contactPhone) || (signinPhoneInput ? signinPhoneInput.value : ''),
-            name: (data.user && data.user.displayName) || (data.vendor && data.vendor.contactPerson) || '',
-            businessName: (data.vendor && data.vendor.businessName) || '',
-            vendorId: (data.vendor && data.vendor.id) || ''
-          };
-          try { localStorage.setItem('tm_registered_profile', JSON.stringify(persistentProfile)); } catch (_) {}
-        } else {
-          if (data.token) {
-            localStorage.setItem('tm_admin_session_token', data.token);
-            localStorage.setItem('tm_session_token', data.token);
-            document.cookie = `tm_admin_session_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`;
-            document.cookie = `tm_session_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`;
-          }
-          if (data.role) {
-            localStorage.setItem('tm_user_role', data.role);
-            document.cookie = `tm_user_role=${data.role}; path=/; max-age=2592000; SameSite=Lax`;
-          }
-          if (data.user) {
-            localStorage.setItem('tm_user_info', JSON.stringify(data.user));
-            const uName = data.user.displayName || data.user.name || data.user.fullName || '';
-            const uEmail = data.user.email || '';
-            const uPhone = data.user.phone || '';
-            document.cookie = `tm_user_name=${encodeURIComponent(uName)}; path=/; max-age=2592000; SameSite=Lax`;
-            document.cookie = `tm_user_email=${encodeURIComponent(uEmail)}; path=/; max-age=2592000; SameSite=Lax`;
-            document.cookie = `tm_user_phone=${encodeURIComponent(uPhone)}; path=/; max-age=2592000; SameSite=Lax`;
-          }
-        }
-
-        if (data.role === 'admin') {
-          showAlert('Verification complete. Redirecting to Admin Console...', 'success');
-          setTimeout(() => { window.location.href = data.redirectUrl || '/admin'; }, 400);
-        } else if (data.role === 'vendor') {
-          showAlert('Verification complete. Redirecting to Operator Dashboard...', 'success');
-          setTimeout(() => { window.location.href = data.redirectUrl || '/partner/dashboard'; }, 600);
-        } else {
-          showAlert('Verification complete. Redirecting...', 'success');
-          const params = new URLSearchParams(window.location.search);
-          const rawReturn = params.get('returnUrl') || params.get('redirect') || '';
-          let decodedReturn = '';
-          try { decodedReturn = rawReturn ? decodeURIComponent(rawReturn) : ''; } catch (_) { decodedReturn = rawReturn; }
-          const safeReturn = (decodedReturn.startsWith('/') && !decodedReturn.startsWith('//')) ? decodedReturn : '';
-          const pendingDraft = localStorage.getItem('tm_pending_tour_request');
-          setTimeout(() => {
-            if (safeReturn) window.location.href = safeReturn;
-            else if (pendingDraft) window.location.href = '/smart-tour-booking?action=submit';
-            else window.location.href = '/smart-tour-booking';
-          }, 600);
-        }
+        showAlert('Verification complete. Redirecting...', 'success');
+        setTimeout(() => navigateByBackendRole(data), 450);
       } catch (err) {
         showAlert(err.message, 'error');
         verifyBtn.disabled = false;
@@ -1429,8 +1456,22 @@
     window.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(window.location.search);
       if (params.get('mode') === 'signup' || params.get('mode') === 'register') switchMode('signup');
-      if (params.get('role') === 'partner' || params.get('role') === 'vendor' || window.location.pathname.includes('vendor') || window.location.pathname.includes('partner')) {
+      const roleParam = (params.get('role') || '').toLowerCase();
+      if (roleParam === 'partner' || roleParam === 'vendor' || window.location.pathname.includes('vendor') || window.location.pathname.includes('partner')) {
         selectSignupRole('vendor');
+      } else if (roleParam === 'cab_captain' || roleParam === 'captain' || window.location.pathname.includes('captain')) {
+        selectSignupRole('cab_captain');
+      }
+
+      if (currentMode === 'login' && params.get('switch') !== '1') {
+        fetch('/api/auth/me', { credentials: 'same-origin' })
+          .then(r => r.ok ? r.json() : null)
+          .then(me => {
+            if (me && me.authenticated && me.role && me.redirectUrl && window.matchMedia('(display-mode: standalone)').matches) {
+              navigateByBackendRole(me);
+            }
+          })
+          .catch(() => {});
       }
 
       try {
@@ -1476,14 +1517,14 @@
         phoneInput.required = false;
         sendBtnText.textContent = 'Sign In with Password';
         toggleBtn.textContent = 'Sign in via instant 6-digit Email OTP instead';
-        pageSub.textContent = 'Sign in with your registered email and account password — or switch below to verify with an instant 6-digit email code.';
+        pageSub.textContent = 'Sign in with your registered email or mobile number and password — or verify with a 6-digit email OTP.';
       } else {
         passGroup.style.display = 'none';
         phoneGroup.style.display = 'block';
-        phoneInput.required = true;
+        phoneInput.required = false;
         sendBtnText.textContent = 'Send 6-Digit Verification Code';
         toggleBtn.textContent = 'Sign in with account password instead';
-        pageSub.textContent = 'Enter your registered email address and mobile number to receive a 6-digit verification code.';
+        pageSub.textContent = 'Enter your registered email address or mobile number to receive a 6-digit verification code.';
       }
     }
 

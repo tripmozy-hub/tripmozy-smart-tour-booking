@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#14171C">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Cab Captain Desk | TripMozy</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #F7F5F0;
+      --paper-pure: #FFFFFF;
+      --sand: #EFECE6;
+      --obsidian: #14171C;
+      --ink: #14171C;
+      --ink-secondary: #484E57;
+      --ink-muted: #767B84;
+      --hairline: #E2DDD3;
+      --hairline-strong: #C9C2B4;
+      --brass: #9E6B30;
+      --brass-soft: #F6EFE6;
+      --sage: #1B5E44;
+      --sage-soft: #EBF3EF;
+      --crimson: #9B2C2C;
+      --crimson-soft: #FBF0F0;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-serif: 'Fraunces', Georgia, serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      background: var(--obsidian);
+      color: #F7F5F0;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      border-bottom: 1px solid #262A34;
+    }
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #F7F5F0; }
+    .brand-logo { font-family: var(--font-serif); font-size: 24px; font-weight: 700; }
+    .brand-logo span { color: #C99452; }
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 3px 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 2px;
+      color: #C9C2B4;
+    }
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .avail-select {
+      background: #1F232B;
+      color: #F7F5F0;
+      border: 1px solid #3A404D;
+      border-radius: 3px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+    }
+    .btn-header {
+      background: transparent;
+      color: #F7F5F0;
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 7px 12px;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-header.danger { border-color: rgba(248,113,113,0.45); color: #FCA5A5; }
+    .page-nav { background: var(--paper-pure); border-bottom: 1px solid var(--hairline); }
+    .page-nav-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    .page-tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 13px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .page-tab.active { color: var(--ink); border-bottom-color: var(--sage); }
+    .tab-count {
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--sand);
+      color: var(--ink-secondary);
+      padding: 1px 7px;
+      border-radius: 99px;
+    }
+    .container { max-width: 1240px; margin: 0 auto; padding: 22px 20px 60px; }
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--paper-pure);
+      border: 1px solid var(--hairline);
+      border-radius: 3px;
+      margin-bottom: 22px;
+    }
+    .stat-card { padding: 16px 18px; border-right: 1px solid var(--hairline); }
+    .stat-card:last-child { border-right: none; }
+    .stat-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-muted); }
+    .stat-value { font-family: var(--font-serif); font-size: 26px; font-weight: 600; margin-top: 4px; }
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--paper-pure);
+      border: 1px solid var(--hairline);
+      padding: 14px 18px;
+      border-radius: 3px;
+      margin-bottom: 20px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .pill.sage { background: var(--sage-soft); color: var(--sage); border: 1px solid rgba(27,94,68,0.25); }
+    .pill.brass { background: var(--brass-soft); color: var(--brass); border: 1px solid rgba(158,107,48,0.28); }
+    .pill.crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid rgba(155,44,44,0.25); }
+    .rides-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+    .ride-card {
+      background: var(--paper-pure);
+      border: 1px solid var(--hairline);
+      border-radius: 3px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .ride-head {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .ride-ref { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-muted); }
+    .ride-route { font-family: var(--font-serif); font-size: 18px; font-weight: 600; margin-top: 2px; }
+    .ride-body { padding: 15px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; }
+    .meta-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); font-weight: 700; }
+    .meta-val { font-weight: 600; color: var(--ink); margin-top: 2px; }
+    .ride-foot {
+      padding: 13px 18px;
+      border-top: 1px solid var(--hairline);
+      background: var(--paper);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 10px 14px;
+      border-radius: 2px;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: var(--paper);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.sage { background: var(--sage); border-color: var(--sage); color: #fff; }
+    .btn.outline { background: transparent; color: var(--ink); border-color: var(--hairline-strong); }
+    .btn.danger { background: var(--crimson-soft); color: var(--crimson); border-color: rgba(155,44,44,0.35); }
+    .profile-card {
+      background: var(--paper-pure);
+      border: 1px solid var(--hairline);
+      border-radius: 3px;
+      padding: 22px;
+      max-width: 720px;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+    .field label { display: block; font-size: 11.5px; font-weight: 700; color: var(--ink-secondary); margin-bottom: 5px; }
+    .field input, .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--hairline-strong);
+      border-radius: 2px;
+      font-family: inherit;
+      font-size: 13.5px;
+      background: #fff;
+      color: var(--ink);
+    }
+    .empty-state {
+      background: var(--paper-pure);
+      border: 1px dashed var(--hairline-strong);
+      border-radius: 3px;
+      padding: 46px 20px;
+      text-align: center;
+      color: var(--ink-secondary);
+    }
+    @media (max-width: 760px) {
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+      .stat-card:nth-child(2n) { border-right: none; }
+      .stat-card { border-bottom: 1px solid var(--hairline); }
+      .rides-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/captain/dashboard" class="brand">
+        <div class="brand-logo">Trip<span>Mozy</span></div>
+        <span class="brand-badge">Cab Captain Desk</span>
+      </a>
+      <div class="header-right">
+        <span id="captainHeaderName" style="font-size:12.5px;color:#E2DDD3;font-weight:600;">Loading...</span>
+        <select id="availabilitySelect" class="avail-select" onchange="updateAvailability(this.value)" aria-label="Availability status">
+          <option value="online">Online · Available for Rides</option>
+          <option value="on_trip">On Active Trip</option>
+          <option value="offline">Offline</option>
+        </select>
+        <button type="button" class="btn-header" onclick="loadCaptainDashboard()">Refresh</button>
+        <button type="button" class="btn-header danger" onclick="logoutCaptain()">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="page-nav">
+    <div class="page-nav-inner">
+      <button class="page-tab active" data-tab="requests" onclick="switchCaptainTab('requests')">Ride Requests <span class="tab-count" id="cnt-requests">0</span></button>
+      <button class="page-tab" data-tab="active" onclick="switchCaptainTab('active')">Active Trips <span class="tab-count" id="cnt-active">0</span></button>
+      <button class="page-tab" data-tab="completed" onclick="switchCaptainTab('completed')">Completed Trips <span class="tab-count" id="cnt-completed">0</span></button>
+      <button class="page-tab" data-tab="cancelled" onclick="switchCaptainTab('cancelled')">Cancelled / Declined <span class="tab-count" id="cnt-cancelled">0</span></button>
+      <button class="page-tab" data-tab="profile" onclick="switchCaptainTab('profile')">Vehicle &amp; Profile</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="status-strip">
+      <div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-muted);">Captain Verification &amp; Vehicle Readiness</div>
+        <div id="captainVehicleSummary" style="font-size:14px;font-weight:600;margin-top:2px;">Loading vehicle summary...</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;" id="captainBadges"></div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-label">Open Requests</div>
+        <div class="stat-value" id="statRequests">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active Trips</div>
+        <div class="stat-value" id="statActive">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Completed Trips</div>
+        <div class="stat-value" id="statCompleted">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Verified Earnings</div>
+        <div class="stat-value" id="statEarnings">₹0</div>
+      </div>
+    </div>
+
+    <div id="captainContent">
+      <div class="empty-state">Loading your Cab Captain dashboard...</div>
+    </div>
+  </main>
+
+  <script>
+    let dashData = null;
+    let activeTab = 'requests';
+
+    function esc(s) {
+      if (s === null || s === undefined) return '';
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function showCaptainToast(msg, isErr = false) {
+      const el = document.createElement('div');
+      el.style.cssText = `position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:${isErr ? '#9B2C2C' : '#14171C'};color:#fff;padding:11px 20px;border-radius:3px;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 10px 28px rgba(0,0,0,0.25);`;
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    async function ensureCaptainAuth() {
+      try {
+        const res = await fetch('/api/auth/me?portal=cab_captain', { credentials: 'same-origin', cache: 'no-store' });
+        const me = await res.json();
+        if (!res.ok || !me || !me.authenticated || (me.role !== 'cab_captain' && me.role !== 'admin')) {
+          window.location.href = `/login?role=cab_captain&returnUrl=${encodeURIComponent('/captain/dashboard')}`;
+          return false;
+        }
+        return true;
+      } catch (_) {
+        window.location.href = `/login?role=cab_captain&returnUrl=${encodeURIComponent('/captain/dashboard')}`;
+        return false;
+      }
+    }
+
+    async function loadCaptainDashboard() {
+      try {
+        const res = await fetch('/api/captain/dashboard', { credentials: 'same-origin', cache: 'no-store' });
+        if (res.status === 401 || res.status === 403) {
+          window.location.href = `/login?role=cab_captain&returnUrl=${encodeURIComponent('/captain/dashboard')}`;
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          document.getElementById('captainContent').innerHTML = `<div class="empty-state">${esc(data.error || 'Could not load dashboard')}</div>`;
+          return;
+        }
+        dashData = data;
+        renderSummary();
+        renderActiveTab();
+      } catch (err) {
+        document.getElementById('captainContent').innerHTML = `<div class="empty-state">Network error: ${esc(err.message)}</div>`;
+      }
+    }
+
+    function renderSummary() {
+      const cap = dashData.captain || {};
+      const rides = dashData.rides || {};
+      const earn = dashData.earnings || {};
+
+      document.getElementById('captainHeaderName').textContent = cap.full_name || cap.email || 'Cab Captain';
+      document.getElementById('availabilitySelect').value = (cap.availability_status === 'available' ? 'online' : cap.availability_status) || 'online';
+      document.getElementById('captainVehicleSummary').textContent =
+        `${cap.vehicle_model || cap.vehicle_type || 'Tour Vehicle'} · Reg: ${cap.vehicle_number || 'Pending'} · Hub: ${cap.city || 'Pan India'} · Profile ${cap.profileCompletionPercent || 0}% Complete`;
+
+      const verBadge = cap.verification_status === 'verified'
+        ? `<span class="pill sage">KYC Verified</span>`
+        : `<span class="pill brass">Verification: ${esc(cap.verification_status || 'pending')}</span>`;
+      const statBadge = cap.status === 'active'
+        ? `<span class="pill sage">Account Active</span>`
+        : `<span class="pill crimson">${esc(cap.status || 'pending')}</span>`;
+      document.getElementById('captainBadges').innerHTML = verBadge + statBadge;
+
+      const reqCount = (rides.openRequests || []).length + (rides.assigned || []).length;
+      const actCount = (rides.active || []).length;
+      const compCount = (rides.completed || []).length;
+      const cancCount = (rides.cancelled || []).length;
+
+      document.getElementById('cnt-requests').textContent = reqCount;
+      document.getElementById('cnt-active').textContent = actCount;
+      document.getElementById('cnt-completed').textContent = compCount;
+      document.getElementById('cnt-cancelled').textContent = cancCount;
+
+      document.getElementById('statRequests').textContent = reqCount;
+      document.getElementById('statActive').textContent = actCount;
+      document.getElementById('statCompleted').textContent = compCount;
+      document.getElementById('statEarnings').textContent = `₹${Number(earn.totalCompletedINR || 0).toLocaleString('en-IN')}`;
+    }
+
+    function switchCaptainTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.page-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+      renderActiveTab();
+    }
+
+    function renderRideCards(list, emptyMsg) {
+      if (!list || list.length === 0) {
+        return `<div class="empty-state">${esc(emptyMsg)}</div>`;
+      }
+      return `<div class="rides-grid">${list.map(r => {
+        const fare = Math.round((r.captain_payout_paise || r.fare_paise || 0) / 100);
+        let actions = '';
+        if (r.status === 'requested' || r.status === 'assigned') {
+          actions = `
+            <button type="button" class="btn sage" onclick="acceptRide('${r.id}')">Accept Ride</button>
+            <button type="button" class="btn danger" onclick="rejectRide('${r.id}')">Decline</button>
+          `;
+        } else if (r.status === 'accepted') {
+          actions = `
+            <button type="button" class="btn sage" onclick="updateRideStatus('${r.id}', 'in_progress')">Start Trip</button>
+            <button type="button" class="btn danger" onclick="updateRideStatus('${r.id}', 'cancelled')">Cancel</button>
+          `;
+        } else if (r.status === 'in_progress') {
+          actions = `
+            <button type="button" class="btn sage" onclick="updateRideStatus('${r.id}', 'completed')">Complete Trip</button>
+          `;
+        }
+        return `
+          <div class="ride-card">
+            <div class="ride-head">
+              <div>
+                <div class="ride-ref">${esc(r.ride_reference)} · ${esc(r.vehicle_type)}</div>
+                <div class="ride-route">${esc(r.pickup_location)} &rarr; ${esc(r.drop_location)}</div>
+              </div>
+              <span class="pill ${r.status === 'completed' ? 'sage' : (r.status === 'cancelled' || r.status === 'rejected' ? 'crimson' : 'brass')}">${esc(r.status)}</span>
+            </div>
+            <div class="ride-body">
+              <div><div class="meta-lbl">Traveler</div><div class="meta-val">${esc(r.passenger_name || r.customer_name || 'Guest')}</div></div>
+              <div><div class="meta-lbl">Contact</div><div class="meta-val">${esc(r.passenger_phone || 'Hidden until accepted')}</div></div>
+              <div><div class="meta-lbl">Captain Payout (Gross ₹${Math.round((r.fare_paise || 0) / 100).toLocaleString('en-IN')})</div><div class="meta-val">₹${fare.toLocaleString('en-IN')}</div></div>
+              <div><div class="meta-lbl">Payment Status</div><div class="meta-val">${esc(r.payment_status || 'pending')}</div></div>
+            </div>
+            ${actions ? `<div class="ride-foot">${actions}</div>` : ''}
+          </div>
+        `;
+      }).join('')}</div>`;
+    }
+
+    function renderActiveTab() {
+      if (!dashData) return;
+      const host = document.getElementById('captainContent');
+      const rides = dashData.rides || {};
+
+      if (activeTab === 'requests') {
+        const list = [...(rides.assigned || []), ...(rides.openRequests || [])];
+        host.innerHTML = renderRideCards(list, 'No open ride requests right now. New traveler cab requests appear here live.');
+        return;
+      }
+      if (activeTab === 'active') {
+        host.innerHTML = renderRideCards(rides.active || [], 'No active accepted or in-progress trips.');
+        return;
+      }
+      if (activeTab === 'completed') {
+        host.innerHTML = renderRideCards(rides.completed || [], 'No completed rides recorded yet.');
+        return;
+      }
+      if (activeTab === 'cancelled') {
+        host.innerHTML = renderRideCards(rides.cancelled || [], 'No cancelled or declined rides.');
+        return;
+      }
+
+      const cap = dashData.captain || {};
+      host.innerHTML = `
+        <div class="profile-card">
+          <h2 style="font-family:var(--font-serif);font-size:22px;">Cab Captain Profile &amp; Vehicle Details</h2>
+          <p style="font-size:13px;color:var(--ink-secondary);margin-top:4px;">Account Status: <strong>${esc(cap.status)}</strong> · Verification: <strong>${esc(cap.verification_status)}</strong> · Support: <a href="mailto:tripmozy@gmail.com">tripmozy@gmail.com</a></p>
+          <form onsubmit="saveCaptainProfile(event)" class="form-grid">
+            <div class="field"><label>Full Name</label><input id="capFullName" value="${esc(cap.full_name)}" required></div>
+            <div class="field"><label>Base City</label><input id="capCity" value="${esc(cap.city)}"></div>
+            <div class="field"><label>Vehicle Type</label>
+              <select id="capVehType">
+                <option value="sedan" ${cap.vehicle_type === 'sedan' ? 'selected' : ''}>Sedan</option>
+                <option value="suv" ${cap.vehicle_type === 'suv' ? 'selected' : ''}>SUV</option>
+                <option value="tempo_traveller" ${cap.vehicle_type === 'tempo_traveller' ? 'selected' : ''}>Tempo Traveller</option>
+                <option value="hatchback" ${cap.vehicle_type === 'hatchback' ? 'selected' : ''}>Hatchback</option>
+                <option value="luxury" ${cap.vehicle_type === 'luxury' ? 'selected' : ''}>Luxury</option>
+              </select>
+            </div>
+            <div class="field"><label>Vehicle Model</label><input id="capVehModel" value="${esc(cap.vehicle_model)}"></div>
+            <div class="field"><label>Registration Number</label><input id="capVehNum" value="${esc(cap.vehicle_number)}"></div>
+            <div class="field"><label>Driving License Number</label><input id="capLicNum" value="${esc(cap.license_number)}"></div>
+            <div style="grid-column:1 / -1;margin-top:6px;">
+              <button type="submit" class="btn sage">Save Captain Profile</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    async function updateAvailability(availabilityStatus) {
+      const res = await fetch('/api/captain/availability', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ availabilityStatus })
+      });
+      const d = await res.json();
+      if (!res.ok) { showCaptainToast(d.error || 'Could not update availability', true); return; }
+      showCaptainToast(`Status updated to ${availabilityStatus}`);
+      await loadCaptainDashboard();
+    }
+
+    async function saveCaptainProfile(e) {
+      e.preventDefault();
+      const payload = {
+        fullName: document.getElementById('capFullName').value.trim(),
+        city: document.getElementById('capCity').value.trim(),
+        vehicleType: document.getElementById('capVehType').value,
+        vehicleModel: document.getElementById('capVehModel').value.trim(),
+        vehicleNumber: document.getElementById('capVehNum').value.trim(),
+        licenseNumber: document.getElementById('capLicNum').value.trim()
+      };
+      const res = await fetch('/api/captain/profile/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload)
+      });
+      const d = await res.json();
+      if (!res.ok) { showCaptainToast(d.error || 'Failed to save profile', true); return; }
+      showCaptainToast('Captain profile updated.');
+      await loadCaptainDashboard();
+    }
+
+    async function acceptRide(rideId) {
+      const res = await fetch(`/api/captain/rides/${rideId}/accept`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({})
+      });
+      const d = await res.json();
+      if (!res.ok) { showCaptainToast(d.error || 'Could not accept ride', true); await loadCaptainDashboard(); return; }
+      showCaptainToast('Ride accepted! Moved to Active Trips.');
+      activeTab = 'active';
+      switchCaptainTab('active');
+      await loadCaptainDashboard();
+    }
+
+    async function rejectRide(rideId) {
+      const res = await fetch(`/api/captain/rides/${rideId}/reject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ reason: 'captain_unavailable' })
+      });
+      const d = await res.json();
+      if (!res.ok) { showCaptainToast(d.error || 'Could not decline ride', true); return; }
+      showCaptainToast('Ride declined.');
+      await loadCaptainDashboard();
+    }
+
+    async function updateRideStatus(rideId, status) {
+      const res = await fetch(`/api/captain/rides/${rideId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ status })
+      });
+      const d = await res.json();
+      if (!res.ok) { showCaptainToast(d.error || 'Could not update ride status', true); return; }
+      showCaptainToast(`Ride updated to ${status}.`);
+      await loadCaptainDashboard();
+    }
+
+    async function logoutCaptain() {
+      localStorage.removeItem('tm_captain_info');
+      localStorage.removeItem('tm_user_info');
+      if (window.tmClearPwaAuthState) {
+        try { await window.tmClearPwaAuthState(); } catch (_) {}
+      }
+      fetch('/api/auth/logout?portal=cab_captain', {
+        method: 'POST',
+        credentials: 'same-origin'
+      }).finally(() => {
+        window.location.href = '/login?role=cab_captain';
+      });
+    }
+
+    (async function bootCaptain() {
+      const ok = await ensureCaptainAuth();
+      if (ok) {
+        await loadCaptainDashboard();
+        setInterval(loadCaptainDashboard, 8000);
+      }
+    })();
+  </script>
+  <script src="/assets/tripmozy-pwa.js" defer></script>
+</body>
+</html>

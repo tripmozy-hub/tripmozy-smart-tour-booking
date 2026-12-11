@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const { PricingEngine } = require('../matching/pricing-engine');
 const { MatchingEngine } = require('../matching/matching-engine');
 const { seedCoreTourOperators } = require('../onboarding/catalog-loader');
+const { getActionSecret } = require('../security/config');
 
 class RequestService {
   constructor(db, notifService = null) {
@@ -39,7 +40,7 @@ class RequestService {
 
   // Generate cryptographically signed stateless action token (resilient across serverless instances)
   static generateSignedActionToken(payload) {
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     const minPayload = {
       recId: payload.recipientId,
       reqId: payload.requestId,
@@ -68,7 +69,7 @@ class RequestService {
 
   // Generate cryptographically signed stateless request token (resilient across serverless instances)
   static generateSignedRequestToken(payload) {
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     const minPayload = {
       type: 'request',
       reqId: payload.requestId || payload.id,
@@ -99,7 +100,7 @@ class RequestService {
 
   // Generate cryptographically signed stateless offer token (resilient across serverless instances)
   static generateSignedOfferToken(payload) {
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     const minPayload = {
       type: 'offer',
       reqId: payload.requestId,
@@ -541,7 +542,7 @@ class RequestService {
   // Rehydrate request and relationships from cryptographically signed token on cold serverless instances
   rehydrateRequestFromToken(rawToken, targetId = null) {
     if (!rawToken || typeof rawToken !== 'string' || !rawToken.includes('.')) return false;
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     try {
       const [pStr, sig] = rawToken.split('.');
       if (!pStr || !sig) return false;

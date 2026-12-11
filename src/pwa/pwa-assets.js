@@ -28,6 +28,7 @@ function computeReleaseVersions() {
     'public/smart-tour-booking.html',
     'public/customer-booking.html',
     'public/partner-dashboard.html',
+    'public/captain-dashboard.html',
     'public/admin.html',
     'public/login.html',
     'public/offline.html'
@@ -90,8 +91,8 @@ function renderManifestJson(origin) {
     id: '/',
     name: 'TripMozy — Private India Journeys & Direct Tour Commissioning',
     short_name: 'TripMozy',
-    description: 'Private Indian journey commissioning marketplace connecting travelers directly with verified regional tour operators under full escrow protection.',
-    start_url: '/',
+    description: 'Private Indian journey commissioning marketplace connecting travelers directly with verified regional tour operators and cab captains under full escrow protection.',
+    start_url: '/?source=pwa',
     scope: '/',
     display: 'standalone',
     display_override: ['standalone', 'minimal-ui'],
@@ -287,7 +288,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation / HTML requests: Network-first with revalidation so phone/desktop PWAs always stay live
+  const PRIVATE_HTML_ROUTES = /^\\/(admin|partner|captain|customer-booking|booking|login|logout|reset-password)/i;
+
+  // Never cache login responses, private dashboards, APIs, action links, or health endpoints
+  if (PRIVATE_HTML_ROUTES.test(url.pathname)) {
+    if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+      event.respondWith(
+        fetch(req, { cache: 'no-store', credentials: 'same-origin' })
+          .catch(async () => {
+            const offlineShell = await caches.match('/offline');
+            if (offlineShell && !offlineShell.redirected) return offlineShell;
+            return new Response(INLINE_OFFLINE_HTML, {
+              status: 200,
+              headers: { 'Content-Type': 'text/html; charset=utf-8' }
+            });
+          })
+      );
+    }
+    return;
+  }
+
+  // Public Navigation / HTML requests: Network-first with revalidation so phone/desktop PWAs always stay live
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
       fetch(req)

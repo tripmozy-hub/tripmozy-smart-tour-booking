@@ -5,6 +5,7 @@
 const ROLES = {
   CUSTOMER: 'customer',
   VENDOR: 'vendor',
+  CAB_CAPTAIN: 'cab_captain',
   SUPPORT: 'support',
   ADMIN: 'admin'
 };
@@ -18,10 +19,11 @@ class AccessControlError extends Error {
 }
 
 class SecurityContext {
-  constructor({ user = null, role = 'unauthenticated', vendorId = null }) {
+  constructor({ user = null, role = 'unauthenticated', vendorId = null, captainId = null }) {
     this.user = user;
     this.role = role;
     this.vendorId = vendorId;
+    this.captainId = captainId;
   }
 
   isAuthenticated() {
@@ -34,6 +36,10 @@ class SecurityContext {
 
   isVendor() {
     return this.role === ROLES.VENDOR;
+  }
+
+  isCabCaptain() {
+    return this.role === ROLES.CAB_CAPTAIN;
   }
 
   isSupport() {
@@ -51,10 +57,17 @@ class SecurityContext {
     return false;
   }
 
-  // Check if current actor can manage a property
+  // Check if current actor can manage a property or vendor package
   canManageProperty(property) {
     if (this.isAdmin()) return true;
-    if (this.isVendor() && property.vendor_id === this.vendorId) return true;
+    if (this.isVendor() && property && property.vendor_id === this.vendorId) return true;
+    return false;
+  }
+
+  // Check if current actor can view/manage a cab ride
+  canManageCaptainRide(ride) {
+    if (this.isAdmin()) return true;
+    if (this.isCabCaptain() && ride && ride.captain_id === this.captainId) return true;
     return false;
   }
 

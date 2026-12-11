@@ -11,12 +11,13 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     auth_user_id TEXT UNIQUE,
     email TEXT NOT NULL UNIQUE,
     phone TEXT,
-    role TEXT NOT NULL DEFAULT 'customer' CHECK(role IN ('customer', 'vendor', 'support', 'admin')),
+    role TEXT NOT NULL DEFAULT 'customer' CHECK(role IN ('customer', 'vendor', 'cab_captain', 'support', 'admin')),
     display_name TEXT NOT NULL,
     password_hash TEXT,
-    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'suspended', 'pending_verification')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'suspended', 'disabled', 'pending_verification', 'pending_approval', 'rejected')),
     is_phone_verified INTEGER NOT NULL DEFAULT 0,
     is_email_verified INTEGER NOT NULL DEFAULT 0,
+    session_version INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -422,10 +423,17 @@ CREATE TABLE IF NOT EXISTS system_settings (
 CREATE TABLE IF NOT EXISTS auth_sessions (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
-    role TEXT NOT NULL CHECK(role IN ('customer', 'vendor', 'support', 'admin')),
+    role TEXT NOT NULL CHECK(role IN ('customer', 'vendor', 'cab_captain', 'support', 'admin')),
     token_hash TEXT NOT NULL UNIQUE,
     expires_at TEXT NOT NULL,
+    revoked_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+    token_hash TEXT PRIMARY KEY,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS auth_otps (
@@ -436,6 +444,7 @@ CREATE TABLE IF NOT EXISTS auth_otps (
     expires_at TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     is_used INTEGER NOT NULL DEFAULT 0,
+    metadata_json TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

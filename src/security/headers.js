@@ -18,7 +18,9 @@ const ALLOWED_ORIGIN_PATTERNS = [
  */
 function isOriginAllowed(origin) {
   if (!origin) return false;
-  return ALLOWED_ORIGIN_PATTERNS.some(regex => regex.test(origin));
+  if (ALLOWED_ORIGIN_PATTERNS.some(regex => regex.test(origin))) return true;
+  const extra = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  return extra.includes(origin);
 }
 
 /**
@@ -62,22 +64,19 @@ function applySecurityHeaders(req, res) {
     "frame-src 'self' blob: data: https://api.razorpay.com https://checkout.razorpay.com;"
   );
 
-  // Dynamic CORS: check origin against trusted patterns
+  // Dynamic CORS: check origin against trusted patterns (no wildcard with credentials)
   const origin = req.headers['origin'];
   if (origin && isOriginAllowed(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Vary', 'Origin');
-  } else if (!origin) {
-    // Same-origin browser requests do not have Origin header
-    res.setHeader('Access-Control-Allow-Origin', '*');
-  } else {
-    // Disallowed origin: do not set CORS credentials, lock down
-    res.setHeader('Access-Control-Allow-Origin', 'null');
+  } else if (origin) {
+    // Disallowed origin: omit Access-Control-Allow-Origin completely (never reflect null/wildcard)
+    res.setHeader('Vary', 'Origin');
   }
 
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Admin-Role, X-Request-Token');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Request-Token, X-Razorpay-Signature');
 }
 
 module.exports = {

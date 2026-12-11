@@ -11,6 +11,6 @@
     "node": "22.x"
   },
   "dependencies": {
-    "nodemailer": "^6.10.0"
+    "nodemailer": "^10.6.6"
   }
 }

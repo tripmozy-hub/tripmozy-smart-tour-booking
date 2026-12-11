@@ -6,6 +6,7 @@
 const crypto = require('node:crypto');
 const { PricingEngine } = require('../matching/pricing-engine');
 const { AccessControlError } = require('../auth/roles');
+const { getActionSecret } = require('../security/config');
 
 class VendorService {
   constructor(db, notifService = null) {
@@ -126,7 +127,7 @@ class VendorService {
 
     // 2. Dynamic backfill: Ensure all active unassigned requests are delivered to this vendor's dashboard
     if (vendorProp) {
-      const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+      const ACTION_SECRET = getActionSecret();
       const pendingReqs = this.db.query(`
         SELECT req.id, req.expires_at, req.destination, req.request_reference, req.check_in_date, req.check_out_date,
                req.nights, req.num_rooms, req.num_adults, req.total_budget_paise, req.guest_name, req.guest_email, req.guest_phone, req.customer_id
