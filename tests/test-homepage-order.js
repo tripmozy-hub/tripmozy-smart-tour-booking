@@ -122,28 +122,31 @@ async function main() {
     await cdp.send('Runtime.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await cdp.send('Page.navigate', { url: `${base}/` });
-    await new Promise((r) => setTimeout(r, 900));
-
-    const layoutDesktop = await evalJs(cdp, `(() => {
-      const topOf = (sel) => {
-        const el = document.querySelector(sel);
-        return el ? Math.round(el.getBoundingClientRect().top + window.scrollY) : -1;
-      };
-      return {
-        scrollWidth: document.documentElement.scrollWidth,
-        clientWidth: document.documentElement.clientWidth,
-        commissionTop: topOf('#commission-journey'),
-        asideTop: topOf('.commission-aside'),
-        formCardTop: topOf('#formCard'),
-        heroTop: topOf('#overview'),
-        circuitsTop: topOf('#featured-circuits'),
-        processTop: topOf('.process-section'),
-        kicker1: document.querySelector('#commission-journey .kicker-pill')?.textContent?.trim(),
-        kicker2: document.querySelector('#overview .hero-kicker')?.textContent?.trim(),
-        kicker3: document.querySelector('#featured-circuits .kicker-pill')?.textContent?.trim(),
-        kicker4: document.querySelector('.process-section .kicker-pill')?.textContent?.trim()
-      };
-    })()`);
+    let layoutDesktop = null;
+    for (let i = 0; i < 35; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      layoutDesktop = await evalJs(cdp, `(() => {
+        const topOf = (sel) => {
+          const el = document.querySelector(sel);
+          return el ? Math.round(el.getBoundingClientRect().top + window.scrollY) : -1;
+        };
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+          commissionTop: topOf('#commission-journey'),
+          asideTop: topOf('.commission-aside'),
+          formCardTop: topOf('#formCard'),
+          heroTop: topOf('#overview'),
+          circuitsTop: topOf('#featured-circuits'),
+          processTop: topOf('.process-section'),
+          kicker1: document.querySelector('#commission-journey .kicker-pill')?.textContent?.trim(),
+          kicker2: document.querySelector('#overview .hero-kicker')?.textContent?.trim(),
+          kicker3: document.querySelector('#featured-circuits .kicker-pill')?.textContent?.trim(),
+          kicker4: document.querySelector('.process-section .kicker-pill')?.textContent?.trim()
+        };
+      })()`);
+      if (layoutDesktop && layoutDesktop.commissionTop > 0 && layoutDesktop.heroTop > 0 && layoutDesktop.processTop > 0) break;
+    }
 
     assert.ok(layoutDesktop.scrollWidth <= layoutDesktop.clientWidth, `Desktop overflow: ${JSON.stringify(layoutDesktop)}`);
     assert.ok(layoutDesktop.formCardTop > 0 && layoutDesktop.formCardTop < 180, `Desktop formCard should appear immediately near top: ${layoutDesktop.formCardTop}`);

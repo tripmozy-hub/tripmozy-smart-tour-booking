@@ -12,11 +12,12 @@ async function main() {
   const tmpDbPath = path.join(os.tmpdir(), `tripmozy-e2e-test-${Date.now()}.db`);
   fs.copyFileSync(path.join(repoRoot, 'tripmozy.db'), tmpDbPath);
 
+  const TEST_PORT = 18199 + Math.floor(Math.random() * 500);
   const serverProcess = spawn('node', ['server.js'], {
     cwd: repoRoot,
     env: {
       ...process.env,
-      PORT: '8099',
+      PORT: String(TEST_PORT),
       PAYMENT_GATEWAY_PAUSED: 'true',
       DISABLE_REMOTE_SYNC: 'true',
       DISABLE_LIVE_NOTIFICATIONS: 'true',
@@ -35,22 +36,24 @@ async function main() {
   });
 
   // Wait for HTTP server readiness reliably
-  for (let i = 0; i < 40; i++) {
+  let ready = false;
+  for (let i = 0; i < 80; i++) {
     try {
       const h = await new Promise((resolve, reject) => {
-        const req = http.get('http://127.0.0.1:8099/health', r => resolve(r.statusCode));
+        const req = http.get(`http://127.0.0.1:${TEST_PORT}/health`, r => resolve(r.statusCode));
         req.on('error', reject);
       });
-      if (h === 200) break;
+      if (h === 200) { ready = true; break; }
     } catch (_) {}
     await new Promise(r => setTimeout(r, 250));
   }
+  assert.ok(ready, `HTTP E2E server on port ${TEST_PORT} failed to become ready. stdout=${serverStdout}`);
 
   function request(path, options = {}, body = null) {
     return new Promise((resolve, reject) => {
       const opt = {
         hostname: '127.0.0.1',
-        port: 8099,
+        port: TEST_PORT,
         path,
         method: options.method || 'GET',
         headers: options.headers || {}
