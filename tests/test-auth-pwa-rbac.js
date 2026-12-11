@@ -367,15 +367,18 @@ async function runTests() {
         assert.strictEqual(backToLogin, true, 'Captain logout must redirect to /login');
       } finally {
         try { ws && ws.close(); } catch (_) {}
-        try { chrome.kill('SIGTERM'); } catch (_) {}
+        try { chrome && chrome.kill('SIGKILL'); } catch (_) {}
+        try { chrome && chrome.unref && chrome.unref(); } catch (_) {}
+        await new Promise(r => setTimeout(r, 150));
         try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) {}
       }
     }
 
     console.log('ALL_AUTH_PWA_RBAC_TESTS_PASSED');
   } finally {
+    try { srv.close(); } catch (_) {}
     if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
-    await new Promise((r) => srv.close(() => r()));
+    await new Promise((r) => setTimeout(r, 100));
     try { app.db.close(); } catch (_) {}
     try { fs.unlinkSync(tmpDb); } catch (_) {}
   }
