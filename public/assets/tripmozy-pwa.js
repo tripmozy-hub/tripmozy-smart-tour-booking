@@ -377,6 +377,7 @@
     var style = document.createElement('style');
     style.id = 'tmPwaStyles';
     style.textContent = [
+      'body.tm-pwa-app-mode .site-footer, body.tm-pwa-app-mode #tmPwaRoot { display: none !important; }',
       '#tmPwaRoot {',
       '  position: fixed;',
       '  left: 22px;',
@@ -805,12 +806,46 @@
     } catch (_) {}
   };
 
+  function isPwaSessionView() {
+    if (isStandaloneApp()) return true;
+    try {
+      var s = new URLSearchParams(window.location.search);
+      if (s.get('pwa') === '1' || s.get('source') === 'pwa') return true;
+      if (window.location.pathname === '/pwa' || window.location.pathname === '/pwa.html') return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function applyPwaVsWebsiteMode() {
+    if (!document.body) return;
+    if (isPwaSessionView()) {
+      document.body.classList.add('tm-pwa-app-mode');
+      document.body.classList.remove('tm-website-mode');
+      try {
+        var links = document.querySelectorAll('a[href^="/"]');
+        for (var i = 0; i < links.length; i++) {
+          var href = links[i].getAttribute('href') || '';
+          if (href === '/' || href === '/index.html') {
+            links[i].setAttribute('href', '/pwa');
+          }
+        }
+      } catch (_) {}
+    } else {
+      document.body.classList.add('tm-website-mode');
+      document.body.classList.remove('tm-pwa-app-mode');
+    }
+  }
+
   registerServiceWorker();
   checkForAppUpdate(true);
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', schedulePopup, { once: true });
+    document.addEventListener('DOMContentLoaded', function () {
+      applyPwaVsWebsiteMode();
+      if (!isPwaSessionView()) schedulePopup();
+    }, { once: true });
   } else {
-    schedulePopup();
+    applyPwaVsWebsiteMode();
+    if (!isPwaSessionView()) schedulePopup();
   }
 })();

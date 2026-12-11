@@ -11,7 +11,7 @@
 | Test File | Result | Scope Verified |
 |---|---|---|
 | `tests/test-all-partners-dispatch.js` | **PASSED** | Active operator fan-out dispatch & cold instance rehydration |
-| `tests/test-auth-pwa-rbac.js` | **PASSED** | Customer, Cab Captain & Tour Operator registration; Email & Indian mobile login formats (`10-digit`, `+91`, `91`); duplicate prevention; password reset session invalidation; pending/suspended/disabled statuses; logout revocation; cross-role RBAC (`401`/`403`); anti-`X-Admin-Role` bypass; Chrome browser Cab Captain login/refresh/logout |
+| `tests/test-auth-pwa-rbac.js` | **PASSED** | Customer, Cab Captain & Tour Operator registration; Email & Indian mobile login formats (`10-digit`, `+91`, `91`); duplicate prevention; password reset session invalidation; pending/suspended/disabled statuses; logout revocation; cross-role RBAC (`401`/`403`); anti-`X-Admin-Role` bypass; Chrome browser Cab Captain login/refresh/logout; `/pwa` `start_url` & PWA-only mode isolation (`tm-pwa-app-mode`, no website marketing hero/footer) for Tour Operator & Customer |
 | `tests/test-booking-rehydration.js` | **PASSED** | Multi-instance hold/booking/request token rehydration with dynamic future dates |
 | `tests/test-captain-and-packages.js` | **PASSED** | Customer ride request, Captain availability/profile/accept/start/complete lifecycle, concurrent ride claim prevention (`409`), state machine validation (`400`), captain payout earnings calculation, Tour Operator package CRUD & cross-vendor isolation (`403`), Admin captain suspension & immediate session revocation (`401`) |
 | `tests/test-customer-offers-isolation.js` | **PASSED** | Traveler offer isolation across separate traveler accounts |

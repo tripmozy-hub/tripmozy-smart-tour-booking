@@ -44,6 +44,7 @@
   ],
   "rewrites": [
     { "source": "/", "destination": "/index.html" },
+    { "source": "/pwa", "destination": "/pwa.html" },
     { "source": "/smart-tour-booking", "destination": "/smart-tour-booking.html" },
     { "source": "/smart-hotel-booking", "destination": "/smart-tour-booking.html" },
     { "source": "/booking", "destination": "/customer-booking.html" },

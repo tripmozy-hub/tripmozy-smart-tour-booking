@@ -328,17 +328,23 @@
       setTimeout(() => el.remove(), 3500);
     }
 
+    function captainAuthRedirectUrl() {
+      const isPwaCtx = document.body.classList.contains('tm-pwa-app-mode') || new URLSearchParams(window.location.search).get('pwa') === '1' || window.matchMedia('(display-mode: standalone)').matches;
+      const ret = encodeURIComponent('/captain/dashboard' + (isPwaCtx ? '?pwa=1' : ''));
+      return isPwaCtx ? `/pwa?mode=login&role=cab_captain&returnUrl=${ret}` : `/login?role=cab_captain&returnUrl=${ret}`;
+    }
+
     async function ensureCaptainAuth() {
       try {
         const res = await fetch('/api/auth/me?portal=cab_captain', { credentials: 'same-origin', cache: 'no-store' });
         const me = await res.json();
         if (!res.ok || !me || !me.authenticated || (me.role !== 'cab_captain' && me.role !== 'admin')) {
-          window.location.href = `/login?role=cab_captain&returnUrl=${encodeURIComponent('/captain/dashboard')}`;
+          window.location.href = captainAuthRedirectUrl();
           return false;
         }
         return true;
       } catch (_) {
-        window.location.href = `/login?role=cab_captain&returnUrl=${encodeURIComponent('/captain/dashboard')}`;
+        window.location.href = captainAuthRedirectUrl();
         return false;
       }
     }
@@ -347,7 +353,7 @@
       try {
         const res = await fetch('/api/captain/dashboard', { credentials: 'same-origin', cache: 'no-store' });
         if (res.status === 401 || res.status === 403) {
-          window.location.href = `/login?role=cab_captain&returnUrl=${encodeURIComponent('/captain/dashboard')}`;
+          window.location.href = captainAuthRedirectUrl();
           return;
         }
         const data = await res.json();
@@ -579,11 +585,12 @@
       if (window.tmClearPwaAuthState) {
         try { await window.tmClearPwaAuthState(); } catch (_) {}
       }
+      const isPwaCtx = document.body.classList.contains('tm-pwa-app-mode') || new URLSearchParams(window.location.search).get('pwa') === '1' || window.matchMedia('(display-mode: standalone)').matches;
       fetch('/api/auth/logout?portal=cab_captain', {
         method: 'POST',
         credentials: 'same-origin'
       }).finally(() => {
-        window.location.href = '/login?role=cab_captain';
+        window.location.href = isPwaCtx ? '/pwa' : '/login?role=cab_captain';
       });
     }
 

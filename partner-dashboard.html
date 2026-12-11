@@ -1003,10 +1003,6 @@
       All Requests
       <span class="tab-count" id="cnt-all">0</span>
     </button>
-    <button class="page-tab" data-page="packages" onclick="switchPage('packages')">
-      Tour Packages
-      <span class="tab-count" id="cnt-packages">0</span>
-    </button>
   </div>
 </nav>
 
@@ -1072,7 +1068,6 @@
 let vendorId        = null;
 let isAmanOperator  = false;
 let allRequests     = [];
-let allPackages     = [];
 let activePage     = 'pending';   // default → pending only
 let rejectTarget   = null;
 let autoTimer      = null;
@@ -1089,8 +1084,7 @@ const PAGE_CONFIG = {
   pending:  { title: 'Pending Tour Requests',  badge: 'Awaiting Response', badgeCls: 'pending',  emptyIcon: SVG_EMPTY_MAIL,    emptyTitle: 'No pending tour requests', emptyDesc: 'All clear. When travelers commission itineraries matching your destination, they appear here in real time.' },
   accepted: { title: 'Accepted Tour Quotes',   badge: 'Quotes Sent',       badgeCls: 'accepted', emptyIcon: SVG_EMPTY_CHECK,   emptyTitle: 'No accepted tour quotes yet', emptyDesc: 'Quotes you issue to travelers appear here. Accept any pending brief to begin coordination.' },
   rejected: { title: 'Declined Tour Requests', badge: 'Declined',          badgeCls: 'rejected', emptyIcon: SVG_EMPTY_ARCHIVE, emptyTitle: 'No declined requests', emptyDesc: 'Requests you decline are archived here for your dispatch records.' },
-  all:      { title: 'All Tour Requests',      badge: 'All',               badgeCls: 'all',      emptyIcon: SVG_EMPTY_GLOBE,   emptyTitle: 'No tour requests received', emptyDesc: 'No traveler briefs have been dispatched to your operator desk yet.' },
-  packages: { title: 'Tour Packages Catalog',  badge: 'Published Tours',   badgeCls: 'accepted', emptyIcon: SVG_EMPTY_GLOBE,   emptyTitle: 'No tour packages published yet', emptyDesc: 'Create your curated tour packages with itinerary, pricing, inclusions & availability below.' }
+  all:      { title: 'All Tour Requests',      badge: 'All',               badgeCls: 'all',      emptyIcon: SVG_EMPTY_GLOBE,   emptyTitle: 'No tour requests received', emptyDesc: 'No traveler briefs have been dispatched to your operator desk yet.' }
 };
 
 let currentVendorData = null;
@@ -1145,6 +1139,7 @@ async function syncRecentRequestTokens() {
     if (tokens.length > 0) {
       await fetch('/api/vendor/rehydrate-requests', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: getPartnerAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ tokens })
       });
@@ -1158,18 +1153,12 @@ async function init() {
   let targetVendorId = params.get('vendorId');
   const authHeaders = getPartnerAuthHeaders();
 
-  // 0. Always verify authoritative Tour Operator session via HttpOnly cookie
+  // 0. Always check the signed-in vendor session first (?portal=vendor prevents Admin/Customer cookies from shadowing it)
   let meData = null;
   try {
-    const meRes = await fetch('/api/auth/me?portal=vendor', { credentials: 'same-origin', cache: 'no-store' });
-    meData = await meRes.json();
+    const meRes = await fetch('/api/auth/me?portal=vendor', { credentials: 'same-origin', headers: authHeaders });
+    if (meRes.ok) meData = await meRes.json();
   } catch (_) {}
-
-  if (!meData || !meData.authenticated || (meData.role !== 'vendor' && meData.role !== 'admin')) {
-    const ret = encodeURIComponent(window.location.pathname + window.location.search);
-    window.location.href = `/login?role=vendor&returnUrl=${ret}`;
-    return;
-  }
 
   const sessionEmail = (
     (meData && meData.user && meData.user.email) ||
@@ -1180,15 +1169,31 @@ async function init() {
     (meData && (meData.vendorId || meData.vendor_id || (meData.vendor && meData.vendor.id))) ||
     ''
   );
-  const isVendorAuth = Boolean(meData && meData.authenticated && (meData.role === 'vendor' || meData.role === 'admin'));
+  const isVendorAuth = Boolean(meData && meData.authenticated && meData.role === 'vendor');
+  if (!isVendorAuth) {
+    const isPwaCtx = document.body.classList.contains('tm-pwa-app-mode') || params.get('pwa') === '1' || window.matchMedia('(display-mode: standalone)').matches;
+    const ret = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.replace(isPwaCtx ? `/pwa?mode=login&role=vendor&returnUrl=${ret}` : `/login?role=vendor&returnUrl=${ret}`);
+    return;
+  }
   isAmanOperator = Boolean(isVendorAuth && sessionEmail === 'amanvishwakarma8016@gmail.com');
 
   const menuSignOutBtn = document.getElementById('menuSignOutBtn');
   const menuSignOutLabel = document.getElementById('menuSignOutLabel');
   if (menuSignOutBtn && menuSignOutLabel) {
-    menuSignOutBtn.classList.add('danger');
-    menuSignOutLabel.textContent = 'Sign Out';
-    menuSignOutBtn.onclick = () => { closeOperatorMenu(); logout(); };
+    if (isVendorAuth) {
+      menuSignOutBtn.classList.add('danger');
+      menuSignOutLabel.textContent = 'Sign Out';
+      menuSignOutBtn.onclick = () => { closeOperatorMenu(); logout(); };
+    } else {
+      menuSignOutBtn.classList.remove('danger');
+      menuSignOutLabel.textContent = 'Sign In as Operator';
+      menuSignOutBtn.onclick = () => {
+        closeOperatorMenu();
+        const ret = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/partner/login?returnUrl=${ret}`;
+      };
+    }
   }
 
   const pickerWrap = document.getElementById('fleetPickerWrap');
@@ -1201,11 +1206,10 @@ async function init() {
   await syncRecentRequestTokens();
 
   // 2. Only populate and display #vendorPicker when signed in as amanvishwakarma8016@gmail.com
-  const defaultAman = '2f9816f8-f5e9-4f65-bee1-4b378133da81';
-  if (isAmanOperator || meData.role === 'admin') {
+  if (isAmanOperator) {
     let listedVendors = [];
     try {
-      const r = await fetch('/api/vendor/list', { credentials: 'same-origin' });
+      const r = await fetch('/api/vendor/list', { credentials: 'same-origin', headers: authHeaders });
       const d = await r.json();
       if (d.canSwitchVendors && d.vendors && d.vendors.length > 0) {
         listedVendors = d.vendors;
@@ -1221,7 +1225,7 @@ async function init() {
       if (pickerWrap) pickerWrap.style.display = 'none';
     }
 
-    vendorId = targetVendorId || sessionVendorId || defaultAman || (listedVendors[0] && listedVendors[0].id);
+    vendorId = targetVendorId || sessionVendorId || (listedVendors[0] && listedVendors[0].id);
 
     if (picker && vendorId) {
       if (!Array.from(picker.options).some(opt => opt.value === vendorId)) {
@@ -1234,19 +1238,23 @@ async function init() {
     }
   } else {
     if (picker) picker.innerHTML = '';
-    if (!sessionVendorId) {
-      showError('No Tour Operator profile linked to this account.');
-      return;
-    }
-    vendorId = sessionVendorId;
-    if (targetVendorId && targetVendorId !== sessionVendorId) {
-      try {
-        const cleanUrl = new URL(window.location.href);
-        cleanUrl.searchParams.set('vendorId', sessionVendorId);
-        window.history.replaceState({}, '', cleanUrl.toString());
-      } catch (_) {}
+    if (isVendorAuth && sessionVendorId) {
+      // Lock every other tour operator strictly to their own desk
+      vendorId = sessionVendorId;
+      if (targetVendorId && targetVendorId !== sessionVendorId) {
+        try {
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.set('vendorId', sessionVendorId);
+          window.history.replaceState({}, '', cleanUrl.toString());
+        } catch (_) {}
+      }
+    } else {
+      vendorId = sessionVendorId;
     }
   }
+
+  localStorage.setItem('tm_vendor_id', vendorId);
+  document.cookie = `tm_vendor_id=${vendorId}; path=/; max-age=2592000; SameSite=Lax`;
 
   await loadVendorInfo();
   await loadDashboard();
@@ -1277,17 +1285,8 @@ function syncVendorDisplayName(businessName) {
 
 async function loadVendorInfo() {
   try {
-    const r = await fetch(`/api/vendor/info?vendorId=${encodeURIComponent(vendorId)}`, { credentials: 'same-origin' });
-    if (r.status === 401 || r.status === 403) {
-      window.location.href = `/login?role=vendor&returnUrl=${encodeURIComponent(window.location.pathname)}`;
-      return;
-    }
+    const r = await fetch(`/api/vendor/info?vendorId=${encodeURIComponent(vendorId)}`, { headers: getPartnerAuthHeaders() });
     const d = await r.json();
-    if (d.packages) {
-      allPackages = d.packages;
-      const pEl = document.getElementById('cnt-packages');
-      if (pEl) pEl.textContent = allPackages.length;
-    }
     if (d.vendor) {
       currentVendorData = d.vendor;
       syncVendorDisplayName(d.vendor.business_name);
@@ -1324,6 +1323,7 @@ async function saveContactSettings(btn) {
   try {
     const res = await fetch('/api/vendor/profile/update', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: getPartnerAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ vendorId, contactPhone, contactEmail, businessName })
     });
@@ -1347,20 +1347,27 @@ async function saveContactSettings(btn) {
 }
 
 // ─── Sign Out ─────────────────────────────────────────────────────────────────
-async function logout() {
+function logout() {
   localStorage.removeItem('tm_vendor_id');
   localStorage.removeItem('tm_vendor_session_token');
   localStorage.removeItem('tm_vendor_info');
   localStorage.removeItem('tm_user_info');
-  document.cookie = 'tm_vendor_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-  if (window.tmClearPwaAuthState) {
-    try { await window.tmClearPwaAuthState(); } catch (_) {}
+  if (!localStorage.getItem('tm_admin_session_token')) {
+    localStorage.removeItem('tm_session_token');
+    localStorage.removeItem('tm_user_role');
+    document.cookie = 'tm_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    document.cookie = 'tm_user_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
   }
+  document.cookie = 'tm_vendor_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  document.cookie = 'tm_vendor_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  if (typeof window.tmClearPwaAuthState === 'function') window.tmClearPwaAuthState();
+  const isPwaCtx = document.body.classList.contains('tm-pwa-app-mode') || new URLSearchParams(window.location.search).get('pwa') === '1' || window.matchMedia('(display-mode: standalone)').matches;
   fetch('/api/auth/logout?portal=vendor', {
     method: 'POST',
-    credentials: 'same-origin'
+    credentials: 'same-origin',
+    headers: getPartnerAuthHeaders()
   }).finally(() => {
-    window.location.href = '/login?role=vendor';
+    window.location.href = isPwaCtx ? '/pwa' : '/login?role=vendor';
   });
 }
 
@@ -1369,20 +1376,9 @@ async function loadDashboard(isAuto = false) {
   if (!vendorId) return;
   try {
     await syncRecentRequestTokens();
-    const [r, pkgRes] = await Promise.all([
-      fetch(`/api/vendor/requests?vendorId=${encodeURIComponent(vendorId)}`, { credentials: 'same-origin' }),
-      fetch(`/api/vendor/packages?vendorId=${encodeURIComponent(vendorId)}`, { credentials: 'same-origin' })
-    ]);
-    if (r.status === 401 || r.status === 403) {
-      window.location.href = `/login?role=vendor&returnUrl=${encodeURIComponent(window.location.pathname)}`;
-      return;
-    }
+    const r = await fetch(`/api/vendor/requests?vendorId=${encodeURIComponent(vendorId)}`, { credentials: 'same-origin', headers: getPartnerAuthHeaders() });
     if (!r.ok) { const e = await r.json().catch(() => ({})); showError(`API Error: ${e.error || r.statusText}`); return; }
     const d = await r.json();
-    if (pkgRes.ok) {
-      const pd = await pkgRes.json();
-      allPackages = Array.isArray(pd.packages) ? pd.packages : [];
-    }
     const fetched = d.requests || [];
 
     // Trigger instant chime & toast when new requests arrive in real time
@@ -1448,8 +1444,6 @@ function updateCounts() {
   document.getElementById('cnt-accepted').textContent = a;
   document.getElementById('cnt-rejected').textContent = rj;
   document.getElementById('cnt-all').textContent      = total;
-  const cntPkg = document.getElementById('cnt-packages');
-  if (cntPkg) cntPkg.textContent = allPackages.length;
 
   // Stat cards
   document.getElementById('s-pending').textContent  = p;
@@ -1479,11 +1473,6 @@ function switchPage(page) {
 
 // ─── Render cards for current page ───────────────────────────────────────────
 function renderPage() {
-  const area = document.getElementById('cardsArea');
-  if (activePage === 'packages') {
-    renderPackagesPage(area);
-    return;
-  }
   const now = new Date();
 
   const filtered = allRequests.filter(r => {
@@ -1493,6 +1482,8 @@ function renderPage() {
     if (activePage === 'rejected') return r.response_status === 'rejected';
     return r.response_status !== 'accepted_by_other' && r.rejection_reason !== 'accepted_by_other'; // 'all'
   });
+
+  const area = document.getElementById('cardsArea');
 
   if (filtered.length === 0) {
     const cfg = PAGE_CONFIG[activePage];
@@ -1734,8 +1725,8 @@ async function acceptRequest(recipientId, btn) {
 
     const res = await fetch(`/api/vendor/recipients/${recipientId}/accept`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...getPartnerAuthHeaders() },
       credentials: 'same-origin',
+      headers: {'Content-Type':'application/json'},
       body: JSON.stringify(bodyPayload)
     });
     const data = await res.json();
@@ -1824,8 +1815,8 @@ async function confirmReject() {
   try {
     const res = await fetch(`/api/vendor/recipients/${targetId}/reject`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...getPartnerAuthHeaders() },
       credentials: 'same-origin',
+      headers: {'Content-Type':'application/json'},
       body: JSON.stringify({ reason, note })
     });
     const data = await res.json();
@@ -1942,100 +1933,6 @@ document.addEventListener('keydown', (e) => {
 // Close modals on backdrop click
 document.getElementById('rejectModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeRejectModal(); });
 document.getElementById('contactModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeContactSettingsModal(); });
-
-// ─── Tour Operator Packages Management ──────────────────────────────────────
-function renderPackagesPage(area) {
-  const pkgs = Array.isArray(allPackages) ? allPackages : [];
-  const createForm = `
-    <div style="background:var(--paper-pure,#fff);border:1px solid var(--hairline);border-radius:3px;padding:20px;margin-bottom:20px;">
-      <h3 style="font-family:var(--font-serif);font-size:20px;margin-bottom:12px;">Create &amp; Publish Tour Package</h3>
-      <form id="createPkgForm" onsubmit="createVendorPackage(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
-        <input id="pkgTitle" type="text" placeholder="Package Title (e.g. Royal Rajasthan 5N/6D)" required style="padding:10px;border:1px solid var(--hairline-strong);font-size:13px;">
-        <input id="pkgDest" type="text" placeholder="Destination (e.g. Jaipur &amp; Udaipur)" required style="padding:10px;border:1px solid var(--hairline-strong);font-size:13px;">
-        <input id="pkgNights" type="number" min="1" max="30" value="3" placeholder="Nights" required style="padding:10px;border:1px solid var(--hairline-strong);font-size:13px;">
-        <input id="pkgPrice" type="number" min="1000" value="25000" placeholder="Total Price (INR)" required style="padding:10px;border:1px solid var(--hairline-strong);font-size:13px;">
-        <input id="pkgSlots" type="number" min="1" max="200" value="10" placeholder="Available Slots" required style="padding:10px;border:1px solid var(--hairline-strong);font-size:13px;">
-        <input id="pkgInc" type="text" placeholder="Inclusions (Hotels, Breakfast, AC Cab)" style="padding:10px;border:1px solid var(--hairline-strong);font-size:13px;">
-        <button type="submit" class="btn btn-accept" style="padding:10px 16px;justify-content:center;">Publish Package</button>
-      </form>
-    </div>
-  `;
-  const listHtml = pkgs.length === 0
-    ? `<div class="empty-state"><div class="empty-title">No tour packages published yet</div><div class="empty-desc">Use the form above to add your curated itinerary, pricing, inclusions &amp; availability slots.</div></div>`
-    : `<div class="requests-grid">${pkgs.map(p => `
-        <div class="request-card">
-          <div class="card-header">
-            <div>
-              <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ochre-dark);">${esc(p.destination)} · ${p.duration_nights}N/${p.duration_nights + 1}D</div>
-              <div style="font-family:var(--font-serif);font-size:19px;font-weight:600;margin-top:3px;">${esc(p.title)}</div>
-            </div>
-            <span class="badge ${p.status === 'published' ? 'badge-accepted' : 'badge-pending'}">${esc(p.status)}</span>
-          </div>
-          <div class="card-body">
-            <div><div class="detail-lbl">Package Price</div><div class="detail-val">₹${Math.round((p.total_price_paise || 0) / 100).toLocaleString('en-IN')}</div></div>
-            <div><div class="detail-lbl">Available Slots</div><div class="detail-val">${p.available_slots} slots</div></div>
-            <div><div class="detail-lbl">Inclusions</div><div class="detail-val">${esc(p.inclusions || 'Standard')}</div></div>
-          </div>
-          <div class="card-footer" style="display:flex;gap:8px;justify-content:flex-end;">
-            <button type="button" class="btn" style="padding:8px 12px;border:1px solid var(--hairline-strong);" onclick="togglePackageStatus('${p.id}', '${p.status === 'published' ? 'paused' : 'published'}')">${p.status === 'published' ? 'Pause Listing' : 'Publish'}</button>
-            <button type="button" class="btn btn-reject" style="padding:8px 12px;" onclick="deleteVendorPackage('${p.id}')">Delete</button>
-          </div>
-        </div>
-      `).join('')}</div>`;
-  area.innerHTML = createForm + listHtml;
-  document.getElementById('pageMeta').textContent = `${pkgs.length} package(s) · Last updated ${new Date().toLocaleTimeString('en-IN')}`;
-}
-
-async function createVendorPackage(e) {
-  e.preventDefault();
-  const payload = {
-    vendorId,
-    title: document.getElementById('pkgTitle').value.trim(),
-    destination: document.getElementById('pkgDest').value.trim(),
-    durationNights: parseInt(document.getElementById('pkgNights').value, 10) || 3,
-    totalPriceINR: parseFloat(document.getElementById('pkgPrice').value) || 25000,
-    availableSlots: parseInt(document.getElementById('pkgSlots').value, 10) || 10,
-    inclusions: document.getElementById('pkgInc').value.trim(),
-    status: 'published'
-  };
-  const res = await fetch('/api/vendor/packages', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify(payload)
-  });
-  const d = await res.json();
-  if (!res.ok) { showToast(d.error || 'Could not create package', 'error'); return; }
-  showToast('Tour package published!', 'success');
-  await loadDashboard();
-  renderPage();
-}
-
-async function togglePackageStatus(id, status) {
-  const res = await fetch(`/api/vendor/packages/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify({ status })
-  });
-  const d = await res.json();
-  if (!res.ok) { showToast(d.error || 'Could not update package', 'error'); return; }
-  showToast(`Package marked ${status}.`, 'info');
-  await loadDashboard();
-  renderPage();
-}
-
-async function deleteVendorPackage(id) {
-  const res = await fetch(`/api/vendor/packages/${id}`, {
-    method: 'DELETE',
-    credentials: 'same-origin'
-  });
-  const d = await res.json();
-  if (!res.ok) { showToast(d.error || 'Could not delete package', 'error'); return; }
-  showToast('Package removed.', 'info');
-  await loadDashboard();
-  renderPage();
-}
 
 // Boot
 init();
