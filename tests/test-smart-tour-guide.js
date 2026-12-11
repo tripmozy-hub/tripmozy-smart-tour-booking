@@ -126,11 +126,16 @@ async function main() {
 
     // 1. WITHOUT ?guide=1: normal visitors see zero tour-guide elements
     await cdp.send('Page.navigate', { url: `${base}/smart-tour-booking` });
-    await new Promise((r) => setTimeout(r, 900));
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      const ready = await evalJs(cdp, 'document.readyState === "complete" && Boolean(document.body)');
+      if (ready) break;
+    }
+    await new Promise((r) => setTimeout(r, 400));
     const normalState = await evalJs(cdp, `(() => ({
       spotlight: Boolean(document.getElementById('tmTourGuideSpotlight')),
       tooltip: Boolean(document.getElementById('tmTourGuideTooltip')),
-      activeClass: document.body.classList.contains('tm-tour-guide-active'),
+      activeClass: Boolean(document.body && document.body.classList.contains('tm-tour-guide-active')),
       styles: Boolean(document.getElementById('tmTourGuideStyles'))
     }))()`);
     assert.strictEqual(normalState.spotlight, false);
