@@ -10,7 +10,7 @@
 
 ### Rationale Supported by Observed Evidence
 1. **Release-Blocking PWA Login Bug & Core Auth/RBAC Complete:**
-   Website registration and PWA sign-in share one unified SQLite/auth backend (`user_profiles`, `vendor_accounts`, `cab_captains`) supporting Customer, Cab Captain, Tour Operator, and Admin via email or Indian mobile number + salted `scrypt` password, backed by `HttpOnly; SameSite=Lax` cookies, session revocation (`revoked_tokens`, `session_version`), and strict backend RBAC (`15/15` automated test suites passing, Chrome E2E & production-mode staging checks passing).
+   Website registration and PWA sign-in share one unified SQLite/auth backend (`user_profiles`, `vendor_accounts`, `cab_captains`) supporting Customer, Cab Captain, Tour Operator, and Admin via email or Indian mobile number + salted `scrypt` password, backed by `HttpOnly; SameSite=Lax` cookies, session revocation (`revoked_tokens`, `session_version`), and strict backend RBAC (`14/14` automated test suites passing, Chrome E2E & production-mode staging checks passing).
 2. **All Four Role Dashboards Operational Against Real APIs:**
    Customer (`customer-booking.html`), Cab Captain (`captain-dashboard.html`), Tour Operator (`partner-dashboard.html`), and Admin (`admin.html`) dashboards load live database records with cross-role and cross-account isolation enforced server-side.
 3. **Payment & Concurrency Hardening Verified in Test Mode:**

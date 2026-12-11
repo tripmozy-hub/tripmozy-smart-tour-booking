@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test \"tests/*.js\""
   },
   "engines": {
     "node": "22.x"

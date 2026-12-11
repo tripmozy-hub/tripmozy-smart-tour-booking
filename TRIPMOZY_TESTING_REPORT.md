@@ -10,7 +10,6 @@
 
 | Test File | Result | Scope Verified |
 |---|---|---|
-| `scratch/cleanup_test.js` | **PASSED** | Cleanup script verification |
 | `tests/test-all-partners-dispatch.js` | **PASSED** | Active operator fan-out dispatch & cold instance rehydration |
 | `tests/test-auth-pwa-rbac.js` | **PASSED** | Customer, Cab Captain & Tour Operator registration; Email & Indian mobile login formats (`10-digit`, `+91`, `91`); duplicate prevention; password reset session invalidation; pending/suspended/disabled statuses; logout revocation; cross-role RBAC (`401`/`403`); anti-`X-Admin-Role` bypass; Chrome browser Cab Captain login/refresh/logout |
 | `tests/test-booking-rehydration.js` | **PASSED** | Multi-instance hold/booking/request token rehydration with dynamic future dates |
@@ -26,7 +25,7 @@
 | `tests/test-smart-tour-guide.js` | **PASSED** | Guided booking UI walkthrough in desktop (`1280px`) & mobile (`390px`) Chrome |
 | `tests/test-vendor-picker-isolation.js` | **PASSED** | Aman fleet-switcher exclusivity vs non-Aman operator strict isolation & independent portal cookie logout |
 
-**Total Automated Suites:** **15 Passed / 0 Failed / 0 Skipped**
+**Total Automated Suites:** **14 Passed / 0 Failed / 0 Skipped** (`npm test` -> `node --test "tests/*.js"`)
 
 ---
 

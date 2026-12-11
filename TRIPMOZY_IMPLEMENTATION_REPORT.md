@@ -22,4 +22,4 @@
 4. **Booking Concurrency & Razorpay Payment Verification (`src/payments/payment-gateway-adapter.js`, `src/booking/inventory-hold-engine.js`):**
    - Enforced server-side order creation (`createOrder`), amount/currency anti-tampering validation, HMAC signature verification (`verify`), atomic transaction confirmation, webhook HMAC validation, and `webhook_events` replay idempotency.
 5. **PWA Hardening & Testing:**
-   - Excluded private routes/APIs from Service Worker caching, implemented `tmClearPwaAuthState()` cache wipe on logout, added SEO endpoints (`/robots.txt`, `/sitemap.xml`), upgraded vulnerable `nodemailer` (`0` audit vulns), repaired 6 legacy test failures, and added 3 new comprehensive test suites (`15/15` passing).
+   - Excluded private routes/APIs from Service Worker caching, implemented `tmClearPwaAuthState()` cache wipe on logout, added SEO endpoints (`/robots.txt`, `/sitemap.xml`), upgraded vulnerable `nodemailer` (`0` audit vulns), repaired 6 legacy test failures, scoped `npm test` to `tests/*.js`, and added 3 new comprehensive test suites (`14/14` passing).
