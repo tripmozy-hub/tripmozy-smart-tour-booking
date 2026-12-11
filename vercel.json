@@ -10,8 +10,10 @@
         { "key": "X-XSS-Protection", "value": "1; mode=block" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(self)" },
+        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://checkout.razorpay.com https://*.razorpay.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.razorpay.com https://checkout.razorpay.com https://api.geoapify.com https://nominatim.openstreetmap.org https://router.project-osrm.org https://*.tile.openstreetmap.org https://generativelanguage.googleapis.com; worker-src 'self'; manifest-src 'self'; frame-src 'self' blob: data: https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
-        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, X-Requested-With, X-Admin-Role, X-Request-Token" }
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, X-Requested-With, X-Request-Token, X-Cron-Secret" }
       ]
     },
     {
@@ -46,6 +48,9 @@
     { "source": "/", "destination": "/index.html" },
     { "source": "/smart-tour-booking", "destination": "/smart-tour-booking.html" },
     { "source": "/smart-hotel-booking", "destination": "/smart-tour-booking.html" },
+    { "source": "/cab-service", "destination": "/cab-service.html" },
+    { "source": "/travel-booking", "destination": "/travel-booking.html" },
+    { "source": "/vacation-escape", "destination": "/vacation-escape.html" },
     { "source": "/booking", "destination": "/customer-booking.html" },
     { "source": "/my-booking", "destination": "/customer-booking.html" },
     { "source": "/login", "destination": "/login.html" },

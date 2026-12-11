@@ -111,7 +111,18 @@ async function main() {
       return out.result && out.result.value;
     };
 
-    // 2. New visitor sees Download App popup (no Update popup) with crisp loaded PWA logo
+    // 2. Non-homepage pages must NOT show Download App popup even for a fresh visitor
+    await send('Page.navigate', { url: `${base}/smart-tour-booking` });
+    await new Promise((r) => setTimeout(r, 1200));
+    const sNonHome1 = await evalJs(`document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false`);
+    assert.strictEqual(sNonHome1, false, 'Non-homepage (/smart-tour-booking) must not show Download App popup');
+
+    await send('Page.navigate', { url: `${base}/login` });
+    await new Promise((r) => setTimeout(r, 1200));
+    const sNonHome2 = await evalJs(`document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false`);
+    assert.strictEqual(sNonHome2, false, 'Non-homepage (/login) must not show Download App popup');
+
+    // 3. New visitor sees Download App popup ONCE on marketplace homepage (no Update popup) with crisp loaded PWA logo
     await send('Page.navigate', { url: `${base}/` });
     let s1 = null;
     for (let i = 0; i < 40; i++) {
@@ -121,52 +132,140 @@ async function main() {
         return {
           dlVisible: document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false,
           updVisible: Boolean(document.getElementById('tmUpdateBanner')),
-          iconLoaded: Boolean(icon && icon.complete && icon.naturalWidth === 192 && icon.naturalHeight === 192)
+          iconLoaded: Boolean(icon && icon.complete && icon.naturalWidth === 192 && icon.naturalHeight === 192),
+          promptShownFlag: localStorage.getItem('tm_pwa_prompt_shown_v1')
         };
       })()`);
       if (s1 && s1.dlVisible && s1.iconLoaded) break;
     }
-    assert.strictEqual(s1.dlVisible, true, 'Fresh visitor must see Download App popup');
+    assert.strictEqual(s1.dlVisible, true, 'Fresh visitor on marketplace homepage must see Download App popup');
     assert.strictEqual(s1.updVisible, false, 'Fresh visitor must not see Update popup');
     assert.strictEqual(s1.iconLoaded, true, 'Download App popup must render 192x192 PWA app logo cleanly');
+    assert.strictEqual(s1.promptShownFlag, '1', 'Showing Download App popup once must persist tm_pwa_prompt_shown_v1');
 
-    // 3. Clicking Not Now hides on current page, but reloading shows Download popup again for non-downloaded visitor
+    // 4. Reloading homepage without clicking Not Now must NOT show Download App popup again
+    await send('Page.navigate', { url: `${base}/` });
+    await new Promise((r) => setTimeout(r, 1200));
+    const sReloadAfterShown = await evalJs(`document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false`);
+    assert.strictEqual(sReloadAfterShown, false, 'Reloading homepage after popup was already shown once must not re-show it');
+
+    // 5. Clicking Not Now after clearing only prompt-shown flag still records dismissal permanently across reload
+    await evalJs(`(() => {
+      localStorage.removeItem('tm_pwa_prompt_shown_v1');
+      document.cookie = 'tm_pwa_prompt_shown=; path=/; max-age=0';
+      return true;
+    })()`);
+    await send('Page.navigate', { url: `${base}/` });
+    let sShownAgain = false;
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 150));
+      sShownAgain = await evalJs(`document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false`);
+      if (sShownAgain) break;
+    }
+    assert.strictEqual(sShownAgain, true, 'Fresh visitor without prompt flag sees popup on homepage');
     await evalJs(`document.getElementById('tmPwaLaterBtn').click(); true;`);
     const sDismissed = await evalJs(`document.getElementById('tmPwaRoot').classList.contains('is-visible')`);
     assert.strictEqual(sDismissed, false, 'Not Now must dismiss popup on current view');
 
     await send('Page.navigate', { url: `${base}/` });
-    let sRevisit = false;
-    for (let i = 0; i < 40; i++) {
-      await new Promise((r) => setTimeout(r, 150));
-      sRevisit = await evalJs(`document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false`);
-      if (sRevisit) break;
-    }
-    assert.strictEqual(sRevisit, true, 'Non-downloaded visitor must see Download popup again on revisit/reload');
+    await new Promise((r) => setTimeout(r, 1200));
+    const sRevisit = await evalJs(`document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false`);
+    assert.strictEqual(sRevisit, false, 'Visitor who dismissed Download popup must never see it again on reload');
 
-    // 4. Stale installed flag self-heals when browser still sees app as uninstalled (beforeinstallprompt)
+    // 6. Already-installed user (non-standalone browser tab, even if beforeinstallprompt fires) must NEVER lose installed mark or see Download popup
+    await evalJs(`(() => {
+      localStorage.removeItem('tm_pwa_prompt_shown_v1');
+      document.cookie = 'tm_pwa_prompt_shown=; path=/; max-age=0';
+      localStorage.setItem('tm_pwa_installed_v2', '1');
+      return true;
+    })()`);
     await send('Page.navigate', { url: `${base}/` });
-    await new Promise((r) => setTimeout(r, 1400));
+    await new Promise((r) => setTimeout(r, 1200));
+    const sAlreadyInstalledTab = await evalJs(`(() => {
+      window.dispatchEvent(new Event('beforeinstallprompt'));
+      return {
+        dlVisible: Boolean(document.getElementById('tmPwaRoot')?.classList.contains('is-visible')),
+        installedFlag: localStorage.getItem('tm_pwa_installed_v2'),
+        welcomeVisible: Boolean(document.getElementById('tmPwaWelcome'))
+      };
+    })()`);
+    assert.strictEqual(sAlreadyInstalledTab.dlVisible, false, 'Already-installed user must never see Download popup even if beforeinstallprompt fires');
+    assert.strictEqual(sAlreadyInstalledTab.installedFlag, '1', 'Installed mark must remain permanently recorded');
+    assert.strictEqual(sAlreadyInstalledTab.welcomeVisible, false, 'Regular browser tab must not auto-play PWA welcome overlay');
 
-    // 5. Downloaded/installed PWA (standalone mode) on current version sees neither Download nor Update popup
+    // 7. Downloaded/installed PWA (standalone mode) plays the welcome animation once on launch, then sees neither Download nor Update popup
     await send('Page.addScriptToEvaluateOnNewDocument', {
       source: "Object.defineProperty(navigator, 'standalone', { get: () => true, configurable: true });"
     });
     await evalJs(`(() => {
+      sessionStorage.removeItem('tm_pwa_welcome_played_v1');
       localStorage.setItem('tm_pwa_installed_v2', '1');
       localStorage.setItem('tm_pwa_known_ver_v1', ${JSON.stringify(currentVer)});
       return true;
     })()`);
     await send('Page.navigate', { url: `${base}/` });
+    let sWelcome = null;
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 120));
+      sWelcome = await evalJs(`(() => {
+        const w = document.getElementById('tmPwaWelcome');
+        const v = document.getElementById('tmPwaWelcomeVideo');
+        const m = document.getElementById('tmPwaWelcomeMedia');
+        return {
+          exists: Boolean(w),
+          loaded: Boolean((v && v.readyState >= 1 && v.videoWidth > 0) || (m && m.complete && m.naturalWidth > 0)),
+          srcOk: Boolean((v && v.getAttribute('src') === '/assets/pwa-welcome.mp4') || (m && m.getAttribute('src') === '/assets/pwa-welcome.gif')),
+          sessionFlag: sessionStorage.getItem('tm_pwa_welcome_played_v1')
+        };
+      })()`);
+      if (sWelcome && sWelcome.exists && sWelcome.loaded) break;
+    }
+    assert.strictEqual(sWelcome.exists, true, 'Standalone PWA launch must show welcome overlay');
+    assert.strictEqual(sWelcome.srcOk, true, 'PWA welcome overlay must play /assets/pwa-welcome.mp4');
+    assert.strictEqual(sWelcome.loaded, true, 'PWA welcome media must load cleanly');
+    assert.strictEqual(sWelcome.sessionFlag, '1', 'PWA welcome must record session playback flag');
+
+    await evalJs(`document.getElementById('tmPwaWelcomeSkip').click(); true;`);
+    await new Promise((r) => setTimeout(r, 600));
+    const sWelcomeAfterSkip = await evalJs(`Boolean(document.getElementById('tmPwaWelcome'))`);
+    assert.strictEqual(sWelcomeAfterSkip, false, 'Clicking Skip must remove PWA welcome overlay');
+
+    await send('Page.navigate', { url: `${base}/` });
     await new Promise((r) => setTimeout(r, 1400));
-    const sInstalled = await evalJs(`(() => ({
-      dlVisible: Boolean(document.getElementById('tmPwaRoot')?.classList.contains('is-visible')),
-      updVisible: Boolean(document.getElementById('tmUpdateBanner'))
-    }))()`);
+    const sInstalled = await evalJs(`(() => {
+      const shell = document.getElementById('tmPwaAppShell');
+      const featuredCard = shell ? shell.querySelector('.tma-service-card.is-featured') : null;
+      const featuredText = featuredCard ? featuredCard.innerText : '';
+      return {
+        welcomeVisible: Boolean(document.getElementById('tmPwaWelcome')),
+        dlVisible: Boolean(document.getElementById('tmPwaRoot')?.classList.contains('is-visible')),
+        updVisible: Boolean(document.getElementById('tmUpdateBanner')),
+        appShellVisible: Boolean(shell && document.body.classList.contains('tm-pwa-app-active')),
+        navCount: shell ? shell.querySelectorAll('.tma-nav-btn').length : 0,
+        smartHotelUnderAutoPlanner: featuredText.includes('Auto Tour Planner') && featuredText.includes('Smart Hotel Booking')
+      };
+    })()`);
+    assert.strictEqual(sInstalled.welcomeVisible, false, 'PWA welcome must not replay on same-session navigation');
     assert.strictEqual(sInstalled.dlVisible, false, 'Downloaded user must not see Download popup continuously');
     assert.strictEqual(sInstalled.updVisible, false, 'Downloaded user on current version must not see Update popup');
+    assert.strictEqual(sInstalled.appShellVisible, true, 'Standalone PWA must render the TripMozy PWA mobile app shell');
+    assert.strictEqual(sInstalled.navCount, 5, 'PWA app shell must render 5 bottom navigation tabs');
+    assert.strictEqual(sInstalled.smartHotelUnderAutoPlanner, true, 'Smart Hotel Booking must appear under Auto Tour Planner');
 
-    // 6. When deployed version changes for a downloaded user, Update App popup appears
+    // Verify AI Trip Planner opens natively inside the PWA app shell
+    const sAiOpen = await evalJs(`(() => {
+      document.getElementById('tmaAiQuickBtn').click();
+      const pane = document.querySelector('[data-tma-pane="ai-planner"]');
+      const frame = document.getElementById('tmaAiPlannerFrame');
+      return {
+        paneActive: Boolean(pane && pane.classList.contains('is-active')),
+        frameSrc: frame ? frame.getAttribute('src') : null
+      };
+    })()`);
+    assert.strictEqual(sAiOpen.paneActive, true, 'Clicking AI Trip Planner must open in-app AI Planner pane');
+    assert.strictEqual(sAiOpen.frameSrc, '/ai-trip-planner/', 'In-app AI Planner pane must load /ai-trip-planner/');
+
+    // 8. When deployed version changes for a downloaded user, Update App popup appears
     await evalJs(`localStorage.setItem('tm_pwa_known_ver_v1', 'older_ver_000'); true;`);
     await send('Page.navigate', { url: `${base}/` });
     await new Promise((r) => setTimeout(r, 1500));

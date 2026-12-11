@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Vacation Escape | TripMozy — Curated India Retreats</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#14171C">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #F7F5F0; --surface: #FFFFFF; --ink: #14171C; --muted: #5C626D; --border: #E2DDD3; --brass: #9E6B30; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
+    .topbar { background: var(--ink); color: #F7F5F0; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700; color: #F7F5F0; text-decoration: none; }
+    .brand span { color: #D8A25E; }
+    .nav-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #F7F5F0; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; text-decoration: none; }
+    .hero { max-width: 1120px; margin: 22px auto 0; padding: 0 16px; }
+    .hero-box { background: linear-gradient(135deg, #14171C, #2A241E); color: #F7F5F0; border-radius: 18px; padding: 26px 24px; }
+    .hero-box h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 34px; font-weight: 700; }
+    .hero-box p { color: #D8D2C7; font-size: 14px; margin-top: 6px; }
+    .grid { max-width: 1120px; margin: 20px auto 48px; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(20,23,28,0.06); }
+    .card img { width: 100%; height: 175px; object-fit: cover; }
+    .body { padding: 16px; flex: 1; display: flex; flex-direction: column; }
+    .tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brass); }
+    .title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700; margin: 4px 0; }
+    .desc { font-size: 13px; color: var(--muted); flex: 1; }
+    .foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .price { font-weight: 800; font-size: 16px; }
+    .cta { background: var(--ink); color: #F7F5F0; text-decoration: none; padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand" id="vacHomeLink">Trip<span>Mozy</span> Vacations</a>
+    <div style="display:flex;gap:10px;">
+      <a href="/smart-tour-booking" class="nav-btn">Auto Tour Planner</a>
+      <a href="/cab-service" class="nav-btn">Cab Service</a>
+      <a href="/?pwa-app=1#my-trips" class="nav-btn" id="vacMyTripsLink">My Trips</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-box">
+      <h1>Best Vacation Escape Circuits in India</h1>
+      <p>Handpicked beaches, tea valleys, houseboats, and mountain escapes. Select a retreat to register your trip with 30% escrow advance protection.</p>
+    </div>
+  </section>
+
+  <section class="grid" id="vacationGrid"></section>
+
+  <script>
+    (function () {
+      const qs = new URLSearchParams(window.location.search);
+      const isPwa = qs.get('pwa') === '1' || window.matchMedia('(display-mode: standalone)').matches;
+      if (isPwa) {
+        document.getElementById('vacHomeLink').href = '/?pwa-app=1';
+        document.getElementById('vacMyTripsLink').href = '/?pwa-app=1#my-trips';
+      }
+      const pwaSuffix = isPwa ? '&pwa=1' : '';
+      const places = [
+        { name: 'Goa', tag: 'Beaches & Catamaran · 5D/4N', nights: 4, price: 38000, img: '/images/circuit-goa.jpg', desc: 'Golden beaches, Mandovi sunset cruise, heritage churches & private coastal resorts.' },
+        { name: 'Kerala Backwaters & Munnar', tag: 'Backwaters & Tea Hills · 5D/4N', nights: 4, price: 36000, img: '/images/circuit-kerala.jpg', desc: 'Private AC houseboat in Alleppey, misty Munnar tea estates & spice gardens.' },
+        { name: 'Kashmir & Gulmarg', tag: 'Alpine Lakes · 6D/5N', nights: 5, price: 45000, img: '/images/circuit-kashmir.jpg', desc: 'Dal Lake Shikara houseboat, Gulmarg Gondola snow peaks & Pahalgam valleys.' },
+        { name: 'Udaipur & Jaipur', tag: 'Royal Heritage · 5D/4N', nights: 4, price: 39000, img: '/images/circuit-rajasthan.jpg', desc: 'Lake Pichola palaces, Amber Fort, desert camp & authentic heritage havelis.' },
+        { name: 'Manali & Solang Valley', tag: 'Mountain Retreat · 5D/4N', nights: 4, price: 29500, img: '/images/hero-himalaya.jpg', desc: 'Atal Tunnel snow trails, Solang adventure valley & riverside cottages.' },
+        { name: 'Andaman Islands', tag: 'Island Paradise · 6D/5N', nights: 5, price: 44000, img: '/images/circuit-goa.jpg', desc: 'Radhanagar Beach, Havelock & Neil Island ferries & turquoise lagoons.' }
+      ];
+      document.getElementById('vacationGrid').innerHTML = places.map(p => `
+        <article class="card">
+          <img src="${p.img}" alt="${p.name}">
+          <div class="body">
+            <div class="tag">${p.tag}</div>
+            <div class="title">${p.name}</div>
+            <p class="desc">${p.desc}</p>
+            <div class="foot">
+              <div class="price">₹${p.price.toLocaleString('en-IN')}</div>
+              <a class="cta" href="/smart-tour-booking?destination=${encodeURIComponent(p.name)}&serviceCategory=vacation&theme=vacation&nights=${p.nights}&budget=${p.price}${pwaSuffix}">Plan Retreat &rarr;</a>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    })();
+  </script>
+</body>
+</html>

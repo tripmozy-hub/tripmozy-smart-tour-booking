@@ -6,6 +6,7 @@
 const crypto = require('node:crypto');
 const { PricingEngine } = require('../matching/pricing-engine');
 const { AccessControlError } = require('../auth/roles');
+const { getActionSecret } = require('../security/secrets');
 
 class VendorService {
   constructor(db, notifService = null) {
@@ -121,12 +122,16 @@ class VendorService {
       throw new AccessControlError('Not authorized to view requests for this vendor');
     }
 
+    const vendorAccCheck = this.db.queryOne('SELECT account_scope FROM vendor_accounts WHERE id = ?', [vendorId]);
+    if (vendorAccCheck && vendorAccCheck.account_scope === 'cab_only') {
+      return [];
+    }
     // 1. Ensure vendor has an active property, room type, and rate so requests can always be quoted
     const vendorProp = this.ensureVendorActiveFleet(this.db, vendorId);
 
     // 2. Dynamic backfill: Ensure all active unassigned requests are delivered to this vendor's dashboard
     if (vendorProp) {
-      const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+      const ACTION_SECRET = getActionSecret();
       const pendingReqs = this.db.query(`
         SELECT req.id, req.expires_at, req.destination, req.request_reference, req.check_in_date, req.check_out_date,
                req.nights, req.num_rooms, req.num_adults, req.total_budget_paise, req.guest_name, req.guest_email, req.guest_phone, req.customer_id
@@ -192,6 +197,9 @@ class VendorService {
         req.request_reference,
         req.destination,
         req.destination_locality,
+        req.pickup_address,
+        req.booking_slot,
+        req.service_category,
         req.check_in_date,
         req.check_out_date,
         req.nights,
@@ -373,10 +381,10 @@ class VendorService {
         }
         throw new Error('This tour request has been cancelled by the customer');
       }
-      if (recipient.req_status === 'cancelled') {
+      if (recipient.request_status === 'cancelled') {
         throw new Error('This tour request has been cancelled by the customer');
       }
-      if (recipient.req_status === 'offers_available' || recipient.req_status === 'booked') {
+      if (recipient.request_status === 'offers_available' || recipient.request_status === 'booked') {
         const partnerName = otherWinner?.business_name || 'Another Partner';
         const err = new Error(`Sorry, this tour request has already been accepted by other partner (${partnerName})`);
         err.acceptedByOther = true;
@@ -409,8 +417,12 @@ class VendorService {
       let pricing;
       let nightlyBasePaise;
 
-      if (customTotalPaise !== null && customTotalPaise > 0) {
-        const totalPayablePaise = Math.round(Number(customTotalPaise));
+      if (customTotalPaise !== null && customTotalPaise !== undefined) {
+        const numTotal = Number(customTotalPaise);
+        if (!Number.isFinite(numTotal) || numTotal < 10000 || numTotal > 100000000) {
+          throw new Error('Offer total price must be between ₹100 and ₹10,00,000');
+        }
+        const totalPayablePaise = Math.round(numTotal);
         const tourPricing = PricingEngine.calculateTourPricing(totalPayablePaise);
         const subtotalPaise = totalPayablePaise;
         const taxPaise = tourPricing.advanceGstPaise;
@@ -427,7 +439,15 @@ class VendorService {
           tourPricing
         };
       } else {
-        nightlyBasePaise = customNightlyRatePaise !== null ? customNightlyRatePaise : room.base_nightly_rate_paise;
+        if (customNightlyRatePaise !== null && customNightlyRatePaise !== undefined) {
+          const numNight = Number(customNightlyRatePaise);
+          if (!Number.isFinite(numNight) || numNight < 1000 || numNight > 50000000) {
+            throw new Error('Nightly tariff must be between ₹10 and ₹5,00,000');
+          }
+          nightlyBasePaise = Math.round(numNight);
+        } else {
+          nightlyBasePaise = room.base_nightly_rate_paise;
+        }
         const basePricing = PricingEngine.calculateStayPrice({
           baseNightlyRatePaise: nightlyBasePaise,
           nights: recipient.nights,
@@ -444,7 +464,29 @@ class VendorService {
       const isBudgetMatch = PricingEngine.isWithinBudget(pricing.totalPayablePaise, recipient.total_budget_paise);
       const tourPricing = pricing.tourPricing;
 
-      // 3. Create Hotel Offer record
+      // 3. Atomic first-accept-wins claim on hotel_booking_requests BEFORE issuing offer/recipient winner flags
+      const claimRes = tx.execute(`
+        UPDATE hotel_booking_requests
+        SET status = 'offers_available', updated_at = datetime('now')
+        WHERE id = ? AND status IN ('matching', 'dispatching', 'awaiting_responses', 'pending')
+      `, [recipient.request_id]);
+
+      if (!claimRes || Number(claimRes.changes || 0) === 0) {
+        const winner = tx.queryOne(`
+          SELECT v.business_name
+          FROM booking_request_recipients r
+          JOIN vendor_accounts v ON r.vendor_id = v.id
+          WHERE r.request_id = ? AND r.response_status = 'accepted'
+          LIMIT 1
+        `, [recipient.request_id]);
+        const partnerName = winner?.business_name || 'Another Partner';
+        const err = new Error(`Sorry, this tour request has already been accepted by other partner (${partnerName})`);
+        err.acceptedByOther = true;
+        err.acceptedByName = partnerName;
+        throw err;
+      }
+
+      // 4. Create Hotel Offer record
       const offerId = tx.uuid();
       const randHex = crypto.randomBytes(2).toString('hex').toUpperCase();
       const offerReference = `TM-OFF-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${randHex}`;
@@ -470,14 +512,14 @@ class VendorService {
         JSON.stringify(inclusionsData), validUntil
       ]);
 
-      // 4. Update recipient status to 'accepted' for all recipient rows for this vendor & request
+      // 4b. Update recipient status to 'accepted' for all recipient rows for this vendor & request
       tx.execute(`
         UPDATE booking_request_recipients
         SET response_status = 'accepted', responded_at = datetime('now')
         WHERE id = ? OR (request_id = ? AND vendor_id = ?)
       `, [recipientId, recipient.request_id, recipient.vendor_id]);
 
-      // 4b. Disappear automatically from all other vendors who received this request
+      // 4c. Disappear automatically from all other vendors who received this request
       tx.execute(`
         UPDATE booking_request_recipients
         SET response_status = 'cancelled',
@@ -486,13 +528,6 @@ class VendorService {
             responded_at = datetime('now')
         WHERE request_id = ? AND vendor_id != ? AND response_status != 'accepted'
       `, [recipient.request_id, recipient.vendor_id]);
-
-      // 5. Update request status to 'offers_available'
-      tx.execute(`
-        UPDATE hotel_booking_requests
-        SET status = 'offers_available', updated_at = datetime('now')
-        WHERE id = ? AND status IN ('matching', 'dispatching', 'awaiting_responses')
-      `, [recipient.request_id]);
 
       tx.logAudit({
         actorId: actorContext ? actorContext.user?.id : null,

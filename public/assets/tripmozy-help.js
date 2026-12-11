@@ -4,7 +4,12 @@
   if (window.__tmHelpLoaded) return;
 
   var pathname = (window.location && window.location.pathname) ? window.location.pathname : '';
-  if (/^\/(login|signin|customer-login|customer\/login|vendor-login|vendor\/login|partner-login|partner\/login)(\.html)?\/?$/i.test(pathname)) {
+  if (/^\/(admin|login|signin|customer-login|customer\/login|vendor-login|vendor\/login|partner-login|partner\/login)(\.html)?\/?$/i.test(pathname)) {
+    return;
+  }
+  var search = (window.location && window.location.search) ? window.location.search : '';
+  var isStandalonePwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  if (/[?&](pwa|pwa-app)=1/i.test(search) || isStandalonePwa) {
     return;
   }
 

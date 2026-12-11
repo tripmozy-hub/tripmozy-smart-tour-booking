@@ -21,6 +21,7 @@ async function main() {
       DISABLE_REMOTE_SYNC: 'true',
       DISABLE_LIVE_NOTIFICATIONS: 'true',
       NODE_ENV: 'test',
+      ALLOW_TEST_OTP: 'true',
       DATABASE_FILE: tmpDbPath
     },
     stdio: 'pipe'
@@ -85,8 +86,25 @@ async function main() {
     const reqRef = submitRes.body.reference;
     const reqToken = submitRes.body.requestToken;
 
-    // 2. Vendor gets incoming requests
-    const venRes = await request(`/api/vendor/requests`);
+    // 2. Unauthenticated /api/vendor/requests must return 401; authenticated vendor gets incoming requests
+    const unauthVenRes = await request('/api/vendor/requests');
+    assert.strictEqual(unauthVenRes.status, 401, 'Unauthenticated vendor requests must be rejected with 401');
+
+    const vOtpRes = await request('/api/auth/send-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, { mode: 'login', role: 'vendor', identifier: 'amanvishwakarma8016@gmail.com', email: 'amanvishwakarma8016@gmail.com' });
+    assert.strictEqual(vOtpRes.status, 200);
+    const vVerRes = await request('/api/auth/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, { identifier: 'amanvishwakarma8016@gmail.com', otpCode: vOtpRes.body.otpCode, role: 'vendor', challengeToken: vOtpRes.body.challengeToken });
+    assert.strictEqual(vVerRes.status, 200);
+    const vendorToken = vVerRes.body.sessionToken;
+    assert(vendorToken, 'Authenticated vendor token expected');
+    const vendorAuthHeaders = { Authorization: `Bearer ${vendorToken}` };
+
+    const venRes = await request('/api/vendor/requests', { headers: vendorAuthHeaders });
     console.log('Vendor requests response count:', venRes.body?.requests?.length);
     const incoming = venRes.body?.requests?.find(r => r.request_reference === reqRef);
     if (!incoming && venRes.body?.requests?.length > 0) {
@@ -99,7 +117,7 @@ async function main() {
     // 3. Vendor accepts request
     const acceptRes = await request(`/api/vendor/recipients/${incoming.recipient_id}/accept`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' }
+      headers: { ...vendorAuthHeaders, 'Content-Type': 'application/json' }
     }, { customTotalPaise: 3500000 });
     assert.strictEqual(acceptRes.status, 200);
     console.log('HTTP Vendor Accepted request');
@@ -122,6 +140,7 @@ async function main() {
     });
     assert.strictEqual(holdRes.status, 200);
     const holdId = holdRes.body.holdId;
+    const holdToken = holdRes.body.holdToken;
     const holdSnapshot = holdRes.body.holdSnapshot;
     console.log('HTTP Hold created:', holdId);
 
@@ -131,6 +150,7 @@ async function main() {
       headers: { 'Content-Type': 'application/json', 'x-request-token': reqToken }
     }, {
       holdId,
+      holdToken,
       holdSnapshot,
       paymentReference: 'pay_demo_e2e_test',
       remainingPaymentOption: 'hotel_arrival',
@@ -157,7 +177,7 @@ async function main() {
     console.log('HTTP Booking Reference Lookup verified! Status:', bkgLookupRes.body.request.status);
 
     // 8. Vendor Dashboard verifies traveler contact is unmasked
-    const venAfterRes = await request(`/api/vendor/requests?vendorId=${vendorId}`);
+    const venAfterRes = await request(`/api/vendor/requests?vendorId=${vendorId}`, { headers: vendorAuthHeaders });
     assert.strictEqual(venAfterRes.status, 200);
     const bookedRow = venAfterRes.body.requests.find(r => r.request_reference === reqRef);
     assert(bookedRow, 'Booked request must be in vendor list');

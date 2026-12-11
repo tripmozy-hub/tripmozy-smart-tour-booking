@@ -12,6 +12,7 @@ try {
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { DDL_STATEMENTS } = require('./schema');
+const { getAdminBootstrapPassword, getAdminBootstrapPasswordHash, hashPasswordScrypt } = require('../security/secrets');
 
 class TripMozyDatabase {
   constructor(dbPath = ':memory:') {
@@ -23,6 +24,7 @@ class TripMozyDatabase {
     if (DatabaseSync) {
       try {
         this.db = new DatabaseSync(dbPath);
+        try { this.db.exec('PRAGMA busy_timeout = 5000;'); } catch (_) {}
       } catch (err) {
         console.warn(`[TripMozy DB] Failed to open ${dbPath}: ${err.message}. Falling back to in-memory.`);
         this.db = new DatabaseSync(':memory:');
@@ -116,9 +118,376 @@ class TripMozyDatabase {
   init() {
     try {
       this.db.exec(DDL_STATEMENTS);
-      try {
-        this.db.exec("ALTER TABLE user_profiles ADD COLUMN password_hash TEXT;");
-      } catch (_) {}
+      const userCols = this.db.prepare('PRAGMA table_info(user_profiles)').all().map(c => c.name);
+      const hadDemoConsumedCol = userCols.includes('demo_consumed');
+
+      const additiveMigrations = [
+        'ALTER TABLE user_profiles ADD COLUMN password_hash TEXT;',
+        'ALTER TABLE user_profiles ADD COLUMN address TEXT;',
+        'ALTER TABLE user_profiles ADD COLUMN city TEXT;',
+        'ALTER TABLE user_profiles ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE user_profiles ADD COLUMN password_changed_at TEXT;',
+        'ALTER TABLE user_profiles ADD COLUMN demo_consumed INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE user_profiles ADD COLUMN demo_consumed_at TEXT;',
+        'ALTER TABLE auth_sessions ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE vendor_accounts ADD COLUMN is_driver_online INTEGER NOT NULL DEFAULT 1;',
+        "ALTER TABLE vendor_accounts ADD COLUMN vehicle_type TEXT DEFAULT 'AC Sedan';",
+        'ALTER TABLE vendor_accounts ADD COLUMN vehicle_number TEXT;',
+        'ALTER TABLE vendor_accounts ADD COLUMN license_number TEXT;',
+        "ALTER TABLE vendor_accounts ADD COLUMN city TEXT DEFAULT 'India';",
+        "ALTER TABLE vendor_accounts ADD COLUMN account_scope TEXT NOT NULL DEFAULT 'all';",
+        "ALTER TABLE featured_tour_cards ADD COLUMN service_scope TEXT NOT NULL DEFAULT 'tour';",
+        "ALTER TABLE featured_tour_cards ADD COLUMN category TEXT DEFAULT 'Heritage';",
+        'ALTER TABLE featured_tour_cards ADD COLUMN start_date TEXT;',
+        'ALTER TABLE featured_tour_cards ADD COLUMN end_date TEXT;',
+        'ALTER TABLE featured_tour_cards ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE featured_tour_cards ADD COLUMN discounted_rate_inr INTEGER;',
+        `CREATE TABLE IF NOT EXISTS vacation_packages (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT 'Beach',
+          duration_label TEXT NOT NULL DEFAULT '4 Nights / 5 Days',
+          nights INTEGER NOT NULL DEFAULT 4,
+          days INTEGER NOT NULL DEFAULT 5,
+          price_per_person_inr INTEGER NOT NULL,
+          discount_percent INTEGER NOT NULL DEFAULT 0,
+          discount_badge TEXT DEFAULT '',
+          rating REAL NOT NULL DEFAULT 4.8,
+          reviews_label TEXT DEFAULT '1.2k+ reviews',
+          start_date TEXT,
+          end_date TEXT,
+          image_url TEXT,
+          overview TEXT,
+          inclusions_json TEXT NOT NULL DEFAULT '[]',
+          highlights_json TEXT NOT NULL DEFAULT '[]',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          display_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS app_offers (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          badge TEXT DEFAULT '',
+          offer_price_inr INTEGER NOT NULL,
+          original_price_inr INTEGER,
+          image_url TEXT,
+          caption TEXT DEFAULT '',
+          cta_href TEXT DEFAULT '',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          display_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS app_popups (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          subtitle TEXT DEFAULT '',
+          badge TEXT DEFAULT '',
+          image_url TEXT,
+          cta_label TEXT DEFAULT 'Explore Now',
+          cta_href TEXT DEFAULT '/smart-tour-booking?pwa=1',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS support_messages (
+          id TEXT PRIMARY KEY,
+          ticket_id TEXT NOT NULL UNIQUE,
+          customer_name TEXT NOT NULL,
+          customer_email TEXT NOT NULL,
+          topic TEXT NOT NULL DEFAULT 'General Support',
+          message TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'open',
+          admin_reply TEXT,
+          replied_by TEXT,
+          replied_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS analytics_visitors (
+          visitor_id TEXT PRIMARY KEY,
+          first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+          last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+          total_sessions INTEGER NOT NULL DEFAULT 1
+        );`,
+        `CREATE TABLE IF NOT EXISTS analytics_sessions (
+          session_id TEXT PRIMARY KEY,
+          visitor_id TEXT NOT NULL,
+          started_at TEXT NOT NULL DEFAULT (datetime('now')),
+          last_activity_at TEXT NOT NULL DEFAULT (datetime('now')),
+          landing_page TEXT NOT NULL DEFAULT '/',
+          exit_page TEXT NOT NULL DEFAULT '/',
+          application_source TEXT NOT NULL DEFAULT 'website',
+          visitor_type TEXT NOT NULL DEFAULT 'new',
+          device_category TEXT NOT NULL DEFAULT 'desktop',
+          browser_category TEXT NOT NULL DEFAULT 'other',
+          source TEXT NOT NULL DEFAULT 'Direct Traffic',
+          medium TEXT DEFAULT '',
+          campaign TEXT DEFAULT '',
+          utm_term TEXT DEFAULT '',
+          utm_content TEXT DEFAULT '',
+          referrer_host TEXT DEFAULT '',
+          country TEXT DEFAULT 'Unknown',
+          region TEXT DEFAULT '',
+          city TEXT DEFAULT '',
+          page_views_count INTEGER NOT NULL DEFAULT 0,
+          duration_seconds INTEGER NOT NULL DEFAULT 0,
+          converted INTEGER NOT NULL DEFAULT 0
+        );`,
+        `CREATE INDEX IF NOT EXISTS idx_analytics_sessions_started ON analytics_sessions(started_at);`,
+        `CREATE INDEX IF NOT EXISTS idx_analytics_sessions_activity ON analytics_sessions(last_activity_at);`,
+        `CREATE TABLE IF NOT EXISTS analytics_events (
+          id TEXT PRIMARY KEY,
+          event_name TEXT NOT NULL,
+          timestamp TEXT NOT NULL DEFAULT (datetime('now')),
+          session_id TEXT NOT NULL,
+          visitor_id TEXT NOT NULL,
+          user_id TEXT,
+          page_path TEXT NOT NULL DEFAULT '/',
+          page_title TEXT DEFAULT '',
+          referrer_host TEXT DEFAULT '',
+          source TEXT NOT NULL DEFAULT 'Direct Traffic',
+          medium TEXT DEFAULT '',
+          campaign TEXT DEFAULT '',
+          utm_term TEXT DEFAULT '',
+          utm_content TEXT DEFAULT '',
+          device_category TEXT NOT NULL DEFAULT 'desktop',
+          browser_category TEXT NOT NULL DEFAULT 'other',
+          application_source TEXT NOT NULL DEFAULT 'website',
+          engagement_ms INTEGER NOT NULL DEFAULT 0,
+          consent_status TEXT NOT NULL DEFAULT 'granted',
+          meta_json TEXT
+        );`,
+        `CREATE INDEX IF NOT EXISTS idx_analytics_events_ts ON analytics_events(timestamp);`,
+        `CREATE INDEX IF NOT EXISTS idx_analytics_events_session ON analytics_events(session_id, event_name);`,
+        `CREATE TABLE IF NOT EXISTS trip_tracking_sessions (
+          id TEXT PRIMARY KEY,
+          ride_id TEXT NOT NULL UNIQUE,
+          vendor_id TEXT NOT NULL,
+          customer_id TEXT,
+          status TEXT NOT NULL DEFAULT 'active',
+          started_at TEXT NOT NULL DEFAULT (datetime('now')),
+          stopped_at TEXT,
+          last_update_at TEXT,
+          last_lat REAL,
+          last_lng REAL,
+          last_accuracy_m REAL,
+          last_speed_mps REAL,
+          last_heading REAL,
+          distance_remaining_km REAL,
+          eta_minutes INTEGER,
+          update_count INTEGER NOT NULL DEFAULT 0,
+          failed_update_count INTEGER NOT NULL DEFAULT 0,
+          is_stale INTEGER NOT NULL DEFAULT 0,
+          tracking_source TEXT DEFAULT 'foreground_pwa',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE INDEX IF NOT EXISTS idx_tts_ride ON trip_tracking_sessions(ride_id);`,
+        `CREATE INDEX IF NOT EXISTS idx_tts_status ON trip_tracking_sessions(status, last_update_at);`,
+        `CREATE TABLE IF NOT EXISTS trip_location_updates (
+          id TEXT PRIMARY KEY,
+          ride_id TEXT NOT NULL,
+          vendor_id TEXT NOT NULL,
+          lat REAL NOT NULL,
+          lng REAL NOT NULL,
+          accuracy_m REAL,
+          speed_mps REAL,
+          heading REAL,
+          source TEXT DEFAULT 'gps',
+          recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE INDEX IF NOT EXISTS idx_tlu_ride_time ON trip_location_updates(ride_id, recorded_at);`,
+        `CREATE TABLE IF NOT EXISTS trip_safety_events (
+          id TEXT PRIMARY KEY,
+          ride_id TEXT,
+          booking_ref TEXT,
+          actor_role TEXT NOT NULL,
+          actor_id TEXT,
+          actor_name TEXT,
+          event_type TEXT NOT NULL,
+          severity TEXT NOT NULL DEFAULT 'high',
+          lat REAL,
+          lng REAL,
+          notes TEXT,
+          status TEXT NOT NULL DEFAULT 'open',
+          resolved_by TEXT,
+          resolved_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE INDEX IF NOT EXISTS idx_tse_status ON trip_safety_events(status, created_at);`,
+        `CREATE TABLE IF NOT EXISTS trip_share_tokens (
+          token TEXT PRIMARY KEY,
+          ride_id TEXT NOT NULL,
+          created_by_user_id TEXT,
+          expires_at TEXT NOT NULL,
+          revoked INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS trip_companion_checklists (
+          id TEXT PRIMARY KEY,
+          booking_ref TEXT NOT NULL,
+          customer_id TEXT,
+          item_key TEXT NOT NULL,
+          label TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT 'packing',
+          is_done INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(booking_ref, item_key)
+        );`,
+        `CREATE TABLE IF NOT EXISTS trip_reviews (
+          id TEXT PRIMARY KEY,
+          booking_ref TEXT NOT NULL,
+          customer_id TEXT,
+          target_type TEXT NOT NULL,
+          target_id TEXT,
+          target_name TEXT,
+          rating INTEGER NOT NULL,
+          comment TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS trek_packages (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          difficulty TEXT NOT NULL DEFAULT 'Moderate',
+          altitude_ft TEXT DEFAULT '',
+          duration_label TEXT NOT NULL DEFAULT '4 Nights / 5 Days',
+          nights INTEGER NOT NULL DEFAULT 4,
+          days INTEGER NOT NULL DEFAULT 5,
+          price_per_person_inr INTEGER NOT NULL,
+          discount_percent INTEGER NOT NULL DEFAULT 0,
+          discount_badge TEXT DEFAULT '',
+          rating REAL NOT NULL DEFAULT 4.8,
+          reviews_label TEXT DEFAULT '1.2k+ reviews',
+          start_date TEXT,
+          end_date TEXT,
+          image_url TEXT,
+          overview TEXT,
+          inclusions_json TEXT NOT NULL DEFAULT '[]',
+          highlights_json TEXT NOT NULL DEFAULT '[]',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          display_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS app_offers (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          badge TEXT DEFAULT '',
+          offer_price_inr INTEGER NOT NULL,
+          original_price_inr INTEGER,
+          image_url TEXT,
+          caption TEXT DEFAULT '',
+          cta_href TEXT DEFAULT '',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          display_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS app_popups (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          subtitle TEXT DEFAULT '',
+          badge TEXT DEFAULT '',
+          image_url TEXT,
+          cta_label TEXT DEFAULT 'Explore Now',
+          cta_href TEXT DEFAULT '/smart-tour-booking?pwa=1',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS support_messages (
+          id TEXT PRIMARY KEY,
+          ticket_id TEXT NOT NULL UNIQUE,
+          customer_name TEXT NOT NULL,
+          customer_email TEXT NOT NULL,
+          topic TEXT NOT NULL DEFAULT 'General Support',
+          message TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'open',
+          admin_reply TEXT,
+          replied_by TEXT,
+          replied_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        'ALTER TABLE vendor_accounts ADD COLUMN driver_cancel_count INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE vendor_accounts ADD COLUMN driver_cancel_limit INTEGER;',
+        'ALTER TABLE vendor_accounts ADD COLUMN driver_cancel_blocked INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE vendor_accounts ADD COLUMN last_driver_active_at TEXT;',
+        'ALTER TABLE vendor_accounts ADD COLUMN driver_lat REAL;',
+        'ALTER TABLE vendor_accounts ADD COLUMN driver_lng REAL;',
+        'ALTER TABLE vendor_accounts ADD COLUMN driver_location_updated_at TEXT;',
+        'ALTER TABLE vendor_accounts ADD COLUMN driver_rating REAL NOT NULL DEFAULT 4.8;',
+        'ALTER TABLE vendor_accounts ADD COLUMN driver_rating_count INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE cab_rides ADD COLUMN driver_lat REAL;',
+        'ALTER TABLE cab_rides ADD COLUMN driver_lng REAL;',
+        'ALTER TABLE cab_rides ADD COLUMN driver_location_updated_at TEXT;',
+        'ALTER TABLE cab_rides ADD COLUMN customer_rating INTEGER;',
+        'ALTER TABLE cab_rides ADD COLUMN customer_feedback TEXT;',
+        'ALTER TABLE cab_rides ADD COLUMN rated_at TEXT;',
+        'ALTER TABLE cab_rides ADD COLUMN expires_at TEXT;',
+        'ALTER TABLE hotel_booking_requests ADD COLUMN pickup_address TEXT;',
+        'ALTER TABLE hotel_booking_requests ADD COLUMN booking_slot TEXT;',
+        "ALTER TABLE hotel_booking_requests ADD COLUMN service_category TEXT NOT NULL DEFAULT 'tour';",
+        `CREATE TABLE IF NOT EXISTS rate_limits (
+          bucket_key TEXT PRIMARY KEY,
+          timestamps_json TEXT NOT NULL DEFAULT '[]',
+          locked_until INTEGER NOT NULL DEFAULT 0,
+          updated_at INTEGER NOT NULL DEFAULT 0
+        );`,
+        `CREATE TABLE IF NOT EXISTS vacation_bookings (
+          id TEXT PRIMARY KEY,
+          booking_reference TEXT NOT NULL UNIQUE,
+          customer_id TEXT REFERENCES user_profiles(id) ON DELETE SET NULL,
+          package_id TEXT NOT NULL,
+          package_title TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          category TEXT DEFAULT 'Beach',
+          duration_label TEXT DEFAULT '4 Nights / 5 Days',
+          nights INTEGER NOT NULL DEFAULT 4,
+          price_per_person_inr INTEGER NOT NULL,
+          num_travelers INTEGER NOT NULL DEFAULT 2,
+          total_amount_inr INTEGER NOT NULL,
+          travel_date TEXT NOT NULL,
+          return_date TEXT,
+          passenger_name TEXT NOT NULL,
+          age INTEGER,
+          contact_number TEXT NOT NULL,
+          email TEXT,
+          pickup_address TEXT NOT NULL,
+          special_requirements TEXT,
+          package_image TEXT,
+          assigned_operator_id TEXT REFERENCES vendor_accounts(id) ON DELETE SET NULL,
+          assigned_operator_name TEXT,
+          status TEXT NOT NULL DEFAULT 'confirmed',
+          cancel_reason TEXT,
+          cancelled_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`
+      ];
+      for (const stmt of additiveMigrations) {
+        try { this.db.exec(stmt); } catch (_) {}
+      }
+
+      // Safe migration for existing customers created before server-side demo tracking:
+      // historical demo state cannot be assumed unused, so existing customer rows are marked consumed.
+      if (!hadDemoConsumedCol) {
+        try {
+          this.db.exec(`
+            UPDATE user_profiles
+            SET demo_consumed = 1,
+                demo_consumed_at = COALESCE(demo_consumed_at, created_at, datetime('now'))
+            WHERE role = 'customer' AND demo_consumed = 0
+          `);
+        } catch (_) {}
+      }
+
       this.seedDefaultSettings();
     } catch (e) {
       console.warn('[TripMozy DB] Init warning:', e.message);
@@ -133,8 +502,11 @@ class TripMozyDatabase {
       `);
       systemUser.run();
 
-      // Ensure Admin Profiles & Credentials
-      const adminPassHash = '466748976afcd72bec8a7c9bd0a7f25033e811fec64f541e86611435b987946a'; // Default SHA-256 of TripMozy@Admin2026!
+      // Ensure Admin Profiles exist cleanly; only seed admin_credentials if explicitly configured via environment variables
+      const bootstrapPass = getAdminBootstrapPassword();
+      const bootstrapHash = getAdminBootstrapPasswordHash();
+      const resolvedAdminHash = bootstrapHash || (bootstrapPass ? hashPasswordScrypt(bootstrapPass) : null);
+
       const adminUsers = [
         ['admin_user_001', 'tripmozy@gmail.com', 'TripMozy Main Admin'],
         ['admin_user_002', 'admin@tripmozy.com', 'TripMozy Super Admin']
@@ -147,12 +519,13 @@ class TripMozyDatabase {
           ON CONFLICT(email) DO UPDATE SET role = 'admin', status = 'active'
         `).run(uid, email, dName);
 
-        // Use DO NOTHING so custom updated passwords are never overwritten on boot
-        this.db.prepare(`
-          INSERT INTO admin_credentials (id, email, password_hash, role)
-          VALUES (?, ?, ?, 'admin')
-          ON CONFLICT(email) DO NOTHING
-        `).run(uid, email, adminPassHash);
+        if (resolvedAdminHash) {
+          this.db.prepare(`
+            INSERT INTO admin_credentials (id, email, password_hash, role)
+            VALUES (?, ?, ?, 'admin')
+            ON CONFLICT(email) DO NOTHING
+          `).run(uid, email, resolvedAdminHash);
+        }
       }
 
       // Seed Default Featured Tour Cards if empty
@@ -243,7 +616,9 @@ class TripMozyDatabase {
         ['dispatch.max_properties_contacted', '25', 'Maximum properties permitted to be contacted per request'],
         ['dispatch.vendor_response_deadline_hours', '2', 'Hours hoteliers have to accept/quote before recipient expires'],
         ['booking.inventory_hold_minutes', '15', 'Duration room is held exclusively during checkout before auto-release'],
-        ['policy.default_commission_bps', '1500', 'Default platform commission rate (1500 = 15.00%)']
+        ['policy.default_commission_bps', '1500', 'Default platform commission rate (1500 = 15.00%)'],
+        ['driver_cancellation_limit', '3', 'Maximum allowed ride cancellations per driver before admin review & reset'],
+        ['cab_rate_per_km_inr', '20', 'Cab Service flat fare rate in INR per road kilometer']
       ];
 
       const insert = this.db.prepare(`
@@ -253,6 +628,59 @@ class TripMozyDatabase {
 
       for (const [k, v, d] of defaults) {
         insert.run(k, JSON.stringify(v), d);
+      }
+
+      // Seed 2 Demo Cab Captains once in non-test runtimes (Admin can manage/remove in Cab Settings)
+      const capSeedFlag = this.db.prepare("SELECT value FROM system_settings WHERE key = 'demo_captains_seeded'").get();
+      if (!capSeedFlag && process.env.NODE_ENV !== 'test') {
+        const demoCaps = [
+          {
+            uid: 'cap_user_demo_01',
+            vid: 'cap_vendor_demo_01',
+            name: 'Amit Kumar',
+            biz: 'Amit Kumar (Cab Captain)',
+            phone: '+919876541001',
+            email: 'captain1@tripmozy.demo',
+            vehType: 'AC Sedan',
+            vehNo: 'WB01AX1234',
+            lic: 'DL-WB01-1001',
+            city: 'Kolkata',
+            pass: 'Captain@1001'
+          },
+          {
+            uid: 'cap_user_demo_02',
+            vid: 'cap_vendor_demo_02',
+            name: 'Vikram Das',
+            biz: 'Vikram Das (Cab Captain)',
+            phone: '+919876541002',
+            email: 'captain2@tripmozy.demo',
+            vehType: 'AC SUV',
+            vehNo: 'WB02CD5678',
+            lic: 'DL-WB02-1002',
+            city: 'Kolkata',
+            pass: 'Captain@1002'
+          }
+        ];
+
+        const uStmt = this.db.prepare(`
+          INSERT OR IGNORE INTO user_profiles (id, email, phone, role, display_name, password_hash, city, status, is_phone_verified, is_email_verified)
+          VALUES (?, ?, ?, 'vendor', ?, ?, ?, 'active', 1, 1)
+        `);
+        const vStmt = this.db.prepare(`
+          INSERT OR IGNORE INTO vendor_accounts (
+            id, user_id, business_name, contact_person, contact_phone, contact_email,
+            verification_status, agreement_signed_at, commission_rate_basis_points,
+            is_driver_online, vehicle_type, vehicle_number, license_number, city, account_scope, status
+          ) VALUES (?, ?, ?, ?, ?, ?, 'verified', datetime('now'), 0, 1, ?, ?, ?, ?, 'cab_only', 'active')
+        `);
+
+        for (const c of demoCaps) {
+          const pHash = hashPasswordScrypt(c.pass);
+          uStmt.run(c.uid, c.email, c.phone, c.name, pHash, c.city);
+          vStmt.run(c.vid, c.uid, c.biz, c.name, c.phone, c.email, c.vehType, c.vehNo, c.lic, c.city);
+        }
+
+        insert.run('demo_captains_seeded', JSON.stringify('1'), 'Initial demo Cab Captain accounts seeded once');
       }
     } catch (e) {
       console.warn('[TripMozy DB] Seed warning:', e.message);
@@ -266,15 +694,23 @@ class TripMozyDatabase {
     }
     this._inTransaction = true;
     this._txWrites = [];
+    let began = false;
     try {
       this.db.exec('BEGIN IMMEDIATE TRANSACTION;');
-    } catch (_) {}
+      began = true;
+    } catch (beginErr) {
+      const msg = String(beginErr && beginErr.message || '');
+      if (!msg.includes('within a transaction')) {
+        this._inTransaction = false;
+        throw beginErr;
+      }
+    }
 
     try {
       const result = fn(this);
-      try {
+      if (began) {
         this.db.exec('COMMIT;');
-      } catch (_) {}
+      }
       this._inTransaction = false;
       if (this._txWrites.length > 0) {
         this._pendingWrites.push(...this._txWrites);
@@ -282,10 +718,10 @@ class TripMozyDatabase {
       }
       return result;
     } catch (err) {
-      try {
-        this.db.exec('ROLLBACK;');
-      } catch (_) {
-        // Transaction already aborted
+      if (began) {
+        try {
+          this.db.exec('ROLLBACK;');
+        } catch (_) {}
       }
       this._txWrites = [];
       this._inTransaction = false;

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Travel Booking | TripMozy — Private Transfers & Charter Desk</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#14171C">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F7F5F0;
+      --surface: #FFFFFF;
+      --ink: #14171C;
+      --muted: #5C626D;
+      --border: #E2DDD3;
+      --brass: #9E6B30;
+      --emerald: #1B5E44;
+      --emerald-soft: #EBF4EF;
+      --danger: #9B2C2C;
+      --danger-soft: #FDF1F1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .topbar {
+      background: var(--ink);
+      color: #F7F5F0;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 24px;
+      font-weight: 700;
+      color: #F7F5F0;
+      text-decoration: none;
+    }
+    .brand span { color: #D8A25E; }
+    .nav-actions { display: flex; gap: 10px; align-items: center; }
+    .nav-btn {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #F7F5F0;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .container { max-width: 780px; margin: 24px auto; padding: 0 16px 48px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--brass);
+      border-radius: 16px;
+      padding: 26px;
+      box-shadow: 0 12px 32px rgba(20,23,28,0.07);
+    }
+    h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 32px; font-weight: 700; line-height: 1.15; }
+    .sub { font-size: 13.5px; color: var(--muted); margin: 4px 0 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+    .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--ink);
+      background: #FCFBF8;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--ink); background: #FFFFFF; }
+    textarea { min-height: 86px; resize: vertical; }
+    .btn-submit {
+      width: 100%;
+      margin-top: 18px;
+      background: var(--ink);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-submit:hover { background: var(--emerald); }
+    .alert {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    .alert.is-open { display: block; }
+    .alert.is-error { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(155,44,44,0.3); }
+    .confirm-box {
+      display: none;
+      margin-top: 20px;
+      background: var(--emerald-soft);
+      border: 1.5px solid var(--emerald);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .confirm-box.is-open { display: block; }
+    .ref-tag { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 800; color: var(--emerald); }
+    .cta-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .cta-link {
+      display: inline-block;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #FFFFFF;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand" id="trvHomeLink">Trip<span>Mozy</span> Travel</a>
+    <div class="nav-actions">
+      <a href="/smart-tour-booking" class="nav-btn">Tour Planner</a>
+      <a href="/cab-service" class="nav-btn">Cab Service</a>
+      <a href="/?pwa-app=1#my-trips" class="nav-btn" id="trvMyTripsLink">My Trips</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h1>Book Travel &amp; Private Transfer</h1>
+      <p class="sub">Schedule intercity rides, airport/railway transfers, outstation charters, or group transport with TripMozy operators.</p>
+
+      <div id="travelAlert" class="alert is-error"></div>
+
+      <form id="travelBookingForm">
+        <div class="grid">
+          <div>
+            <label for="trvName">Full Name *</label>
+            <input type="text" id="trvName" name="passengerName" required placeholder="Traveler full name">
+          </div>
+          <div>
+            <label for="trvAge">Age *</label>
+            <input type="number" id="trvAge" name="age" min="1" max="120" required placeholder="e.g. 29">
+          </div>
+          <div>
+            <label for="trvPeople">Number of People *</label>
+            <input type="number" id="trvPeople" name="numPeople" min="1" max="100" value="2" required>
+          </div>
+          <div>
+            <label for="trvPhone">Contact Number *</label>
+            <input type="tel" id="trvPhone" name="contactNumber" required placeholder="10-digit WhatsApp mobile">
+          </div>
+          <div class="full">
+            <label for="trvEmail">Email Address</label>
+            <input type="email" id="trvEmail" name="email" placeholder="traveler@example.com">
+          </div>
+          <div class="full">
+            <label for="trvPickup">Pickup Address *</label>
+            <input type="text" id="trvPickup" name="pickupAddress" required placeholder="Full pickup location / landmark / hotel">
+          </div>
+          <div class="full">
+            <label for="trvDest">Destination *</label>
+            <input type="text" id="trvDest" name="destination" required placeholder="Destination city / station / terminal">
+          </div>
+          <div>
+            <label for="trvDate">Travel Date *</label>
+            <input type="date" id="trvDate" name="travelDate" required>
+          </div>
+          <div>
+            <label for="trvSlot">Booking Slot *</label>
+            <select id="trvSlot" name="bookingSlot" required>
+              <option value="Morning (06:00 AM - 09:00 AM)">Morning (06:00 AM - 09:00 AM)</option>
+              <option value="Forenoon (09:00 AM - 12:00 PM)" selected>Forenoon (09:00 AM - 12:00 PM)</option>
+              <option value="Afternoon (12:00 PM - 04:00 PM)">Afternoon (12:00 PM - 04:00 PM)</option>
+              <option value="Evening (04:00 PM - 08:00 PM)">Evening (04:00 PM - 08:00 PM)</option>
+              <option value="Night (08:00 PM - 11:30 PM)">Night (08:00 PM - 11:30 PM)</option>
+            </select>
+          </div>
+          <div class="full">
+            <label for="trvServiceType">Service Type *</label>
+            <select id="trvServiceType" name="serviceType" required>
+              <option value="Intercity Private Transfer">Intercity Private Transfer</option>
+              <option value="Airport Pickup / Drop">Airport Pickup / Drop</option>
+              <option value="Railway Station Transfer">Railway Station Transfer</option>
+              <option value="Outstation Charter">Outstation Multi-Day Charter</option>
+              <option value="Group Tempo / Coach">Group Tempo / Luxury Coach</option>
+            </select>
+          </div>
+          <div class="full">
+            <label for="trvNotes">Additional Requirements</label>
+            <textarea id="trvNotes" name="additionalRequirements" placeholder="Flight/train number, luggage count, child seat, AC SUV preference..."></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn-submit" id="trvSubmitBtn">Confirm Travel Booking</button>
+      </form>
+
+      <div id="travelConfirmBox" class="confirm-box">
+        <div class="ref-tag" id="trvConfirmRef">Booking ID: TM-TRV-XXXX</div>
+        <h2 style="font-size:20px;margin:6px 0;" id="trvConfirmTitle">Travel Booking Confirmed</h2>
+        <p style="font-size:13.5px;color:#14171C;" id="trvConfirmMeta"></p>
+        <div class="cta-row">
+          <a href="/?pwa-app=1#my-trips" class="cta-link" id="trvViewTripsCta">View in My Trips &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const qs = new URLSearchParams(window.location.search);
+      const isPwa = qs.get('pwa') === '1' || window.matchMedia('(display-mode: standalone)').matches;
+      if (isPwa) {
+        document.getElementById('trvHomeLink').href = '/?pwa-app=1';
+        document.getElementById('trvMyTripsLink').href = '/?pwa-app=1#my-trips';
+        document.getElementById('trvViewTripsCta').href = '/?pwa-app=1#my-trips';
+      }
+
+      const todayStr = new Date().toISOString().split('T')[0];
+      const dateInput = document.getElementById('trvDate');
+      dateInput.min = todayStr;
+      dateInput.value = todayStr;
+
+      function getCustomerHeaders(extra = {}) {
+        const headers = { ...extra };
+        try {
+          const tok = localStorage.getItem('tm_customer_session_token');
+          if (tok) headers['Authorization'] = 'Bearer ' + tok;
+        } catch (_) {}
+        return headers;
+      }
+
+      fetch('/api/auth/me', { headers: getCustomerHeaders(), credentials: 'same-origin' })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+          if (d && d.authenticated && d.user) {
+            if (d.user.displayName) document.getElementById('trvName').value = d.user.displayName;
+            if (d.user.email && !String(d.user.email).endsWith('@tripmozy.local')) document.getElementById('trvEmail').value = d.user.email;
+            if (d.user.phone) document.getElementById('trvPhone').value = d.user.phone;
+          }
+        }).catch(() => {});
+
+      const form = document.getElementById('travelBookingForm');
+      const alertBox = document.getElementById('travelAlert');
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        alertBox.classList.remove('is-open');
+        const btn = document.getElementById('trvSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Submitting Travel Booking...';
+
+        const payload = {
+          passengerName: document.getElementById('trvName').value.trim(),
+          age: document.getElementById('trvAge').value,
+          numPeople: document.getElementById('trvPeople').value,
+          contactNumber: document.getElementById('trvPhone').value.trim(),
+          email: document.getElementById('trvEmail').value.trim(),
+          pickupAddress: document.getElementById('trvPickup').value.trim(),
+          destination: document.getElementById('trvDest').value.trim(),
+          travelDate: document.getElementById('trvDate').value,
+          bookingSlot: document.getElementById('trvSlot').value,
+          serviceType: document.getElementById('trvServiceType').value,
+          additionalRequirements: document.getElementById('trvNotes').value.trim()
+        };
+
+        try {
+          const res = await fetch('/api/travel-bookings', {
+            method: 'POST',
+            headers: getCustomerHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not submit booking');
+
+          const b = data.booking;
+          document.getElementById('trvConfirmRef').textContent = `Booking ID: ${b.bookingReference}`;
+          document.getElementById('trvConfirmMeta').textContent = `${b.passengerName} (${b.numPeople} Traveler(s)) · ${b.serviceType} from ${b.pickupAddress} to ${b.destination} on ${b.travelDate} (${b.bookingSlot}). Authorized TripMozy operators have been notified.`;
+          document.getElementById('travelConfirmBox').classList.add('is-open');
+          form.reset();
+          dateInput.value = todayStr;
+        } catch (err) {
+          alertBox.textContent = err.message;
+          alertBox.classList.add('is-open');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Confirm Travel Booking';
+        }
+      });
+    })();
+  </script>
+  <script src="/assets/tripmozy-pwa.js" defer></script>
+</body>
+</html>

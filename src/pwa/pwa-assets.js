@@ -21,6 +21,8 @@ function computeReleaseVersions() {
     'package.json',
     'src/pwa/pwa-assets.js',
     'public/assets/tripmozy-pwa.js',
+    'public/assets/tripmozy-pwa-app.js',
+    'public/assets/pwa-welcome.gif',
     'public/assets/tripmozy-tour-guide.js',
     'public/assets/tripmozy-help.js',
     'public/assets/tripmozy-motion.js',
@@ -193,6 +195,8 @@ const PRECACHE_ASSETS = [
   '/assets/tripmozy-motion.js',
   '/assets/tripmozy-help.js',
   '/assets/tripmozy-pwa.js',
+  '/assets/tripmozy-pwa-app.js',
+  '/assets/pwa-welcome.gif',
   '/assets/tripmozy-tour-guide.js'
 ];
 

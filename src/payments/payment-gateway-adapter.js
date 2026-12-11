@@ -4,16 +4,18 @@
 // ============================================================================
 
 const crypto = require('node:crypto');
+const { getPaymentKeyId, getPaymentKeySecret, getPaymentWebhookSecret, safeTimingEqualStr } = require('../security/secrets');
 
 class PaymentGatewayAdapter {
   constructor(db, config = {}) {
     this.db = db;
+    const isPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
     this.config = {
-      provider: config.provider || 'razorpay',
-      keyId: config.keyId || process.env.PAYMENT_PROVIDER_KEY_ID || process.env.RAZORPAY_KEY_ID || 'rzp_live_RYrXNuT77Ns4gT',
-      keySecret: config.keySecret || process.env.PAYMENT_PROVIDER_KEY_SECRET || process.env.RAZORPAY_KEY_SECRET || 'rzp_live_secret',
-      webhookSecret: config.webhookSecret || process.env.PAYMENT_WEBHOOK_SECRET || 'rzp_webhook_secret_live',
-      isProduction: config.isProduction || true,
+      provider: config.provider || (isPaused ? 'demo' : 'razorpay'),
+      keyId: getPaymentKeyId(config.keyId),
+      keySecret: getPaymentKeySecret(config.keySecret),
+      webhookSecret: getPaymentWebhookSecret(config.webhookSecret),
+      isProduction: config.isProduction !== undefined ? Boolean(config.isProduction) : (!isPaused && process.env.NODE_ENV === 'production'),
       ...config
     };
   }
@@ -49,18 +51,9 @@ class PaymentGatewayAdapter {
       const paymentId = tx.uuid();
       const providerOrderId = `order_${crypto.randomBytes(8).toString('hex')}`;
 
-      // If linkedBookingId is still null, we can associate with a placeholder or hold
-      // If schema has NOT NULL on booking_id, let's check schema:
-      // In schema: booking_id TEXT NOT NULL REFERENCES bookings(id)
-      // If bookingId exists, link it, otherwise create placeholder or ensure valid bookingId
       if (!linkedBookingId) {
-        // Find existing booking or create pending booking record for this checkout session
         if (bookingId && tx.queryOne('SELECT id FROM bookings WHERE id = ?', [bookingId])) {
           linkedBookingId = bookingId;
-        } else {
-          // Check if any booking exists or find latest booking
-          const anyBooking = tx.queryOne('SELECT id FROM bookings ORDER BY created_at DESC LIMIT 1');
-          linkedBookingId = anyBooking ? anyBooking.id : null;
         }
       }
 
@@ -92,28 +85,79 @@ class PaymentGatewayAdapter {
 
   // Verify HMAC-SHA256 signature for Razorpay/Cashfree
   verifySignature({ orderId, paymentId, signature }) {
-    if ((this.config.provider === 'test_sandbox' || this.config.provider === 'demo') && (signature === 'test_valid_sig' || (typeof signature === 'string' && (signature.startsWith('demo_') || signature.startsWith('sig_demo_'))))) {
+    const isPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
+    const isSandbox = isPaused && (this.config.provider === 'test_sandbox' || this.config.provider === 'demo');
+    if (isSandbox && (signature === 'test_valid_sig' || (typeof signature === 'string' && (signature.startsWith('demo_') || signature.startsWith('sig_demo_'))))) {
       return true;
     }
-    if (!signature || typeof signature !== 'string') return false;
+    if (!orderId || !paymentId || !signature || typeof signature !== 'string') return false;
+    const keySecret = getPaymentKeySecret(this.config.keySecret);
+    if (!keySecret) return false;
 
     const text = `${orderId}|${paymentId}`;
     const expected = crypto
-      .createHmac('sha256', this.config.keySecret)
+      .createHmac('sha256', keySecret)
       .update(text)
       .digest('hex');
 
-    const sigBuf = Buffer.from(signature, 'utf8');
-    const expBuf = Buffer.from(expected, 'utf8');
-
-    if (sigBuf.length !== expBuf.length) {
-      return false;
-    }
-
-    return crypto.timingSafeEqual(sigBuf, expBuf);
+    return safeTimingEqualStr(signature, expected);
   }
 
-  // Process successful payment webhook or callback
+  // Verify Razorpay Webhook HMAC-SHA256 signature on raw body string
+  verifyWebhookSignature(rawBody, signatureHeader) {
+    if (!rawBody || !signatureHeader || typeof signatureHeader !== 'string') return false;
+    const webhookSecret = getPaymentWebhookSecret(this.config.webhookSecret);
+    if (!webhookSecret) return false;
+    const expected = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(rawBody)
+      .digest('hex');
+    return safeTimingEqualStr(signatureHeader, expected);
+  }
+
+  // Create real server-side order via Razorpay Orders API when live gateway is active
+  async createRazorpayLiveOrder({ holdId, amountPaise, currency = 'INR', notes = {} }) {
+    const keyId = getPaymentKeyId(this.config.keyId);
+    const keySecret = getPaymentKeySecret(this.config.keySecret);
+    if (!keyId || !keySecret) {
+      throw new Error('Live payment gateway credentials (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured on server.');
+    }
+    const cleanAmount = Math.round(Number(amountPaise) || 0);
+    if (!Number.isFinite(cleanAmount) || cleanAmount < 100) {
+      throw new Error('Invalid payment order amount.');
+    }
+
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const receipt = `tm_hld_${String(holdId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 28)}`;
+    const res = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': authHeader
+      },
+      body: JSON.stringify({
+        amount: cleanAmount,
+        currency,
+        receipt,
+        notes: {
+          holdId: String(holdId || ''),
+          ...notes
+        }
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.id) {
+      throw new Error((data && data.error && data.error.description) || 'Unable to create Razorpay order.');
+    }
+    return {
+      orderId: data.id,
+      amountPaise: data.amount || cleanAmount,
+      currency: data.currency || currency,
+      keyId
+    };
+  }
+
+  // Process successful payment webhook or callback (fail-closed signature verification)
   processPaymentSuccess({ providerOrderId, providerPaymentId, providerSignature = null }) {
     return this.db.transaction((tx) => {
       const payment = tx.queryOne('SELECT * FROM payments WHERE provider_order_id = ?', [providerOrderId]);
@@ -126,10 +170,9 @@ class PaymentGatewayAdapter {
         return { idempotent: true, status: 'paid', bookingId: payment.booking_id };
       }
 
-      // Verify signature if provided
-      if (providerSignature && !this.verifySignature({ orderId: providerOrderId, paymentId: providerPaymentId, signature: providerSignature })) {
+      if (!providerSignature || !this.verifySignature({ orderId: providerOrderId, paymentId: providerPaymentId, signature: providerSignature })) {
         tx.execute("UPDATE payments SET status = 'failed', error_code = 'SIG_VERIFY_FAILED', updated_at = datetime('now') WHERE id = ?", [payment.id]);
-        throw new Error('Payment signature verification failed. Possible tampering detected.');
+        throw new Error('Payment signature verification failed. Missing or invalid gateway signature.');
       }
 
       // Update payment record to 'paid'

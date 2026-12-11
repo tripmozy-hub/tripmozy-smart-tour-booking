@@ -1,6 +1,7 @@
 process.env.DISABLE_REMOTE_SYNC = 'true';
 process.env.DISABLE_LIVE_NOTIFICATIONS = 'true';
 process.env.NODE_ENV = 'test';
+process.env.ALLOW_TEST_OTP = 'true';
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -26,30 +27,31 @@ async function main() {
     assert.strictEqual(rUnauth.status, 401, 'Must reject unauthenticated /api/customer/my-requests');
 
     async function signupAndSignIn(email, name, phone) {
-      const uid = app.db.uuid();
-      app.db.execute(
-        "INSERT INTO user_profiles (id, email, phone, role, display_name, status) VALUES (?, ?, ?, 'customer', ?, 'active')",
-        [uid, email, phone, name]
-      );
-      const otpId = app.db.uuid();
-      const otpCode = '654321';
-      const exp = new Date(Date.now() + 600000).toISOString();
-      app.db.execute(
-        'INSERT INTO auth_otps (id, identifier, otp_code, role, expires_at) VALUES (?, ?, ?, ?, ?)',
-        [otpId, email, otpCode, 'customer', exp]
-      );
+      const s = await fetch(`${base}/api/auth/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'signup',
+          role: 'customer',
+          name,
+          fullName: name,
+          email,
+          phone,
+          password: 'Password123!'
+        })
+      });
+      const sJson = await s.json();
+      assert.strictEqual(s.status, 200, `send-otp failed: ${JSON.stringify(sJson)}`);
+      assert.ok(sJson.otpCode && sJson.challengeToken, 'Test OTP & signed challengeToken returned');
+
       const v = await fetch(`${base}/api/auth/verify-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           identifier: email,
-          otpCode,
+          otpCode: sJson.otpCode,
           role: 'customer',
-          mode: 'signup',
-          name,
-          email,
-          phone,
-          password: 'Password123!'
+          challengeToken: sJson.challengeToken
         })
       });
       const vJson = await v.json();

@@ -6,6 +6,7 @@
 const crypto = require('node:crypto');
 const { PricingEngine } = require('../matching/pricing-engine');
 const { seedCoreTourOperators } = require('../onboarding/catalog-loader');
+const { getActionSecret, signPayloadToken, verifyPayloadToken } = require('../security/secrets');
 
 class InventoryHoldEngine {
   constructor(db) {
@@ -197,26 +198,57 @@ class InventoryHoldEngine {
         WHERE o.id = ?
       `, [offerId]);
 
-      // If missing on a cold serverless instance, attempt self-healing from snapshots
-      if (!offer && (offerSnapshot || requestSnapshot)) {
-        try {
-          this.rehydrateOfferRecord(tx, offerId, offerSnapshot, requestSnapshot, customerId);
-          offer = tx.queryOne(`
-            SELECT o.*,
-                   req.status as req_status, req.expires_at as req_expires_at,
-                   req.check_in_date as req_check_in, req.check_out_date as req_check_out,
-                   req.num_rooms as req_num_rooms, req.customer_id as req_customer_id,
-                   req.destination as req_destination, req.guest_name, req.guest_phone, req.guest_email,
-                   p.status as property_status, p.name as property_name, p.vendor_id as prop_vendor_id,
-                   v.business_name as vendor_business_name
-            FROM hotel_offers o
-            LEFT JOIN hotel_booking_requests req ON o.request_id = req.id
-            LEFT JOIN properties p ON o.property_id = p.id
-            LEFT JOIN vendor_accounts v ON p.vendor_id = v.id
-            WHERE o.id = ?
-          `, [offerId]);
-        } catch (e) {
-          console.error('[createHold Rehydration Error]', e.message);
+      // If missing on a cold serverless instance, rehydrate ONLY from cryptographically verified HMAC token (never unsigned client JSON)
+      if (!offer && reqToken) {
+        const verifiedToken = verifyPayloadToken(reqToken, getActionSecret(), { allowExpired: false });
+        if (verifiedToken && (verifiedToken.type === 'offer' || verifiedToken.type === 'request')) {
+          const safeOfferSnap = verifiedToken.type === 'offer' ? {
+            id: verifiedToken.offId || offerId,
+            offerReference: verifiedToken.offRef,
+            requestId: verifiedToken.reqId,
+            vendorId: verifiedToken.venId,
+            vendorName: verifiedToken.venName,
+            propertyId: verifiedToken.propId,
+            propertyName: verifiedToken.propName,
+            totalPayablePaise: verifiedToken.totPaise,
+            validUntil: verifiedToken.exp ? new Date(verifiedToken.exp).toISOString() : null
+          } : null;
+          const safeReqSnap = {
+            id: verifiedToken.reqId,
+            reference: verifiedToken.ref,
+            customer_id: verifiedToken.cid,
+            guestName: verifiedToken.gnm,
+            guestEmail: verifiedToken.gem,
+            guestPhone: verifiedToken.gph,
+            destination: verifiedToken.dst,
+            checkInDate: verifiedToken.cin,
+            checkOutDate: verifiedToken.cout,
+            nights: verifiedToken.nts,
+            numRooms: verifiedToken.rms,
+            numAdults: verifiedToken.adt,
+            totalBudgetPaise: verifiedToken.bgt
+          };
+          if (safeOfferSnap || safeReqSnap) {
+            try {
+              this.rehydrateOfferRecord(tx, offerId, safeOfferSnap, safeReqSnap, customerId);
+              offer = tx.queryOne(`
+                SELECT o.*,
+                       req.status as req_status, req.expires_at as req_expires_at,
+                       req.check_in_date as req_check_in, req.check_out_date as req_check_out,
+                       req.num_rooms as req_num_rooms, req.customer_id as req_customer_id,
+                       req.destination as req_destination, req.guest_name, req.guest_phone, req.guest_email,
+                       p.status as property_status, p.name as property_name, p.vendor_id as prop_vendor_id,
+                       v.business_name as vendor_business_name
+                FROM hotel_offers o
+                LEFT JOIN hotel_booking_requests req ON o.request_id = req.id
+                LEFT JOIN properties p ON o.property_id = p.id
+                LEFT JOIN vendor_accounts v ON p.vendor_id = v.id
+                WHERE o.id = ?
+              `, [offerId]);
+            } catch (e) {
+              console.error('[createHold Rehydration Error]', e.message);
+            }
+          }
         }
       }
 
@@ -286,9 +318,10 @@ class InventoryHoldEngine {
         `, [neededRooms, offer.room_type_id, dateStr]);
       }
 
-      // 4. Create inventory_holds record
+      // 4. Create inventory_holds record (holdMinutes clamped strictly 1..15)
+      const safeHoldMinutes = Math.min(15, Math.max(1, Math.round(Number(holdMinutes) || 15)));
       const holdId = tx.uuid();
-      const expiresAt = new Date(Date.now() + holdMinutes * 60 * 1000).toISOString();
+      const expiresAt = new Date(Date.now() + safeHoldMinutes * 60 * 1000).toISOString();
 
       let validCustomerId = null;
       if (customerId && tx.queryOne('SELECT id FROM user_profiles WHERE id = ?', [customerId])) {
@@ -322,38 +355,48 @@ class InventoryHoldEngine {
 
       const tourPricing = PricingEngine.calculateTourPricing(offer.total_payable_paise);
 
+      const holdSnapshotData = {
+        holdId,
+        offerId,
+        offerReference: offer.offer_reference,
+        requestId: offer.request_id,
+        requestReference: (requestSnapshot && requestSnapshot.reference) || null,
+        propertyId: offer.property_id,
+        propertyName: offer.property_name || 'TripMozy Verified Tour Fleet',
+        roomTypeId: offer.room_type_id,
+        vendorId: offer.prop_vendor_id || offer.vendor_id,
+        vendorName: offer.vendor_business_name || offer.property_name || 'TripMozy Verified Partner',
+        totalPayablePaise: offer.total_payable_paise,
+        checkInDate: checkInStr,
+        checkOutDate: checkOutStr,
+        nights: offer.total_nights || Math.max(1, Math.round((endDate - startDate) / 86400000)),
+        numRooms: neededRooms,
+        mealPlan: offer.meal_plan || 'Custom Tour Package',
+        cancellationTerms: offer.cancellation_terms || 'Free cancellation up to 48 hours before departure',
+        customerId: validCustomerId,
+        guestName: offer.guest_name || 'Verified Traveler',
+        guestPhone: offer.guest_phone || '+919876543210',
+        guestEmail: offer.guest_email || 'traveler@tripmozy.com',
+        destination: offer.req_destination || 'Tour Destination',
+        expiresAt
+      };
+      const holdToken = signPayloadToken({
+        type: 'hold',
+        ...holdSnapshotData,
+        exp: new Date(expiresAt).getTime()
+      }, getActionSecret());
+
       return {
         success: true,
         holdId,
         offerId,
         expiresAt,
-        holdMinutes,
+        holdMinutes: safeHoldMinutes,
         totalPayablePaise: offer.total_payable_paise,
         tourPricing,
-        holdSnapshot: {
-          holdId,
-          offerId,
-          offerReference: offer.offer_reference,
-          requestId: offer.request_id,
-          propertyId: offer.property_id,
-          propertyName: offer.property_name || 'TripMozy Verified Tour Fleet',
-          roomTypeId: offer.room_type_id,
-          vendorId: offer.prop_vendor_id || offer.vendor_id,
-          vendorName: offer.vendor_business_name || offer.property_name || 'TripMozy Verified Partner',
-          totalPayablePaise: offer.total_payable_paise,
-          checkInDate: checkInStr,
-          checkOutDate: checkOutStr,
-          nights: offer.total_nights || Math.max(1, Math.round((endDate - startDate) / 86400000)),
-          numRooms: neededRooms,
-          mealPlan: offer.meal_plan || 'Custom Tour Package',
-          cancellationTerms: offer.cancellation_terms || 'Free cancellation up to 48 hours before departure',
-          guestName: offer.guest_name || (requestSnapshot && requestSnapshot.guestName) || 'Verified Traveler',
-          guestPhone: offer.guest_phone || (requestSnapshot && requestSnapshot.guestPhone) || '+919876543210',
-          guestEmail: offer.guest_email || (requestSnapshot && requestSnapshot.guestEmail) || 'traveler@tripmozy.com',
-          destination: offer.req_destination || (requestSnapshot && requestSnapshot.destination) || 'Tour Destination',
-          expiresAt
-        },
-        message: `Tour package held exclusively for ${holdMinutes} minutes. Please complete payment to confirm your booking.`
+        holdToken,
+        holdSnapshot: holdSnapshotData,
+        message: `Tour package held exclusively for ${safeHoldMinutes} minutes. Please complete payment to confirm your booking.`
       };
     });
   }

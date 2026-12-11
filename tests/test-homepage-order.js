@@ -164,7 +164,7 @@ async function main() {
       };
     })()`);
     assert.strictEqual(numRoomsCheck.labelText, 'Rooms Required *');
-    assert.deepStrictEqual(numRoomsCheck.options, ['1 Room', '2 Rooms', '3 Rooms', '4 Rooms', '5+ Rooms']);
+    assert.deepStrictEqual(numRoomsCheck.options, ['Select rooms', '1 Room', '2 Rooms', '3 Rooms', '4 Rooms', '5+ Rooms']);
 
     if (process.env.SAVE_SCREENSHOT_DIR) {
       fs.mkdirSync(process.env.SAVE_SCREENSHOT_DIR, { recursive: true });
