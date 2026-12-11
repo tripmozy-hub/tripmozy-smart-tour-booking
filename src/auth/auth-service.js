@@ -1,20 +1,27 @@
 // ============================================================================
-// TripMozy Authentication & Session Service
-// Multi-channel OTP login for Customers and Verified Tour Operators
-// Supports Phone (WhatsApp) & Email verification
+// TripMozy Central Authentication & Session Service
+// Unified identity for Website & PWA across Customer, Cab Captain, Tour Operator & Admin
+// Supports Email/Mobile + Password (scrypt) and Multi-Channel OTP verification
 // ============================================================================
 
 const crypto = require('node:crypto');
+const { getSessionSecret, isProductionRuntime } = require('../security/config');
+const { hashPassword, verifyPassword } = require('../security/password');
+
+const VALID_SIGNUP_ROLES = ['customer', 'vendor', 'cab_captain'];
 
 class AuthService {
   constructor(db, notifService = null) {
     this.db = db;
     this.notifService = notifService;
-    this.sessionSecret = process.env.SESSION_SECRET || 'tripmozy_auth_secure_hmac_signing_key_2026_super_secret';
   }
 
-  // Generate cryptographically signed token (resilient across serverless instances)
-  generateSignedToken({ userId, role, email, phone, displayName, vendorId, expiresAtMs } = {}) {
+  get sessionSecret() {
+    return getSessionSecret();
+  }
+
+  // Generate cryptographically signed token (resilient across serverless instances, revocable via session_version + revoked_tokens)
+  generateSignedToken({ userId, role, email, phone, displayName, vendorId, captainId, sessionVersion = 1, expiresAtMs } = {}) {
     const exp = expiresAtMs || (Date.now() + 30 * 24 * 60 * 60 * 1000);
     const iat = Date.now();
     const nonce = crypto.randomBytes(16).toString('hex');
@@ -25,6 +32,8 @@ class AuthService {
       phone: phone || '',
       name: displayName || '',
       vid: vendorId || null,
+      cid: captainId || null,
+      sv: sessionVersion || 1,
       iat,
       exp,
       nonce
@@ -34,305 +43,686 @@ class AuthService {
     return `${payloadStr}.${sig}`;
   }
 
-  // Normalize phone or email identifier
+  // Normalize phone or email identifier consistently (supports all Indian mobile formats)
   normalizeIdentifier(raw) {
     if (!raw) return '';
     const str = String(raw).trim();
+    if (!str) return '';
     if (str.includes('@')) {
       return str.toLowerCase();
     }
-    // Clean phone number
-    let digits = str.replace(/\D/g, '');
+    const digits = str.replace(/\D/g, '');
+    if (!digits) return str.toLowerCase();
     if (digits.length === 10) {
       return `+91${digits}`;
+    }
+    if (digits.length === 11 && digits.startsWith('0')) {
+      return `+91${digits.slice(1)}`;
     }
     if (digits.length === 12 && digits.startsWith('91')) {
       return `+${digits}`;
     }
-    return str.startsWith('+') ? str : `+${digits}`;
+    return str.startsWith('+') ? `+${digits}` : `+${digits}`;
   }
 
-  // Mask identifier for UI display (e.g. t***y@gmail.com or +91 74782 ****0)
+  static extractPhoneLast10(raw) {
+    if (!raw || String(raw).includes('@')) return '';
+    const digits = String(raw).replace(/\D/g, '');
+    return digits.length >= 10 ? digits.slice(-10) : '';
+  }
+
+  static getRedirectUrlForRole(role, { vendorId = null, captainId = null } = {}) {
+    if (role === 'admin' || role === 'support') return '/admin';
+    if (role === 'vendor') return vendorId ? `/partner/dashboard?vendorId=${encodeURIComponent(vendorId)}` : '/partner/dashboard';
+    if (role === 'cab_captain') return '/captain/dashboard';
+    return '/smart-tour-booking';
+  }
+
+  // Mask identifier for UI display (e.g. t***y@gmail.com or +91 74****10)
   maskIdentifier(idStr) {
+    if (!idStr) return '';
     if (idStr.includes('@')) {
       const [user, domain] = idStr.split('@');
       const masked = user.length > 2 ? user[0] + '***' + user[user.length - 1] : user[0] + '***';
       return `${masked}@${domain}`;
     }
     if (idStr.length >= 10) {
-      return idStr.slice(0, 6) + ' **** ' + idStr.slice(-2);
+      return idStr.slice(0, 5) + '****' + idStr.slice(-2);
     }
     return idStr;
+  }
+
+  // Look up a user_profiles row by normalized email or phone
+  findUserByIdentifier(rawIdentifier) {
+    const cleanId = this.normalizeIdentifier(rawIdentifier);
+    if (!cleanId) return null;
+
+    if (cleanId.includes('@')) {
+      const byEmail = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = LOWER(?) LIMIT 1', [cleanId]);
+      if (byEmail) return byEmail;
+
+      const vByEmail = this.db.queryOne('SELECT user_id FROM vendor_accounts WHERE LOWER(contact_email) = LOWER(?) LIMIT 1', [cleanId]);
+      if (vByEmail?.user_id) {
+        return this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [vByEmail.user_id]);
+      }
+
+      const cByEmail = this.db.queryOne('SELECT user_id FROM cab_captains WHERE LOWER(email) = LOWER(?) LIMIT 1', [cleanId]);
+      if (cByEmail?.user_id) {
+        return this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [cByEmail.user_id]);
+      }
+      return null;
+    }
+
+    const last10 = AuthService.extractPhoneLast10(cleanId);
+    if (!last10) return null;
+
+    const normalizedSql = "replace(replace(replace(replace(replace(COALESCE(phone, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', '')";
+    const candidates = this.db.query(`
+      SELECT * FROM user_profiles
+      WHERE ${normalizedSql} = ?
+         OR ${normalizedSql} = ?
+         OR (${normalizedSql} LIKE ? AND length(${normalizedSql}) >= 10)
+      ORDER BY (password_hash IS NOT NULL) DESC, created_at ASC
+    `, [last10, `91${last10}`, `%${last10}`]);
+
+    if (candidates.length === 1) return candidates[0];
+    if (candidates.length > 1) {
+      // Prefer exact E.164 match or account with password configured
+      const exact = candidates.find(u => this.normalizeIdentifier(u.phone) === cleanId && u.password_hash);
+      if (exact) return exact;
+      const withPw = candidates.filter(u => Boolean(u.password_hash));
+      if (withPw.length === 1) return withPw[0];
+      return candidates[0];
+    }
+
+    const vPhoneSql = "replace(replace(replace(replace(replace(COALESCE(contact_phone, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', '')";
+    const vMatch = this.db.queryOne(`
+      SELECT user_id FROM vendor_accounts
+      WHERE ${vPhoneSql} = ? OR ${vPhoneSql} = ? OR ${vPhoneSql} LIKE ?
+      LIMIT 1
+    `, [last10, `91${last10}`, `%${last10}`]);
+    if (vMatch?.user_id) {
+      return this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [vMatch.user_id]);
+    }
+
+    const cPhoneSql = "replace(replace(replace(replace(replace(COALESCE(phone, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', '')";
+    const cMatch = this.db.queryOne(`
+      SELECT user_id FROM cab_captains
+      WHERE ${cPhoneSql} = ? OR ${cPhoneSql} = ? OR ${cPhoneSql} LIKE ?
+      LIMIT 1
+    `, [last10, `91${last10}`, `%${last10}`]);
+    if (cMatch?.user_id) {
+      return this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [cMatch.user_id]);
+    }
+
+    return null;
   }
 
   // Determine existing registered role of an identifier for Strict Role Locking
   getExistingRole(cleanId) {
     if (!cleanId) return null;
-    const cleanDigits = cleanId.replace(/\D/g, '').slice(-10);
+    const norm = this.normalizeIdentifier(cleanId);
+    const cleanDigits = AuthService.extractPhoneLast10(norm);
 
-    // 1. Check known primary/verified partner credentials
-    const isKnownPartner = cleanId.toLowerCase().includes('tripmozy@gmail.com') ||
-                           cleanId.toLowerCase().includes('sujansutradhar2004@gmail.com');
+    const isKnownPartner = norm.toLowerCase().includes('tripmozy@gmail.com') ||
+                           norm.toLowerCase().includes('sujansutradhar2004@gmail.com');
     if (isKnownPartner) return 'vendor';
 
-    // 2. Check vendor_accounts table (case-insensitive email + normalized phone digits)
+    // Check cab_captains
+    const captainMatch = this.db.queryOne(`
+      SELECT c.id FROM cab_captains c
+      LEFT JOIN user_profiles u ON c.user_id = u.id
+      WHERE LOWER(c.email) = LOWER(?)
+         OR LOWER(u.email) = LOWER(?)
+         OR (length(?) = 10 AND (
+              replace(replace(replace(replace(replace(c.phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE ?
+           OR replace(replace(replace(replace(replace(COALESCE(u.phone,''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE ?
+         ))
+    `, [norm, norm, cleanDigits, `%${cleanDigits}`, `%${cleanDigits}`]);
+    if (captainMatch) return 'cab_captain';
+
+    // Check vendor_accounts
     const vendorMatch = this.db.queryOne(`
       SELECT v.id FROM vendor_accounts v
       LEFT JOIN user_profiles u ON v.user_id = u.id
       WHERE LOWER(v.contact_email) = LOWER(?)
-         OR replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
          OR LOWER(u.email) = LOWER(?)
-         OR replace(replace(replace(replace(u.phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
          OR (length(?) = 10 AND (
-               replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
-            OR replace(replace(replace(replace(u.phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
+               replace(replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE ?
+            OR replace(replace(replace(replace(replace(COALESCE(u.phone,''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE ?
          ))
-    `, [
-      cleanId, cleanDigits, cleanId, cleanDigits,
-      cleanDigits, `%${cleanDigits}%`, `%${cleanDigits}%`
-    ]);
+    `, [norm, norm, cleanDigits, `%${cleanDigits}`, `%${cleanDigits}`]);
     if (vendorMatch) return 'vendor';
 
-    // 3. Check customer user_profiles
-    const customerMatch = this.db.queryOne(`
-      SELECT id FROM user_profiles
-      WHERE (
-        LOWER(email) = LOWER(?)
-        OR replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-        OR (length(?) = 10 AND replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?)
-      ) AND role = 'customer'
-    `, [cleanId, cleanDigits, cleanDigits, `%${cleanDigits}%`]);
-    if (customerMatch) return 'customer';
+    // Check user_profiles
+    const userMatch = this.findUserByIdentifier(norm);
+    if (userMatch) return userMatch.role;
 
-    // 4. Check general user_profiles
-    const generalUser = this.db.queryOne(`
-      SELECT role FROM user_profiles
-      WHERE (
-        LOWER(email) = LOWER(?)
-        OR replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-        OR (length(?) = 10 AND replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?)
-      )
-    `, [cleanId, cleanDigits, cleanDigits, `%${cleanDigits}%`]);
-    if (generalUser) return generalUser.role;
-
-    return null; // Brand new user
+    return null;
   }
 
-  // Send 6-digit OTP code to Customer or Tour Operator
-  sendOtp({ identifier, email = null, phone = null, name = null, fullName = null, role = 'customer', mode = 'any', businessName = null, restoreProfile = false }) {
+  // Assert user & role-specific account status is permitted to sign in
+  _assertAccountActiveForLogin(user, roleRecord = null) {
+    if (!user) {
+      throw new Error('Invalid email/mobile number or password.');
+    }
+    if (user.status === 'suspended') {
+      throw new Error('This account has been suspended. Please contact TripMozy Support.');
+    }
+    if (user.status === 'disabled') {
+      throw new Error('This account has been disabled. Please contact TripMozy Support.');
+    }
+    if (user.status === 'rejected') {
+      throw new Error('Your partner application was not approved. Please contact TripMozy Support.');
+    }
+    if (user.status === 'pending_verification') {
+      const err = new Error('Please verify your email or mobile number before signing in.');
+      err.needsVerification = true;
+      throw err;
+    }
+    if (user.status === 'pending_approval') {
+      const err = new Error('Your account is currently pending administrator approval.');
+      err.pendingApproval = true;
+      throw err;
+    }
+
+    if (user.role === 'vendor' && roleRecord) {
+      if (roleRecord.status === 'suspended' || roleRecord.verification_status === 'suspended') {
+        throw new Error('This Tour Operator account is suspended. Please contact TripMozy Support.');
+      }
+      if (roleRecord.verification_status === 'rejected') {
+        throw new Error('This Tour Operator application was rejected. Please contact TripMozy Support.');
+      }
+      if (roleRecord.verification_status === 'pending') {
+        const err = new Error('Your Tour Operator account is pending administrator approval.');
+        err.pendingApproval = true;
+        throw err;
+      }
+    }
+
+    if (user.role === 'cab_captain' && roleRecord) {
+      if (roleRecord.status === 'suspended' || roleRecord.status === 'disabled' || roleRecord.verification_status === 'suspended') {
+        throw new Error('This Cab Captain account is suspended or disabled. Please contact TripMozy Support.');
+      }
+      if (roleRecord.verification_status === 'rejected') {
+        throw new Error('This Cab Captain application was rejected. Please contact TripMozy Support.');
+      }
+      if (roleRecord.verification_status === 'pending') {
+        const err = new Error('Your Cab Captain account is pending administrator approval.');
+        err.pendingApproval = true;
+        throw err;
+      }
+    }
+  }
+
+  // Create session record and return unified session payload
+  _issueSession(user, { vendor = null, captain = null } = {}) {
+    const role = user.role || 'customer';
+    const sessionToken = this.generateSignedToken({
+      userId: user.id,
+      role,
+      email: user.email,
+      phone: user.phone,
+      displayName: user.display_name,
+      vendorId: vendor ? vendor.id : null,
+      captainId: captain ? captain.id : null,
+      sessionVersion: user.session_version || 1
+    });
+
+    const tokenHash = crypto.createHash('sha256').update(sessionToken).digest('hex');
+    const sessionId = this.db.uuid();
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    try {
+      this.db.execute(`
+        INSERT INTO auth_sessions (id, user_id, role, token_hash, expires_at)
+        VALUES (?, ?, ?, ?, ?)
+      `, [sessionId, user.id, role, tokenHash, expiresAt]);
+    } catch (_) {}
+
+    const redirectUrl = AuthService.getRedirectUrlForRole(role, {
+      vendorId: vendor ? vendor.id : null,
+      captainId: captain ? captain.id : null
+    });
+
+    return {
+      success: true,
+      token: sessionToken,
+      sessionToken,
+      role,
+      redirectUrl,
+      user: {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        displayName: user.display_name,
+        role
+      },
+      vendor: vendor ? {
+        id: vendor.id,
+        businessName: vendor.business_name,
+        contactPerson: vendor.contact_person,
+        contactPhone: vendor.contact_phone,
+        contactEmail: vendor.contact_email,
+        verificationStatus: vendor.verification_status,
+        status: vendor.status
+      } : null,
+      captain: captain ? {
+        id: captain.id,
+        fullName: captain.full_name,
+        phone: captain.phone,
+        email: captain.email,
+        city: captain.city,
+        vehicleType: captain.vehicle_type,
+        vehicleModel: captain.vehicle_model,
+        vehicleNumber: captain.vehicle_number,
+        licenseNumber: captain.license_number,
+        verificationStatus: captain.verification_status,
+        availabilityStatus: captain.availability_status,
+        status: captain.status
+      } : null
+    };
+  }
+
+  // Unified registration endpoint for Customer, Tour Operator (vendor), and Cab Captain
+  registerAccount({
+    name,
+    fullName,
+    email,
+    phone,
+    password,
+    role = 'customer',
+    businessName = null,
+    city = 'India',
+    vehicleType = 'Sedan',
+    vehicleModel = '',
+    vehicleNumber = '',
+    licenseNumber = '',
+    requireVerification = false
+  }) {
+    const cleanRole = String(role || 'customer').trim().toLowerCase();
+    if (!VALID_SIGNUP_ROLES.includes(cleanRole)) {
+      throw new Error('Invalid account role selected. Allowed roles: customer, vendor, cab_captain');
+    }
+
+    const cleanName = String(name || fullName || '').trim();
+    if (cleanName.length < 2) {
+      throw new Error('Full name is required (minimum 2 characters)');
+    }
+
+    const cleanEmail = this.normalizeIdentifier(email);
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('A valid email address is required');
+    }
+
+    const cleanPhone = this.normalizeIdentifier(phone);
+    const phoneDigits = AuthService.extractPhoneLast10(cleanPhone);
+    if (!phoneDigits) {
+      throw new Error('A valid 10-digit mobile number is required');
+    }
+
+    const passHash = hashPassword(password);
+
+    return this.db.transaction((tx) => {
+      // Check duplicates by email or phone
+      const existingEmail = tx.queryOne('SELECT id, role, status FROM user_profiles WHERE LOWER(email) = LOWER(?)', [cleanEmail]);
+      if (existingEmail) {
+        throw new Error('An account with these credentials already exists. Please sign in or reset your password.');
+      }
+
+      const normSql = "replace(replace(replace(replace(replace(COALESCE(phone, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', '')";
+      const existingPhone = tx.queryOne(
+        `SELECT id FROM user_profiles WHERE ${normSql} = ? OR ${normSql} = ?`,
+        [phoneDigits, `91${phoneDigits}`]
+      );
+      if (existingPhone) {
+        throw new Error('An account with this mobile number already exists. Please sign in or reset your password.');
+      }
+
+      const userId = tx.uuid();
+      const userStatus = requireVerification ? 'pending_verification' : 'active';
+      const isVerified = requireVerification ? 0 : 1;
+
+      tx.execute(`
+        INSERT INTO user_profiles (
+          id, email, phone, role, display_name, password_hash, status,
+          is_email_verified, is_phone_verified, session_version
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `, [userId, cleanEmail, cleanPhone, cleanRole, cleanName, passHash, userStatus, isVerified, isVerified]);
+
+      let vendor = null;
+      let captain = null;
+
+      if (cleanRole === 'vendor') {
+        vendor = this._createVendorRecordsInTx(tx, {
+          userId,
+          displayName: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          businessName,
+          cleanDigits: phoneDigits
+        });
+      } else if (cleanRole === 'cab_captain') {
+        captain = this._createCaptainRecordsInTx(tx, {
+          userId,
+          fullName: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          city,
+          vehicleType,
+          vehicleModel,
+          vehicleNumber,
+          licenseNumber
+        });
+      }
+
+      const user = tx.queryOne('SELECT * FROM user_profiles WHERE id = ?', [userId]);
+
+      tx.logAudit({
+        actorId: userId,
+        actorRole: cleanRole,
+        action: 'auth.register',
+        entityType: 'user_profile',
+        entityId: userId,
+        afterState: { role: cleanRole, email: cleanEmail, status: userStatus }
+      });
+
+      if (requireVerification) {
+        return {
+          success: true,
+          requiresVerification: true,
+          role: cleanRole,
+          user: { id: user.id, email: user.email, phone: user.phone, displayName: user.display_name, role: cleanRole },
+          vendor,
+          captain
+        };
+      }
+
+      return this._issueSession(user, { vendor, captain });
+    });
+  }
+
+  _createCaptainRecordsInTx(tx, { userId, fullName, email, phone, city = 'India', vehicleType = 'Sedan', vehicleModel = '', vehicleNumber = '', licenseNumber = '' }) {
+    const existing = tx.queryOne('SELECT * FROM cab_captains WHERE user_id = ?', [userId]);
+    if (existing) return existing;
+
+    const captainId = tx.uuid();
+    tx.execute(`
+      INSERT INTO cab_captains (
+        id, user_id, full_name, phone, email, city, vehicle_type, vehicle_model,
+        vehicle_number, license_number, verification_status, availability_status, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'verified', 'online', 'active')
+    `, [
+      captainId,
+      userId,
+      fullName,
+      phone,
+      email,
+      String(city || 'India').trim(),
+      String(vehicleType || 'Sedan').trim(),
+      String(vehicleModel || 'Dzire / Etios').trim(),
+      String(vehicleNumber || '').trim().toUpperCase(),
+      String(licenseNumber || '').trim().toUpperCase()
+    ]);
+
+    return tx.queryOne('SELECT * FROM cab_captains WHERE id = ?', [captainId]);
+  }
+
+  _createVendorRecordsInTx(tx, { userId, displayName, email, phone, businessName = null, cleanDigits = '' }) {
+    let vendor = tx.queryOne('SELECT * FROM vendor_accounts WHERE user_id = ?', [userId]);
+    if (vendor) return vendor;
+
+    const vendorId = tx.uuid();
+    const bName = (businessName && businessName.trim()) || `${displayName} Tours & Travels`;
+    tx.execute(`
+      INSERT INTO vendor_accounts (
+        id, user_id, business_name, contact_person, contact_phone, contact_email,
+        verification_status, commission_rate_basis_points, status
+      ) VALUES (?, ?, ?, ?, ?, ?, 'verified', 1500, 'active')
+    `, [vendorId, userId, bName, displayName, phone, email]);
+
+    const propId = tx.uuid();
+    const slugPrefix = (cleanDigits && cleanDigits.length >= 4) ? cleanDigits : (email.split('@')[0].replace(/[^a-zA-Z0-9]/g, '') || 'tour');
+    const propSlug = `partner-${slugPrefix.toLowerCase()}-${Date.now()}`;
+
+    tx.execute(`
+      INSERT INTO properties (
+        id, vendor_id, name, slug, property_type, star_rating,
+        description, address_line, city, state, pincode, country,
+        latitude, longitude, timezone, check_in_time, check_out_time,
+        status, inventory_mode
+      ) VALUES (?, ?, ?, ?, 'hotel', 4.8, ?, ?, 'All Destinations', 'India', '110001', 'India', 28.6139, 77.2090, 'Asia/Kolkata', '12:00', '11:00', 'active', 'vendor_confirmed')
+    `, [
+      propId, vendorId, `${bName} - Tour Fleet & Operations`, propSlug,
+      `Verified TripMozy Tour Operator Partner (${bName}) providing customized holiday packages across India.`,
+      `Partner Operations Center, ${bName}`
+    ]);
+
+    const roomTypeId = tx.uuid();
+    tx.execute(`
+      INSERT INTO room_types (
+        id, property_id, name, bed_type, max_adults, max_children, total_inventory, is_ac, is_active
+      ) VALUES (?, ?, 'Custom Tour Package', 'Tour Vehicle + Hotel', 10, 5, 20, 1, 1)
+    `, [roomTypeId, propId]);
+
+    const rateId = tx.uuid();
+    tx.execute(`
+      INSERT INTO room_rates (
+        id, room_type_id, rate_plan_name, base_nightly_rate_paise, tax_rate_basis_points, meal_plan, cancellation_rule, is_active
+      ) VALUES (?, ?, 'All Inclusions Tour Plan', 250000, 500, 'Breakfast, Dinner & Sightseeing', 'Free cancellation up to 48 hours before tour start', 1)
+    `, [rateId, roomTypeId]);
+
+    const defaultFacs = ['wifi', 'parking', 'breakfast', 'mountain_view', 'ac', 'sightseeing', 'cab_transfer', 'hot_water'];
+    for (const f of defaultFacs) {
+      tx.execute('INSERT OR IGNORE INTO property_facilities (id, property_id, facility_code) VALUES (?, ?, ?)', [tx.uuid(), propId, f]);
+    }
+
+    const activeRequests = tx.query("SELECT id, expires_at FROM hotel_booking_requests WHERE status IN ('awaiting_responses', 'offers_available') ORDER BY created_at DESC LIMIT 10");
+    for (const req of activeRequests) {
+      const recipientId = tx.uuid();
+      const rawToken = crypto.randomBytes(16).toString('hex');
+      const actionTokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      tx.execute(`
+        INSERT INTO booking_request_recipients (
+          id, request_id, property_id, vendor_id, delivery_status, response_status,
+          expires_at, action_token_hash
+        ) VALUES (?, ?, ?, ?, 'delivered', 'pending', ?, ?)
+      `, [recipientId, req.id, propId, vendorId, req.expires_at, actionTokenHash]);
+    }
+
+    return tx.queryOne('SELECT * FROM vendor_accounts WHERE id = ?', [vendorId]);
+  }
+
+  // Send 6-digit OTP code to Customer, Tour Operator, or Cab Captain
+  sendOtp({
+    identifier,
+    email = null,
+    phone = null,
+    name = null,
+    fullName = null,
+    password = null,
+    role = 'customer',
+    mode = 'any',
+    businessName = null,
+    city = 'India',
+    vehicleType = 'Sedan',
+    vehicleModel = '',
+    vehicleNumber = '',
+    licenseNumber = '',
+    restoreProfile = false
+  }) {
     const cleanId = this.normalizeIdentifier(identifier || email || phone);
     if (!cleanId) {
       throw new Error('Please enter a valid email address or mobile number');
     }
 
-    const inputEmail = email ? this.normalizeIdentifier(email) : (cleanId && cleanId.includes('@') ? cleanId : null);
-    const inputPhone = phone ? this.normalizeIdentifier(phone) : (cleanId && !cleanId.includes('@') ? cleanId : null);
+    const inputEmail = email ? this.normalizeIdentifier(email) : (cleanId.includes('@') ? cleanId : null);
+    const inputPhone = phone ? this.normalizeIdentifier(phone) : (!cleanId.includes('@') ? cleanId : null);
     const inputName = (name || fullName || '').trim();
-
     const isEmail = cleanId.includes('@');
-    const cleanDigits = (inputPhone || cleanId).replace(/\D/g, '').slice(-10);
+    const cleanDigits = AuthService.extractPhoneLast10(inputPhone || cleanId);
+
+    let requestedRole = String(role || 'customer').trim().toLowerCase();
+    if (!VALID_SIGNUP_ROLES.includes(requestedRole) && requestedRole !== 'admin') {
+      requestedRole = 'customer';
+    }
 
     let existingRole = this.getExistingRole(cleanId);
     if (!existingRole && inputEmail) existingRole = this.getExistingRole(inputEmail);
     if (!existingRole && inputPhone) existingRole = this.getExistingRole(inputPhone);
-    let autoSwitchedToLogin = false;
 
-    // 1. If mode === 'login' (user is logging into an existing account):
+    // Prevent unverified/duplicate account hijack when signing up with password
+    if ((mode === 'signup' || mode === 'register') && password && existingRole) {
+      const existingUser = this.findUserByIdentifier(inputEmail || cleanId) || (inputPhone ? this.findUserByIdentifier(inputPhone) : null);
+      if (existingUser && existingUser.status !== 'pending_verification') {
+        throw new Error('An account with these details already exists. Please sign in with your password or reset it.');
+      }
+    }
+
+    let autoSwitchedToLogin = false;
     if (mode === 'login') {
       if (existingRole) {
-        // Automatically adapt to the registered role (customer or vendor)
-        role = existingRole;
-      } else if (restoreProfile) {
-        // Re-hydrate registered account into database (e.g. across serverless restarts)
-        console.log(`[AuthService] Re-hydrating account for ${cleanId} (role: ${role})`);
-      } else {
-        const err = new Error('No account found with this Gmail address or phone number. Please sign up to create a new account.');
+        requestedRole = existingRole;
+      } else if (!restoreProfile) {
+        const err = new Error('Verification code could not be sent. Please check your details or create a new account.');
         err.needsSignup = true;
         err.accountExists = false;
         throw err;
       }
+    } else if ((mode === 'signup' || mode === 'register') && existingRole) {
+      requestedRole = existingRole;
+      autoSwitchedToLogin = true;
+    } else if (mode === 'any' && existingRole) {
+      requestedRole = existingRole;
     }
 
-    // 2. If mode === 'signup' (user is registering as a new user):
-    // "if acc is already made then the user should automaticaly redirect to log in page"
-    if (mode === 'signup' || mode === 'register') {
-      if (existingRole) {
-        role = existingRole;
-        autoSwitchedToLogin = true;
+    // Strict Role Locking across portals
+    if (existingRole && existingRole !== requestedRole && !autoSwitchedToLogin) {
+      if (existingRole === 'vendor' && requestedRole !== 'vendor') {
+        throw new Error('This account is registered as a TripMozy Tour Operator. Please sign in with your Tour Operator account.');
       }
-    }
-
-    // 3. Fallback for generic requests: adopt existing role if already made
-    if (mode === 'any' && existingRole) {
-      role = existingRole;
-    }
-
-    // STRICT ROLE LOCKING (when explicitly requesting opposite role):
-    if (existingRole && existingRole !== role && !autoSwitchedToLogin) {
-      if (existingRole === 'customer' && role === 'vendor') {
+      if (existingRole === 'cab_captain' && requestedRole !== 'cab_captain') {
+        throw new Error('This account is registered as a TripMozy Cab Captain. Please sign in with your Cab Captain account.');
+      }
+      if (existingRole === 'customer' && requestedRole !== 'customer') {
         const hasBookings = this.db.queryOne(`
           SELECT b.id FROM bookings b
           JOIN user_profiles u ON b.customer_id = u.id
-          WHERE u.email = ? OR u.phone = ? OR (length(?) >= 10 AND u.phone LIKE ?)
-        `, [cleanId, cleanId, cleanDigits, `%${cleanDigits}%`]);
-
+          WHERE LOWER(u.email) = LOWER(?) OR (length(?) = 10 AND u.phone LIKE ?)
+        `, [cleanId, cleanDigits, `%${cleanDigits}`]);
         if (hasBookings) {
-          throw new Error(
-            `This account (${cleanId}) has confirmed traveler bookings. Role locking prevents Customer accounts with bookings from switching to the Tour Operator Partner Portal. Please switch to the Customer tab.`
-          );
-        } else {
-          // Allow traveler without bookings to register as a Tour Operator Partner
-          this.db.execute("UPDATE user_profiles SET role = 'vendor' WHERE email = ? OR phone = ?", [cleanId, cleanId]);
+          throw new Error('This account has existing traveler bookings and cannot be switched to a Partner role.');
         }
-      }
-      if (existingRole === 'vendor' && role === 'customer') {
-        throw new Error(
-          `This account (${cleanId}) is registered as a TripMozy Tour Operator Partner account. Role locking prevents Partner accounts from signing in to the Customer Portal. Please switch to the TripMozy Partner tab.`
-        );
       }
     }
 
+    let pendingPasswordHash = null;
+    if (password && String(password).trim().length > 0) {
+      pendingPasswordHash = hashPassword(password);
+    }
+
     let targetVendor = null;
+    let targetCaptain = null;
     let targetUser = null;
 
-    if (role === 'vendor') {
+    if (mode === 'signup' || mode === 'register') {
+      if (!existingRole) {
+        // Create pending_verification user if password signup, or active if passwordless OTP test flow
+        const regResult = this.registerAccount({
+          name: inputName || (inputEmail ? inputEmail.split('@')[0] : 'Partner'),
+          email: inputEmail || `${requestedRole}_${cleanDigits || Date.now()}@tripmozy.local`,
+          phone: inputPhone || '+919876543210',
+          password: password || crypto.randomBytes(12).toString('hex'),
+          role: requestedRole,
+          businessName,
+          city,
+          vehicleType,
+          vehicleModel,
+          vehicleNumber,
+          licenseNumber,
+          requireVerification: Boolean(password)
+        });
+        targetUser = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [regResult.user.id]);
+        if (!password) {
+          // Legacy passwordless OTP test flow leaves password_hash unset
+          this.db.execute('UPDATE user_profiles SET password_hash = NULL WHERE id = ?', [targetUser.id]);
+        }
+        targetVendor = regResult.vendor || null;
+        targetCaptain = regResult.captain || null;
+      } else {
+        targetUser = this.findUserByIdentifier(inputEmail || cleanId) || (inputPhone ? this.findUserByIdentifier(inputPhone) : null);
+        if (targetUser && targetUser.status === 'pending_verification' && pendingPasswordHash) {
+          this.db.execute('UPDATE user_profiles SET password_hash = ?, display_name = COALESCE(NULLIF(?, \'\'), display_name) WHERE id = ?', [pendingPasswordHash, inputName, targetUser.id]);
+        }
+      }
+    } else if (requestedRole === 'vendor') {
       const isKnownPartner = cleanId.toLowerCase().includes('tripmozy@gmail.com') ||
                              cleanId.toLowerCase().includes('sujansutradhar2004@gmail.com');
-
       if (isKnownPartner) {
         targetVendor = this.db.queryOne("SELECT v.*, u.email as u_email, u.phone as u_phone FROM vendor_accounts v JOIN user_profiles u ON v.user_id = u.id WHERE v.id = '30913fc5-870f-44a9-a077-99a5bfbd9f6e'");
       } else {
-        targetVendor = this.db.queryOne(`
-          SELECT v.*, u.email as u_email, u.phone as u_phone
-          FROM vendor_accounts v
-          LEFT JOIN user_profiles u ON v.user_id = u.id
-          WHERE LOWER(v.contact_email) = LOWER(?)
-             OR replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-             OR LOWER(u.email) = LOWER(?)
-             OR replace(replace(replace(replace(u.phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-             OR (length(?) = 10 AND (
-                   replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
-                OR replace(replace(replace(replace(u.phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
-             ))
-        `, [
-          cleanId, cleanDigits, cleanId, cleanDigits,
-          cleanDigits, `%${cleanDigits}%`, `%${cleanDigits}%`
-        ]);
-
-        if (!targetVendor && inputEmail) {
-          targetVendor = this.db.queryOne(`
-            SELECT v.*, u.email as u_email, u.phone as u_phone
-            FROM vendor_accounts v
-            LEFT JOIN user_profiles u ON v.user_id = u.id
-            WHERE LOWER(v.contact_email) = LOWER(?) OR LOWER(u.email) = LOWER(?)
-          `, [inputEmail, inputEmail]);
-        }
-
-        if (!targetVendor && inputPhone) {
-          const inDigits = inputPhone.replace(/\D/g, '').slice(-10);
-          if (inDigits.length === 10) {
-            targetVendor = this.db.queryOne(`
-              SELECT v.*, u.email as u_email, u.phone as u_phone
-              FROM vendor_accounts v
-              LEFT JOIN user_profiles u ON v.user_id = u.id
-              WHERE replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
-                 OR replace(replace(replace(replace(u.phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
-            `, [`%${inDigits}%`, `%${inDigits}%`]);
-          }
+        targetUser = this.findUserByIdentifier(cleanId);
+        if (targetUser) {
+          targetVendor = this.db.queryOne('SELECT * FROM vendor_accounts WHERE user_id = ?', [targetUser.id]);
         }
       }
-
-      if (targetVendor) {
-        if (inputPhone && (!targetVendor.contact_phone || targetVendor.contact_phone.includes('0001') || targetVendor.contact_phone.includes('43210'))) {
-          this.db.execute("UPDATE vendor_accounts SET contact_phone = ? WHERE id = ?", [inputPhone, targetVendor.id]);
-          if (targetVendor.user_id) {
-            this.db.execute("UPDATE user_profiles SET phone = ? WHERE id = ?", [inputPhone, targetVendor.user_id]);
-          }
-          targetVendor.contact_phone = inputPhone;
-        }
-        if (inputEmail && (!targetVendor.contact_email || targetVendor.contact_email.includes('@tripmozy.local'))) {
-          this.db.execute("UPDATE vendor_accounts SET contact_email = ? WHERE id = ?", [inputEmail, targetVendor.id]);
-          if (targetVendor.user_id) {
-            this.db.execute("UPDATE user_profiles SET email = ? WHERE id = ?", [inputEmail, targetVendor.user_id]);
-          }
-          targetVendor.contact_email = inputEmail;
-        }
-      } else {
-        // Automatically register new vendor account & tour fleet profile so any vendor can register
-        targetVendor = this.registerNewVendor({
-          cleanId,
-          isEmail,
-          cleanDigits,
-          name: inputName,
-          phone: inputPhone,
-          email: inputEmail,
-          businessName
-        });
+      if (!targetVendor && restoreProfile) {
+        targetVendor = this.registerNewVendor({ cleanId, isEmail, cleanDigits, name: inputName, phone: inputPhone, email: inputEmail, businessName });
+      }
+    } else if (requestedRole === 'cab_captain') {
+      targetUser = this.findUserByIdentifier(cleanId);
+      if (targetUser) {
+        targetCaptain = this.db.queryOne('SELECT * FROM cab_captains WHERE user_id = ?', [targetUser.id]);
       }
     } else {
-      // Customer: find or prepare user profile
-      const userEmail = inputEmail || (isEmail ? cleanId : null);
-      const userPhone = inputPhone || (!isEmail ? cleanId : null);
-      const displayName = inputName || (userEmail ? userEmail.split('@')[0] : 'Traveler');
-
-      targetUser = this.db.queryOne(
-        "SELECT * FROM user_profiles WHERE (email = ? OR phone = ? OR (length(?) >= 10 AND phone LIKE ?)) AND role = 'customer'",
-        [userEmail || '__none__', userPhone || '__none__', cleanDigits, `%${cleanDigits}%`]
-      );
-
+      targetUser = this.findUserByIdentifier(cleanId);
       if (!targetUser) {
-        // Register new customer profile permanently locked to role 'customer'
+        const userEmail = inputEmail || (isEmail ? cleanId : `traveler_${cleanDigits || Date.now()}@tripmozy.local`);
+        const userPhone = inputPhone || (!isEmail ? cleanId : null);
+        const displayName = inputName || (userEmail && !userEmail.endsWith('@tripmozy.local') ? userEmail.split('@')[0] : 'Traveler');
         const newId = this.db.uuid();
         this.db.execute(`
           INSERT INTO user_profiles (id, email, phone, role, display_name, status)
           VALUES (?, ?, ?, 'customer', ?, 'active')
-        `, [
-          newId,
-          userEmail || `traveler_${cleanDigits || Date.now()}@tripmozy.local`,
-          userPhone || null,
-          displayName
-        ]);
+        `, [newId, userEmail, userPhone, displayName]);
         targetUser = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [newId]);
-      } else {
-        if (userPhone && (!targetUser.phone || targetUser.phone === '')) {
-          this.db.execute("UPDATE user_profiles SET phone = ? WHERE id = ?", [userPhone, targetUser.id]);
-          targetUser.phone = userPhone;
-        }
-        if (userEmail && (!targetUser.email || targetUser.email.includes('@tripmozy.local'))) {
-          this.db.execute("UPDATE user_profiles SET email = ? WHERE id = ?", [userEmail, targetUser.id]);
-          targetUser.email = userEmail;
-        }
-        if (inputName && (!targetUser.display_name || targetUser.display_name === 'Traveler')) {
-          this.db.execute("UPDATE user_profiles SET display_name = ? WHERE id = ?", [displayName, targetUser.id]);
-          targetUser.display_name = displayName;
-        }
       }
     }
 
-    // Generate secure dynamic 6-digit OTP code (unique every time)
-    const otpCode = crypto.randomInt(100000, 1000000).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 minutes
-
-    // Invalidate prior unused OTPs and record for all linked identifiers
-    const linkedIds = Array.from(new Set([cleanId, inputEmail, inputPhone].filter(Boolean)));
-    for (const lid of linkedIds) {
-      this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE identifier = ? AND is_used = 0', [lid]);
-      const otpId = this.db.uuid();
-      this.db.execute(`
-        INSERT INTO auth_otps (id, identifier, otp_code, role, expires_at)
-        VALUES (?, ?, ?, ?, ?)
-      `, [otpId, lid, otpCode, role, expiresAt]);
+    if (targetUser && ['suspended', 'disabled', 'rejected'].includes(targetUser.status)) {
+      this._assertAccountActiveForLogin(targetUser, targetVendor || targetCaptain);
     }
 
-    // Dispatch directly to user's Gmail and/or mobile phone
+    const otpCode = crypto.randomInt(100000, 1000000).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const metadataJson = JSON.stringify({
+      passwordHash: pendingPasswordHash,
+      name: inputName || null,
+      businessName: businessName || null,
+      role: requestedRole
+    });
+
+    const linkedIds = Array.from(new Set([cleanId, inputEmail, inputPhone].filter(Boolean)));
+    for (const lid of linkedIds) {
+      this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE LOWER(identifier) = LOWER(?) AND is_used = 0', [lid]);
+      const otpId = this.db.uuid();
+      this.db.execute(`
+        INSERT INTO auth_otps (id, identifier, otp_code, role, expires_at, metadata_json)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `, [otpId, lid, otpCode, requestedRole, expiresAt, metadataJson]);
+    }
+
     if (this.notifService) {
       try {
-        const targetEmail = inputEmail || (isEmail ? cleanId : null) || (targetVendor && targetVendor.contact_email && !targetVendor.contact_email.includes('@tripmozy.local') ? targetVendor.contact_email : null) || (targetUser && targetUser.email && !targetUser.email.includes('@tripmozy.local') ? targetUser.email : null);
-        const targetPhone = inputPhone || (!isEmail ? cleanId : null) || (targetVendor && targetVendor.contact_phone ? targetVendor.contact_phone : null) || (targetUser && targetUser.phone ? targetUser.phone : null);
+        const targetEmail = inputEmail || (isEmail ? cleanId : null) ||
+          (targetVendor?.contact_email && !targetVendor.contact_email.includes('@tripmozy.local') ? targetVendor.contact_email : null) ||
+          (targetCaptain?.email && !targetCaptain.email.includes('@tripmozy.local') ? targetCaptain.email : null) ||
+          (targetUser?.email && !targetUser.email.includes('@tripmozy.local') ? targetUser.email : null);
 
-        // 1. Deliver OTP directly to Gmail / Email whenever email is provided or linked
+        const targetPhone = inputPhone || (!isEmail ? cleanId : null) ||
+          targetVendor?.contact_phone || targetCaptain?.phone || targetUser?.phone || null;
+
         if (targetEmail && targetEmail.includes('@') && !targetEmail.includes('@tripmozy.local')) {
-          console.log(`[AuthService] Delivering OTP ${otpCode} to Gmail: ${targetEmail}`);
           this.notifService.send({
             destination: targetEmail,
             channel: 'email',
@@ -341,10 +731,7 @@ class AuthService {
             payload: { otpCode, destination: targetEmail }
           });
         }
-
-        // 2. Deliver OTP via SMS and WhatsApp whenever mobile phone is provided
         if (targetPhone && targetPhone.replace(/\D/g, '').length >= 10) {
-          console.log(`[AuthService] Delivering OTP ${otpCode} to Mobile: ${targetPhone}`);
           this.notifService.send({
             destination: targetPhone,
             channel: 'sms',
@@ -373,20 +760,20 @@ class AuthService {
       accountExists: !!existingRole,
       autoSwitchedToLogin,
       message: autoSwitchedToLogin
-        ? `An account is already registered. Automatically switched to Log In. Verification code sent to ${this.maskIdentifier(primaryTarget)}.`
+        ? `Account found. Verification code sent to ${this.maskIdentifier(primaryTarget)}.`
         : (hasEmail
-            ? `Verification code sent to your Gmail (${this.maskIdentifier(primaryTarget)})`
+            ? `Verification code sent to your email (${this.maskIdentifier(primaryTarget)})`
             : `Verification code sent via SMS to ${this.maskIdentifier(primaryTarget)}`),
       identifier: primaryTarget,
       email: inputEmail || (isEmail ? cleanId : null),
       phone: inputPhone || (!isEmail ? cleanId : null),
       channel: hasEmail ? 'email' : 'sms',
-      role,
-      otpCode: (process.env.NODE_ENV !== 'production' || process.env.ALLOW_TEST_OTP === 'true') ? otpCode : undefined
+      role: requestedRole,
+      otpCode: (!isProductionRuntime() || process.env.ALLOW_TEST_OTP === 'true') ? otpCode : undefined
     };
   }
 
-  // Direct Admin Password Authentication
+  // Direct Admin Password Authentication (scrypt + legacy SHA-256 auto-upgrade)
   adminPasswordLogin(payload = {}) {
     const rawIdentifier = payload.identifier || payload.email || payload.adminId || payload.username || payload.id;
     const rawPassword = payload.password;
@@ -395,126 +782,86 @@ class AuthService {
     }
 
     const cleanId = this.normalizeIdentifier(rawIdentifier).toLowerCase();
+    const lookupEmail = cleanId === 'admin' ? 'tripmozy@gmail.com' : cleanId;
     const cleanPassword = String(rawPassword).trim();
-    const passHash = crypto.createHash('sha256').update(cleanPassword).digest('hex');
 
-    // 1. Check in admin_credentials
     let cred = null;
     try {
-      cred = this.db.queryOne(`
-        SELECT * FROM admin_credentials
-        WHERE LOWER(email) = LOWER(?)
-      `, [cleanId]);
+      cred = this.db.queryOne('SELECT * FROM admin_credentials WHERE LOWER(email) = LOWER(?)', [lookupEmail]);
     } catch (_) {}
 
-    // Fallback: Also accept 'tripmozy@gmail.com' or 'admin@tripmozy.com' or 'admin'
-    const isMasterAdmin = cleanId === 'tripmozy@gmail.com' || cleanId === 'admin@tripmozy.com' || cleanId === 'admin';
-    const masterPassHash = '466748976afcd72bec8a7c9bd0a7f25033e811fec64f541e86611435b987946a'; // TripMozy@Admin2026!
-
-    if (!cred && isMasterAdmin && passHash === masterPassHash) {
-      cred = {
-        id: 'admin_user_001',
-        email: cleanId.includes('@') ? cleanId : 'tripmozy@gmail.com',
-        password_hash: masterPassHash,
-        role: 'admin'
-      };
-    }
-
-    if (!cred || cred.password_hash !== passHash) {
+    if (!cred) {
       throw new Error('Invalid Admin ID or Password');
     }
 
-    // Ensure user profile exists
+    const check = verifyPassword(cleanPassword, cred.password_hash);
+    if (!check.valid) {
+      throw new Error('Invalid Admin ID or Password');
+    }
+
+    if (check.needsRehash) {
+      try {
+        const upgraded = hashPassword(cleanPassword);
+        this.db.execute("UPDATE admin_credentials SET password_hash = ?, updated_at = datetime('now') WHERE id = ?", [upgraded, cred.id]);
+      } catch (_) {}
+    }
+
     let user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = LOWER(?)', [cred.email]);
     if (!user) {
       const uid = this.db.uuid();
       this.db.execute(`
-        INSERT INTO user_profiles (id, email, role, display_name, status, is_phone_verified, is_email_verified)
-        VALUES (?, ?, 'admin', 'TripMozy Super Admin', 'active', 1, 1)
+        INSERT INTO user_profiles (id, email, role, display_name, status, is_phone_verified, is_email_verified, session_version)
+        VALUES (?, ?, 'admin', 'TripMozy Super Admin', 'active', 1, 1, 1)
       `, [uid, cred.email]);
       user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [uid]);
     } else if (user.role !== 'admin') {
       this.db.execute("UPDATE user_profiles SET role = 'admin', status = 'active' WHERE id = ?", [user.id]);
+      user.role = 'admin';
     }
 
-    // Generate secure session token (stateless HMAC-signed for serverless resilience)
-    const sessionToken = this.generateSignedToken({
-      userId: user.id,
-      role: 'admin',
-      email: user.email,
-      phone: user.phone,
-      displayName: user.display_name || 'TripMozy Super Admin'
-    });
-    const tokenHash = crypto.createHash('sha256').update(sessionToken).digest('hex');
-    const sessionId = this.db.uuid();
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-
-    try {
-      this.db.execute(`
-        INSERT INTO auth_sessions (id, user_id, role, token_hash, expires_at)
-        VALUES (?, ?, 'admin', ?, ?)
-      `, [sessionId, user.id, tokenHash, expiresAt]);
-    } catch (_) {}
-
-    return {
-      success: true,
-      token: sessionToken,
-      sessionToken,
-      role: 'admin',
-      redirectUrl: '/admin',
-      user: {
-        id: user.id,
-        email: user.email,
-        displayName: user.display_name || 'TripMozy Super Admin',
-        role: 'admin'
-      }
-    };
+    this._assertAccountActiveForLogin(user);
+    return this._issueSession(user);
   }
 
-
-  // Request Password Reset via Email OTP Confirmation
+  // Request Password Reset via Email OTP Confirmation (anti-enumeration safe)
   requestPasswordReset(payload = {}) {
     const rawEmail = payload.email || payload.identifier;
-    if (!rawEmail || !rawEmail.includes('@')) {
+    if (!rawEmail || !String(rawEmail).includes('@')) {
       throw new Error('Please enter a valid email address');
     }
 
     const cleanEmail = this.normalizeIdentifier(rawEmail).toLowerCase();
 
-    // Check across user_profiles, admin_credentials, vendor_accounts
-    let user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = ?', [cleanEmail]);
-    let adminCred = this.db.queryOne('SELECT * FROM admin_credentials WHERE LOWER(email) = ?', [cleanEmail]);
-    let vendor = this.db.queryOne('SELECT * FROM vendor_accounts WHERE LOWER(contact_email) = ?', [cleanEmail]);
-    const isMasterAdmin = cleanEmail === 'tripmozy@gmail.com' || cleanEmail === 'admin@tripmozy.com';
+    const user = this.findUserByIdentifier(cleanEmail);
+    const adminCred = this.db.queryOne('SELECT * FROM admin_credentials WHERE LOWER(email) = ?', [cleanEmail]);
+    const vendor = this.db.queryOne('SELECT * FROM vendor_accounts WHERE LOWER(contact_email) = ?', [cleanEmail]);
+    const captain = this.db.queryOne('SELECT * FROM cab_captains WHERE LOWER(email) = ?', [cleanEmail]);
 
-    if (!user && !adminCred && !vendor && !isMasterAdmin) {
-      throw new Error('No account found registered with this email address. Please check your spelling or create an account.');
+    if (!user && !adminCred && !vendor && !captain) {
+      // Safe generic response (prevents email enumeration)
+      return {
+        success: true,
+        message: `If an account is registered for ${this.maskIdentifier(cleanEmail)}, a 6-digit password reset code has been dispatched.`,
+        email: cleanEmail
+      };
     }
 
     let role = 'customer';
-    if (isMasterAdmin || adminCred || (user && user.role === 'admin')) {
-      role = 'admin';
-    } else if (vendor || (user && user.role === 'vendor')) {
-      role = 'vendor';
-    } else if (user) {
-      role = user.role;
-    }
+    if (adminCred || user?.role === 'admin') role = 'admin';
+    else if (captain || user?.role === 'cab_captain') role = 'cab_captain';
+    else if (vendor || user?.role === 'vendor') role = 'vendor';
+    else if (user) role = user.role;
 
-    // Generate 6-digit OTP
     const otpCode = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const otpId = this.db.uuid();
 
-    // Mark previous reset OTPs as used
     this.db.execute("UPDATE auth_otps SET is_used = 1 WHERE LOWER(identifier) = ? AND role = 'password_reset'", [cleanEmail]);
-
-    // Insert new OTP record
     this.db.execute(`
       INSERT INTO auth_otps (id, identifier, otp_code, role, expires_at)
       VALUES (?, ?, ?, 'password_reset', ?)
     `, [otpId, cleanEmail, otpCode, expiresAt]);
 
-    // Dispatch email
     if (this.notifService) {
       try {
         this.notifService.send({
@@ -528,14 +875,13 @@ class AuthService {
         console.error('[AuthService] Error dispatching password reset email:', err.message);
       }
     }
-    console.log(`[AuthService] Password Reset OTP for ${cleanEmail} (${role}): ${otpCode}`);
 
     return {
       success: true,
-      message: `A 6-digit password reset verification code has been dispatched to ${this.maskIdentifier(cleanEmail)}`,
+      message: `If an account is registered for ${this.maskIdentifier(cleanEmail)}, a 6-digit password reset code has been dispatched.`,
       email: cleanEmail,
       role,
-      otpCode: (process.env.NODE_ENV !== 'production' || process.env.ALLOW_TEST_OTP === 'true') ? otpCode : undefined
+      otpCode: (!isProductionRuntime() || process.env.ALLOW_TEST_OTP === 'true') ? otpCode : undefined
     };
   }
 
@@ -546,7 +892,7 @@ class AuthService {
     const rawPassword = payload.newPassword || payload.password;
     const confirmPassword = payload.confirmPassword;
 
-    if (!rawEmail || !rawEmail.includes('@')) {
+    if (!rawEmail || !String(rawEmail).includes('@')) {
       throw new Error('Please enter a valid email address');
     }
     const cleanEmail = this.normalizeIdentifier(rawEmail).toLowerCase();
@@ -563,7 +909,6 @@ class AuthService {
       throw new Error('New passwords do not match');
     }
 
-    // Verify OTP
     const otpRecord = this.db.queryOne(`
       SELECT * FROM auth_otps
       WHERE LOWER(identifier) = ? AND otp_code = ? AND role = 'password_reset' AND is_used = 0
@@ -571,11 +916,9 @@ class AuthService {
     `, [cleanEmail, code]);
 
     if (!otpRecord) {
-      // Security: Increment failed attempts on active reset OTPs for this email
       try {
         this.db.execute(`
-          UPDATE auth_otps
-          SET attempts = attempts + 1
+          UPDATE auth_otps SET attempts = attempts + 1
           WHERE LOWER(identifier) = ? AND role = 'password_reset' AND is_used = 0
         `, [cleanEmail]);
 
@@ -590,71 +933,55 @@ class AuthService {
             UPDATE auth_otps SET is_used = 1
             WHERE LOWER(identifier) = ? AND role = 'password_reset' AND is_used = 0
           `, [cleanEmail]);
-          throw new Error('Too many incorrect verification attempts. For your security, this code has been deactivated. Please request a new code.');
+          throw new Error('Too many incorrect verification attempts. Please request a new code.');
         }
       } catch (attemptErr) {
-        if (attemptErr.message.includes('Too many incorrect verification attempts')) {
-          throw attemptErr;
-        }
+        if (attemptErr.message.includes('Too many incorrect verification attempts')) throw attemptErr;
       }
       throw new Error('Invalid verification code. Please check the code or request a new one.');
     }
 
-    const now = new Date().toISOString();
-    if (otpRecord.expires_at < now) {
+    if (otpRecord.expires_at < new Date().toISOString()) {
       this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [otpRecord.id]);
       throw new Error('Verification code has expired. Please request a new code.');
     }
 
-    // Invalidate the used OTP
     this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [otpRecord.id]);
 
-    // Hash the new password using SHA-256
-    const newPassHash = crypto.createHash('sha256').update(cleanPassword).digest('hex');
+    const newPassHash = hashPassword(cleanPassword);
+    let user = this.findUserByIdentifier(cleanEmail);
+    const adminCred = this.db.queryOne('SELECT * FROM admin_credentials WHERE LOWER(email) = ?', [cleanEmail]);
+    const role = adminCred ? 'admin' : (user ? user.role : 'customer');
 
-    // Update in user_profiles
-    let user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = ?', [cleanEmail]);
-    const isMasterAdmin = cleanEmail === 'tripmozy@gmail.com' || cleanEmail === 'admin@tripmozy.com';
-
-    let role = isMasterAdmin ? 'admin' : 'customer';
     if (user) {
-      role = user.role;
       this.db.execute(`
         UPDATE user_profiles
-        SET password_hash = ?, updated_at = datetime('now')
+        SET password_hash = ?, session_version = COALESCE(session_version, 1) + 1,
+            is_email_verified = 1,
+            status = CASE WHEN status = 'pending_verification' THEN 'active' ELSE status END,
+            updated_at = datetime('now')
         WHERE id = ?
       `, [newPassHash, user.id]);
     } else {
       const uid = this.db.uuid();
       this.db.execute(`
-        INSERT INTO user_profiles (id, email, role, display_name, password_hash, status, is_phone_verified, is_email_verified)
-        VALUES (?, ?, ?, ?, ?, 'active', 1, 1)
-      `, [uid, cleanEmail, role, isMasterAdmin ? 'TripMozy Super Admin' : cleanEmail.split('@')[0], newPassHash]);
+        INSERT INTO user_profiles (id, email, role, display_name, password_hash, status, is_phone_verified, is_email_verified, session_version)
+        VALUES (?, ?, ?, ?, ?, 'active', 1, 1, 1)
+      `, [uid, cleanEmail, role, cleanEmail.split('@')[0], newPassHash]);
       user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [uid]);
     }
 
-    // If admin or master admin, also update admin_credentials
-    if (role === 'admin' || isMasterAdmin) {
-      let cred = this.db.queryOne('SELECT * FROM admin_credentials WHERE LOWER(email) = ?', [cleanEmail]);
-      if (cred) {
-        this.db.execute(`
-          UPDATE admin_credentials
-          SET password_hash = ?, updated_at = datetime('now')
-          WHERE LOWER(email) = ?
-        `, [newPassHash, cleanEmail]);
+    if (role === 'admin' || adminCred) {
+      if (adminCred) {
+        this.db.execute("UPDATE admin_credentials SET password_hash = ?, updated_at = datetime('now') WHERE LOWER(email) = ?", [newPassHash, cleanEmail]);
       } else {
-        const credId = this.db.uuid();
-        this.db.execute(`
-          INSERT INTO admin_credentials (id, email, password_hash, role)
-          VALUES (?, ?, ?, 'admin')
-        `, [credId, cleanEmail, newPassHash]);
+        this.db.execute("INSERT INTO admin_credentials (id, email, password_hash, role) VALUES (?, ?, ?, 'admin')", [this.db.uuid(), cleanEmail, newPassHash]);
       }
     }
 
-    // Invalidate all existing sessions for this user so old logins are revoked
-    this.db.execute('DELETE FROM auth_sessions WHERE user_id = ?', [user.id]);
+    // Revoke all active DB sessions for this user
+    this.db.execute("UPDATE auth_sessions SET revoked_at = datetime('now') WHERE user_id = ?", [user.id]);
 
-    // Send confirmation email
     if (this.notifService) {
       try {
         this.notifService.send({
@@ -669,130 +996,87 @@ class AuthService {
 
     return {
       success: true,
-      message: 'Password successfully updated! Your previous password has been removed and you can now log in with your new password.',
+      message: 'Password successfully updated! You can now sign in with your new password.',
       email: cleanEmail,
       role
     };
   }
 
-  // Universal Password Login for Customer, Tour Operator, and Super Admin
+  // Universal Password Login for Customer, Cab Captain, Tour Operator, and Admin (Email OR Mobile Number)
   passwordLogin(payload = {}) {
     const rawIdentifier = payload.identifier || payload.email || payload.phone || payload.adminId || payload.username || payload.id;
     const rawPassword = payload.password;
     if (!rawIdentifier || !rawPassword) {
-      throw new Error('Please provide both Email / ID and Password');
+      throw new Error('Please provide both Email / Mobile Number and Password');
     }
 
-    const cleanId = this.normalizeIdentifier(rawIdentifier).toLowerCase();
+    const cleanId = this.normalizeIdentifier(rawIdentifier);
     const cleanPassword = String(rawPassword).trim();
-    const passHash = crypto.createHash('sha256').update(cleanPassword).digest('hex');
 
-    // 1. Check Admin credentials
+    // 1. Check Admin credentials if identifier is email or 'admin'
     let adminCred = null;
     try {
-      adminCred = this.db.queryOne('SELECT * FROM admin_credentials WHERE LOWER(email) = ?', [cleanId]);
+      const lookup = cleanId.toLowerCase() === 'admin' ? 'tripmozy@gmail.com' : cleanId.toLowerCase();
+      adminCred = this.db.queryOne('SELECT * FROM admin_credentials WHERE LOWER(email) = ?', [lookup]);
     } catch (_) {}
-    const isMasterAdmin = cleanId === 'tripmozy@gmail.com' || cleanId === 'admin@tripmozy.com' || cleanId === 'admin';
 
-    if (adminCred || isMasterAdmin) {
+    if (adminCred) {
       return this.adminPasswordLogin(payload);
     }
 
-    // 2. Look up user profile by email or phone
-    let user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = ?', [cleanId]);
+    // 2. Find user by email OR normalized mobile number
+    const user = this.findUserByIdentifier(cleanId);
     if (!user) {
-      const digits = cleanId.replace(/\D/g, '').slice(-10);
-      if (digits.length === 10) {
-        user = this.db.queryOne('SELECT * FROM user_profiles WHERE phone LIKE ?', [`%${digits}`]);
-      }
+      throw new Error('Invalid email/mobile number or password.');
     }
 
-    // If vendor account exists with this contact_email
-    if (!user) {
-      const vendorAcc = this.db.queryOne('SELECT * FROM vendor_accounts WHERE LOWER(contact_email) = ?', [cleanId]);
-      if (vendorAcc && vendorAcc.user_id) {
-        user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [vendorAcc.user_id]);
-      }
+    let vendor = null;
+    let captain = null;
+    if (user.role === 'vendor') {
+      vendor = this.db.queryOne("SELECT * FROM vendor_accounts WHERE user_id = ? ORDER BY (status = 'active') DESC, created_at DESC LIMIT 1", [user.id]);
+    } else if (user.role === 'cab_captain') {
+      captain = this.db.queryOne('SELECT * FROM cab_captains WHERE user_id = ? LIMIT 1', [user.id]);
     }
 
-    if (!user) {
-      throw new Error('No account found with this email. Please check your spelling or sign up.');
-    }
-
-    if (user.status === 'suspended') {
-      throw new Error('This account has been suspended. Please contact TripMozy Support.');
-    }
+    this._assertAccountActiveForLogin(user, vendor || captain);
 
     if (!user.password_hash) {
-      const err = new Error('No password configured for this account yet. Please use "Forgot / Reset Password" to set a password using email OTP confirmation.');
+      const err = new Error('No password configured for this account yet. Please use "Reset Password" or sign in with 6-digit OTP.');
       err.needsPasswordSet = true;
       throw err;
     }
 
-    if (user.password_hash !== passHash) {
-      throw new Error('Invalid password. Please check your password or use "Forgot / Reset Password".');
+    const check = verifyPassword(cleanPassword, user.password_hash);
+    if (!check.valid) {
+      throw new Error('Invalid email/mobile number or password.');
     }
 
-    let vendor = null;
-    if (user.role === 'vendor') {
-      vendor = this.db.queryOne('SELECT * FROM vendor_accounts WHERE user_id = ?', [user.id]);
+    // Upgrade legacy SHA-256 hash transparently to scrypt
+    if (check.needsRehash) {
+      try {
+        const upgraded = hashPassword(cleanPassword);
+        this.db.execute("UPDATE user_profiles SET password_hash = ?, updated_at = datetime('now') WHERE id = ?", [upgraded, user.id]);
+      } catch (_) {}
     }
 
-    // Create session (stateless HMAC-signed for serverless resilience)
-    const sessionToken = this.generateSignedToken({
-      userId: user.id,
-      role: user.role,
-      email: user.email,
-      phone: user.phone,
-      displayName: user.display_name,
-      vendorId: vendor ? vendor.id : null
-    });
-    const tokenHash = crypto.createHash('sha256').update(sessionToken).digest('hex');
-    const sessionId = this.db.uuid();
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-
-    try {
-      this.db.execute(`
-        INSERT INTO auth_sessions (id, user_id, role, token_hash, expires_at)
-        VALUES (?, ?, ?, ?, ?)
-      `, [sessionId, user.id, user.role, tokenHash, expiresAt]);
-    } catch (_) {}
-
-    const redirectUrl = user.role === 'admin' ? '/admin' : (user.role === 'vendor' ? '/partner/dashboard' : '/');
-
-    return {
-      success: true,
-      token: sessionToken,
-      sessionToken,
-      role: user.role,
-      redirectUrl,
-      user: {
-        id: user.id,
-        email: user.email,
-        phone: user.phone,
-        displayName: user.display_name,
-        role: user.role
-      },
-      vendor
-    };
+    return this._issueSession(user, { vendor, captain });
   }
 
-  // Verify OTP code and establish user/vendor session
-  verifyOtp({ identifier, otpCode, role = 'customer' }) {
+  // Verify OTP code and establish user/vendor/cab_captain session
+  verifyOtp({ identifier, otpCode, role = 'customer', password = null }) {
     const cleanId = this.normalizeIdentifier(identifier);
     const code = String(otpCode || '').trim();
-    const cleanDigits = cleanId.replace(/\D/g, '').slice(-10);
+    const cleanDigits = AuthService.extractPhoneLast10(cleanId);
 
     if (!code || code.length !== 6) {
       throw new Error('Please enter a valid 6-digit verification code');
     }
 
-    // Look up OTP - if role is provided, try that first; otherwise fall back to identifier + code
     let otpRecord = null;
     if (role) {
       otpRecord = this.db.queryOne(`
         SELECT * FROM auth_otps
-        WHERE identifier = ? AND otp_code = ? AND role = ? AND is_used = 0
+        WHERE LOWER(identifier) = LOWER(?) AND otp_code = ? AND role = ? AND is_used = 0
           AND datetime('now') <= datetime(expires_at)
         ORDER BY created_at DESC LIMIT 1
       `, [cleanId, code, role]);
@@ -801,201 +1085,143 @@ class AuthService {
     if (!otpRecord) {
       otpRecord = this.db.queryOne(`
         SELECT * FROM auth_otps
-        WHERE identifier = ? AND otp_code = ? AND is_used = 0
+        WHERE LOWER(identifier) = LOWER(?) AND otp_code = ? AND is_used = 0
           AND datetime('now') <= datetime(expires_at)
         ORDER BY created_at DESC LIMIT 1
       `, [cleanId, code]);
     }
 
     if (!otpRecord) {
-      // Security: Increment failed attempts on active OTPs for this identifier
       try {
         this.db.execute(`
-          UPDATE auth_otps
-          SET attempts = attempts + 1
-          WHERE identifier = ? AND is_used = 0 AND datetime('now') <= datetime(expires_at)
+          UPDATE auth_otps SET attempts = attempts + 1
+          WHERE LOWER(identifier) = LOWER(?) AND is_used = 0 AND datetime('now') <= datetime(expires_at)
         `, [cleanId]);
 
         const latest = this.db.queryOne(`
           SELECT attempts FROM auth_otps
-          WHERE identifier = ? AND is_used = 0 AND datetime('now') <= datetime(expires_at)
+          WHERE LOWER(identifier) = LOWER(?) AND is_used = 0 AND datetime('now') <= datetime(expires_at)
           ORDER BY created_at DESC LIMIT 1
         `, [cleanId]);
 
         if (latest && latest.attempts >= 5) {
-          this.db.execute(`
-            UPDATE auth_otps SET is_used = 1
-            WHERE identifier = ? AND is_used = 0
-          `, [cleanId]);
-          throw new Error('Too many incorrect verification attempts. For your security, this code has been deactivated. Please request a new code.');
+          this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE LOWER(identifier) = LOWER(?) AND is_used = 0', [cleanId]);
+          throw new Error('Too many incorrect verification attempts. Please request a new code.');
         }
       } catch (attemptErr) {
-        if (attemptErr.message.includes('Too many incorrect verification attempts')) {
-          throw attemptErr;
-        }
+        if (attemptErr.message.includes('Too many incorrect verification attempts')) throw attemptErr;
       }
       throw new Error('Invalid or expired verification code. Please check and try again.');
     }
 
-    // Adopt the role from the valid OTP record
-    role = otpRecord.role;
+    let meta = {};
+    try { meta = otpRecord.metadata_json ? JSON.parse(otpRecord.metadata_json) : {}; } catch (_) {}
 
+    role = otpRecord.role || role;
     const existingRole = this.getExistingRole(cleanId);
     if (existingRole && existingRole !== role) {
-      if (existingRole === 'customer' && role === 'vendor') {
-        const hasBookings = this.db.queryOne(`
-          SELECT b.id FROM bookings b
-          JOIN user_profiles u ON b.customer_id = u.id
-          WHERE u.email = ? OR u.phone = ? OR (length(?) >= 10 AND u.phone LIKE ?)
-        `, [cleanId, cleanId, cleanDigits, `%${cleanDigits}%`]);
-
-        if (hasBookings) {
-          throw new Error('This account has confirmed bookings as a Customer. Role locking prevents access to Tour Operator Partner Portal.');
-        } else {
-          this.db.execute("UPDATE user_profiles SET role = 'vendor' WHERE email = ? OR phone = ?", [cleanId, cleanId]);
-        }
+      if (existingRole === 'vendor' && role !== 'vendor') {
+        throw new Error('This account is registered as a TripMozy Tour Operator Partner.');
       }
-      if (existingRole === 'vendor' && role === 'customer') {
-        throw new Error('This account is registered as a TripMozy Tour Operator Partner. Role locking prevents access to Customer Portal.');
+      if (existingRole === 'cab_captain' && role !== 'cab_captain') {
+        throw new Error('This account is registered as a TripMozy Cab Captain.');
       }
     }
 
-    // Mark consumed
     this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [otpRecord.id]);
 
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(); // 30 days
+    let passHashToSet = meta.passwordHash || null;
+    if (!passHashToSet && password && String(password).trim().length >= 6) {
+      passHashToSet = hashPassword(password);
+    }
 
-    if (role === 'vendor') {
-      const isKnownPartner = cleanId.toLowerCase().includes('tripmozy@gmail.com') ||
-                             cleanId.toLowerCase().includes('sujansutradhar2004@gmail.com');
+    let user = this.findUserByIdentifier(cleanId);
+    if (!user && role === 'customer') {
+      const isEmail = cleanId.includes('@');
+      const userId = this.db.uuid();
+      this.db.execute(`
+        INSERT INTO user_profiles (id, email, phone, role, display_name, password_hash, status, is_email_verified, is_phone_verified)
+        VALUES (?, ?, ?, 'customer', ?, ?, 'active', ?, ?)
+      `, [
+        userId,
+        isEmail ? cleanId : `traveler_${cleanDigits || Date.now()}@tripmozy.local`,
+        isEmail ? null : cleanId,
+        meta.name || 'Traveler',
+        passHashToSet,
+        isEmail ? 1 : 0,
+        isEmail ? 0 : 1
+      ]);
+      user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [userId]);
+    } else if (!user && role === 'vendor') {
+      const vendor = this.registerNewVendor({ cleanId, isEmail: cleanId.includes('@'), cleanDigits, name: meta.name, businessName: meta.businessName });
+      user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [vendor.user_id]);
+    }
 
-      let vendor = null;
-      if (isKnownPartner) {
-        vendor = this.db.queryOne("SELECT v.*, u.id as user_id, u.display_name FROM vendor_accounts v JOIN user_profiles u ON v.user_id = u.id WHERE v.id = '30913fc5-870f-44a9-a077-99a5bfbd9f6e'");
-      } else {
-        vendor = this.db.queryOne(`
-          SELECT v.*, u.id as user_id, u.display_name, u.email as u_email, u.phone as u_phone
-          FROM vendor_accounts v
-          LEFT JOIN user_profiles u ON v.user_id = u.id
-          WHERE LOWER(v.contact_email) = LOWER(?)
-             OR replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-             OR LOWER(u.email) = LOWER(?)
-             OR replace(replace(replace(replace(u.phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-             OR (length(?) = 10 AND (
-                   replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
-                OR replace(replace(replace(replace(u.phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
-             ))
-        `, [
-          cleanId, cleanDigits, cleanId, cleanDigits,
-          cleanDigits, `%${cleanDigits}%`, `%${cleanDigits}%`
-        ]);
-      }
+    if (!user) {
+      throw new Error('Account setup incomplete. Please register again.');
+    }
 
+    // Activate account & store password hash if provided during signup
+    this.db.execute(`
+      UPDATE user_profiles
+      SET status = CASE WHEN status = 'pending_verification' THEN 'active' ELSE status END,
+          is_email_verified = CASE WHEN ? = 1 THEN 1 ELSE is_email_verified END,
+          is_phone_verified = CASE WHEN ? = 1 THEN 1 ELSE is_phone_verified END,
+          password_hash = COALESCE(?, password_hash),
+          updated_at = datetime('now')
+      WHERE id = ?
+    `, [cleanId.includes('@') ? 1 : 0, !cleanId.includes('@') ? 1 : 0, passHashToSet, user.id]);
+
+    user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [user.id]);
+
+    let vendor = null;
+    let captain = null;
+    if (user.role === 'vendor') {
+      vendor = this.db.queryOne("SELECT * FROM vendor_accounts WHERE user_id = ? ORDER BY (status = 'active') DESC, created_at DESC LIMIT 1", [user.id]);
       if (!vendor) {
-        vendor = this.registerNewVendor({ cleanId, isEmail: cleanId.includes('@'), cleanDigits });
-      }
-
-      let sessionUserId = vendor.user_id;
-      if (!sessionUserId) {
-        const u = this.db.queryOne('SELECT id FROM user_profiles WHERE LOWER(email) = LOWER(?) LIMIT 1', [vendor.contact_email || cleanId]);
-        if (u) {
-          sessionUserId = u.id;
-          this.db.execute('UPDATE vendor_accounts SET user_id = ? WHERE id = ?', [sessionUserId, vendor.id]);
-        } else {
-          sessionUserId = this.db.uuid();
-          this.db.execute(`
-            INSERT INTO user_profiles (id, email, phone, role, display_name, status)
-            VALUES (?, ?, ?, 'vendor', ?, 'active')
-          `, [sessionUserId, vendor.contact_email || cleanId, vendor.contact_phone || null, vendor.contact_person || 'Partner']);
-          this.db.execute('UPDATE vendor_accounts SET user_id = ? WHERE id = ?', [sessionUserId, vendor.id]);
-        }
-      }
-
-      const sessionToken = this.generateSignedToken({
-        userId: sessionUserId,
-        role: 'vendor',
-        email: vendor.contact_email || cleanId,
-        phone: vendor.contact_phone || null,
-        displayName: vendor.business_name,
-        vendorId: vendor.id
-      });
-      const tokenHash = crypto.createHash('sha256').update(sessionToken).digest('hex');
-      const sessionId = this.db.uuid();
-
-      try {
-        this.db.execute(`
-          INSERT INTO auth_sessions (id, user_id, role, token_hash, expires_at)
-          VALUES (?, ?, 'vendor', ?, ?)
-        `, [sessionId, sessionUserId, tokenHash, expiresAt]);
-      } catch (_) {}
-
-      return {
-        success: true,
-        sessionToken,
-        token: sessionToken,
-        role: 'vendor',
-        vendor: {
-          id: vendor.id,
-          businessName: vendor.business_name,
-          contactPhone: vendor.contact_phone,
-          contactEmail: vendor.contact_email
-        },
-        redirectUrl: `/partner/dashboard?vendorId=${vendor.id}`
-      };
-    } else {
-      // Customer
-      let user = this.db.queryOne(
-        "SELECT * FROM user_profiles WHERE (email = ? OR phone = ? OR (length(?) >= 10 AND phone LIKE ?)) AND role = 'customer'",
-        [cleanId, cleanId, cleanDigits, `%${cleanDigits}%`]
-      );
-
-      if (!user) {
-        const userId = this.db.uuid();
-        this.db.execute(`
-          INSERT INTO user_profiles (id, email, phone, role, display_name, status)
-          VALUES (?, ?, ?, 'customer', 'Traveler', 'active')
-        `, [userId, isEmail ? cleanId : `traveler_${cleanId.replace(/\D/g, '')}@tripmozy.local`, isEmail ? null : cleanId]);
-        user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [userId]);
-      }
-
-      const sessionToken = this.generateSignedToken({
-        userId: user.id,
-        role: 'customer',
-        email: user.email,
-        phone: user.phone,
-        displayName: user.display_name
-      });
-      const tokenHash = crypto.createHash('sha256').update(sessionToken).digest('hex');
-      const sessionId = this.db.uuid();
-
-      try {
-        this.db.execute(`
-          INSERT INTO auth_sessions (id, user_id, role, token_hash, expires_at)
-          VALUES (?, ?, 'customer', ?, ?)
-        `, [sessionId, user.id, tokenHash, expiresAt]);
-      } catch (_) {}
-
-      return {
-        success: true,
-        sessionToken,
-        token: sessionToken,
-        role: 'customer',
-        user: {
-          id: user.id,
+        vendor = this.db.transaction(tx => this._createVendorRecordsInTx(tx, {
+          userId: user.id,
           displayName: user.display_name,
           email: user.email,
-          phone: user.phone
-        },
-        redirectUrl: '/booking'
-      };
+          phone: user.phone || '+919876543210',
+          businessName: meta.businessName,
+          cleanDigits
+        }));
+      }
+    } else if (user.role === 'cab_captain') {
+      captain = this.db.queryOne('SELECT * FROM cab_captains WHERE user_id = ? LIMIT 1', [user.id]);
+      if (!captain) {
+        captain = this.db.transaction(tx => this._createCaptainRecordsInTx(tx, {
+          userId: user.id,
+          fullName: user.display_name,
+          email: user.email,
+          phone: user.phone || '+919876543210'
+        }));
+      }
     }
+
+    this._assertAccountActiveForLogin(user, vendor || captain);
+    return this._issueSession(user, { vendor, captain });
   }
 
-  // Validate session token from Cookie or Bearer header
+  // Validate session token from HttpOnly Cookie or Bearer header
   validateSession(token) {
     if (!token || typeof token !== 'string') return { authenticated: false };
 
-    // 1. Stateless HMAC Signed Token Check (serverless-resilient across all ephemeral instances)
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+    // Reject explicitly logged-out / revoked tokens immediately
+    try {
+      const revoked = this.db.queryOne('SELECT token_hash FROM revoked_tokens WHERE token_hash = ?', [tokenHash]);
+      if (revoked) return { authenticated: false };
+    } catch (_) {}
+
+    try {
+      const dbSess = this.db.queryOne('SELECT revoked_at FROM auth_sessions WHERE token_hash = ?', [tokenHash]);
+      if (dbSess && dbSess.revoked_at) return { authenticated: false };
+    } catch (_) {}
+
+    // 1. Stateless HMAC Signed Token Check
     if (token.includes('.')) {
       const parts = token.split('.');
       if (parts.length === 2) {
@@ -1016,14 +1242,42 @@ class AuthService {
                 }
               } catch (_) {}
 
-              let vendorObj = null;
-              if (payload.vid) {
-                try {
-                  vendorObj = this.db.queryOne('SELECT * FROM vendor_accounts WHERE id = ?', [payload.vid]);
-                } catch (_) {}
+              // Enforce live suspension, disability, and password-reset session_version
+              if (dbUser) {
+                if (['suspended', 'disabled', 'rejected', 'pending_verification', 'pending_approval'].includes(dbUser.status)) {
+                  return { authenticated: false, status: dbUser.status };
+                }
+                if (payload.sv && dbUser.session_version && Number(payload.sv) < Number(dbUser.session_version)) {
+                  return { authenticated: false };
+                }
               }
 
               const role = (dbUser && dbUser.role) || payload.role;
+              let vendorObj = null;
+              let captainObj = null;
+
+              if (role === 'vendor' || payload.vid) {
+                try {
+                  vendorObj = payload.vid
+                    ? this.db.queryOne('SELECT * FROM vendor_accounts WHERE id = ?', [payload.vid])
+                    : (dbUser ? this.db.queryOne('SELECT * FROM vendor_accounts WHERE user_id = ? LIMIT 1', [dbUser.id]) : null);
+                } catch (_) {}
+                if (vendorObj && (vendorObj.status === 'suspended' || vendorObj.verification_status === 'suspended' || vendorObj.verification_status === 'rejected')) {
+                  return { authenticated: false };
+                }
+              }
+
+              if (role === 'cab_captain' || payload.cid) {
+                try {
+                  captainObj = payload.cid
+                    ? this.db.queryOne('SELECT * FROM cab_captains WHERE id = ?', [payload.cid])
+                    : (dbUser ? this.db.queryOne('SELECT * FROM cab_captains WHERE user_id = ? LIMIT 1', [dbUser.id]) : null);
+                } catch (_) {}
+                if (captainObj && (captainObj.status !== 'active' || captainObj.verification_status === 'suspended' || captainObj.verification_status === 'rejected')) {
+                  return { authenticated: false };
+                }
+              }
+
               return {
                 authenticated: true,
                 role,
@@ -1033,12 +1287,26 @@ class AuthService {
                   phone: (dbUser && dbUser.phone) || payload.phone,
                   displayName: (dbUser && dbUser.display_name) || payload.name
                 },
-                vendorId: payload.vid || (vendorObj && vendorObj.id) || null,
+                vendorId: (vendorObj && vendorObj.id) || payload.vid || null,
                 vendor: vendorObj ? {
                   id: vendorObj.id,
                   businessName: vendorObj.business_name,
+                  contactPerson: vendorObj.contact_person,
                   contactPhone: vendorObj.contact_phone,
                   contactEmail: vendorObj.contact_email
+                } : null,
+                captainId: (captainObj && captainObj.id) || payload.cid || null,
+                captain: captainObj ? {
+                  id: captainObj.id,
+                  fullName: captainObj.full_name,
+                  phone: captainObj.phone,
+                  email: captainObj.email,
+                  city: captainObj.city,
+                  vehicleType: captainObj.vehicle_type,
+                  vehicleModel: captainObj.vehicle_model,
+                  vehicleNumber: captainObj.vehicle_number,
+                  verificationStatus: captainObj.verification_status,
+                  availabilityStatus: captainObj.availability_status
                 } : null
               };
             }
@@ -1047,22 +1315,24 @@ class AuthService {
       }
     }
 
-    // 2. Database session check fallback (for legacy tokens)
+    // 2. Database session check fallback
     try {
-      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
       const session = this.db.queryOne(`
-        SELECT s.*, u.email, u.phone, u.display_name, u.role as user_role,
-               v.id as vendor_id, v.business_name, v.contact_phone, v.contact_email
+        SELECT s.*, u.email, u.phone, u.display_name, u.role as user_role, u.status as user_status,
+               v.id as vendor_id, v.business_name, v.contact_person, v.contact_phone, v.contact_email,
+               c.id as captain_id, c.full_name as captain_name, c.vehicle_type, c.vehicle_number, c.availability_status
         FROM auth_sessions s
         JOIN user_profiles u ON s.user_id = u.id
         LEFT JOIN vendor_accounts v ON u.id = v.user_id
-        WHERE s.token_hash = ? AND datetime('now') <= datetime(s.expires_at)
+        LEFT JOIN cab_captains c ON u.id = c.user_id
+        WHERE s.token_hash = ? AND s.revoked_at IS NULL AND datetime('now') <= datetime(s.expires_at)
       `, [tokenHash]);
 
-      if (session) {
+      if (session && session.user_status === 'active') {
+        const effectiveRole = session.user_role || session.role;
         return {
           authenticated: true,
-          role: session.role,
+          role: effectiveRole,
           user: {
             id: session.user_id,
             email: session.email,
@@ -1073,8 +1343,17 @@ class AuthService {
           vendor: session.vendor_id ? {
             id: session.vendor_id,
             businessName: session.business_name,
+            contactPerson: session.contact_person,
             contactPhone: session.contact_phone,
             contactEmail: session.contact_email
+          } : null,
+          captainId: session.captain_id || null,
+          captain: session.captain_id ? {
+            id: session.captain_id,
+            fullName: session.captain_name,
+            vehicleType: session.vehicle_type,
+            vehicleNumber: session.vehicle_number,
+            availabilityStatus: session.availability_status
           } : null
         };
       }
@@ -1083,15 +1362,21 @@ class AuthService {
     return { authenticated: false };
   }
 
-  // Invalidate session
+  // Invalidate session server-side (revokes both DB session & stateless HMAC token)
   logout(token) {
     if (!token) return true;
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    this.db.execute('DELETE FROM auth_sessions WHERE token_hash = ?', [tokenHash]);
+    try {
+      this.db.execute("UPDATE auth_sessions SET revoked_at = datetime('now') WHERE token_hash = ?", [tokenHash]);
+    } catch (_) {}
+    try {
+      const exp = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString();
+      this.db.execute('INSERT OR IGNORE INTO revoked_tokens (token_hash, expires_at) VALUES (?, ?)', [tokenHash, exp]);
+    } catch (_) {}
     return true;
   }
 
-  // Update vendor profile (phone or email)
+  // Update vendor profile (phone, email, business name)
   updateVendorProfile(vendorId, { contactPhone, contactEmail, businessName }) {
     return this.db.transaction((tx) => {
       const v = tx.queryOne('SELECT * FROM vendor_accounts WHERE id = ?', [vendorId]);
@@ -1142,8 +1427,7 @@ class AuthService {
       params.push(rawEmail);
     }
 
-    const phoneDigits = String(user.phone || '').replace(/\D/g, '');
-    const last10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : '';
+    const last10 = AuthService.extractPhoneLast10(user.phone);
     if (last10 && last10 !== '9876543210') {
       conditions.push("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(req.guest_phone), '+', ''), ' ', ''), '-', ''), '(', ''), ')', '') LIKE ?");
       params.push(`%${last10}`);
@@ -1169,8 +1453,8 @@ class AuthService {
   getCustomerActivity(userIdentifier) {
     const cleanId = this.normalizeIdentifier(userIdentifier);
     if (!cleanId) return [];
-    const requests = this.db.query(`
-      SELECT req.*, 
+    return this.db.query(`
+      SELECT req.*,
              (SELECT COUNT(*) FROM hotel_offers o WHERE o.request_id = req.id AND o.status = 'valid') as valid_offers_count,
              (SELECT b.id FROM bookings b WHERE b.request_id = req.id LIMIT 1) as booking_id,
              (SELECT b.booking_reference FROM bookings b WHERE b.request_id = req.id LIMIT 1) as booking_reference
@@ -1179,37 +1463,32 @@ class AuthService {
       ORDER BY req.created_at DESC
       LIMIT 20
     `, [cleanId, cleanId, cleanId]);
-
-    return requests;
   }
 
   // Register a new Tour Operator Partner account and initial nationwide tour fleet profile
-  registerNewVendor({ cleanId, isEmail, cleanDigits, name = null, fullName = null, phone = null, email = null, businessName = null }) {
+  registerNewVendor({ cleanId, isEmail, cleanDigits, name = null, fullName = null, phone = null, email = null, businessName = null, password = null }) {
     return this.db.transaction((tx) => {
       const inputName = (name || fullName || '').trim();
-      const userEmail = email || (isEmail ? cleanId : `partner_${cleanDigits || Date.now()}@tripmozy.local`);
-      const userPhone = phone || (!isEmail ? cleanId : '+91 98765 43210');
+      const userEmail = (email || (isEmail ? cleanId : `partner_${cleanDigits || Date.now()}@tripmozy.local`)).trim().toLowerCase();
+      const userPhone = this.normalizeIdentifier(phone || (!isEmail ? cleanId : '+919876543210'));
       const rawName = inputName || (isEmail ? cleanId.split('@')[0] : (cleanDigits && cleanDigits.length >= 4 ? `Partner_${cleanDigits.slice(-4)}` : 'Partner'));
       const displayName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+      const passHash = password ? hashPassword(password) : null;
 
-      // 1. Check if user profile already exists
       let user = tx.queryOne(`
         SELECT * FROM user_profiles
-        WHERE email = ? OR phone = ? OR (length(?) >= 10 AND phone LIKE ?)
-      `, [userEmail, userPhone, cleanDigits, `%${cleanDigits}%`]);
+        WHERE LOWER(email) = LOWER(?) OR phone = ? OR (length(?) >= 10 AND phone LIKE ?)
+      `, [userEmail, userPhone, cleanDigits || '', `%${cleanDigits || ''}`]);
 
       if (!user) {
         const userId = tx.uuid();
         tx.execute(`
-          INSERT INTO user_profiles (id, email, phone, role, display_name, status, is_email_verified, is_phone_verified)
-          VALUES (?, ?, ?, 'vendor', ?, 'active', ?, ?)
+          INSERT INTO user_profiles (id, email, phone, role, display_name, password_hash, status, is_email_verified, is_phone_verified)
+          VALUES (?, ?, ?, 'vendor', ?, ?, 'active', ?, ?)
         `, [
-          userId,
-          userEmail,
-          userPhone,
-          displayName,
+          userId, userEmail, userPhone, displayName, passHash,
           userEmail.includes('@') && !userEmail.includes('@tripmozy.local') ? 1 : 0,
-          userPhone && !userPhone.includes('98765 43210') ? 1 : 0
+          userPhone && !userPhone.includes('9876543210') ? 1 : 0
         ]);
         user = tx.queryOne('SELECT * FROM user_profiles WHERE id = ?', [userId]);
       } else {
@@ -1217,106 +1496,26 @@ class AuthService {
           tx.execute("UPDATE user_profiles SET role = 'vendor' WHERE id = ?", [user.id]);
           user.role = 'vendor';
         }
-        if (phone && (!user.phone || user.phone === '' || user.phone === '+91 98765 43210')) {
-          tx.execute("UPDATE user_profiles SET phone = ? WHERE id = ?", [phone, user.id]);
-          user.phone = phone;
-        }
-        if (email && (!user.email || user.email.includes('@tripmozy.local'))) {
-          tx.execute("UPDATE user_profiles SET email = ? WHERE id = ?", [email, user.id]);
-          user.email = email;
-        }
-        if (inputName && (!user.display_name || user.display_name === 'Partner' || user.display_name === 'Traveler')) {
-          tx.execute("UPDATE user_profiles SET display_name = ? WHERE id = ?", [displayName, user.id]);
-          user.display_name = displayName;
+        if (passHash && !user.password_hash) {
+          tx.execute('UPDATE user_profiles SET password_hash = ? WHERE id = ?', [passHash, user.id]);
         }
       }
 
-      // 2. Check if vendor account already exists for this user
-      let vendor = tx.queryOne('SELECT * FROM vendor_accounts WHERE user_id = ?', [user.id]);
-      if (!vendor) {
-        const vendorId = tx.uuid();
-        const bName = (businessName && businessName.trim()) || `${displayName} Tours & Travels`;
-        const contactEmail = (userEmail || 'tripmozy@gmail.com').trim();
-        // NEVER NULL: guarantees SQLite NOT NULL constraint is always satisfied
-        const contactPhone = (phone || (!isEmail ? cleanId : '') || (user && user.phone) || '+91 98765 43210').trim();
-
-        tx.execute(`
-          INSERT INTO vendor_accounts (
-            id, user_id, business_name, contact_person, contact_phone, contact_email,
-            verification_status, commission_rate_basis_points, status
-          ) VALUES (?, ?, ?, ?, ?, ?, 'verified', 1500, 'active')
-        `, [
-          vendorId,
-          user.id,
-          bName,
-          displayName,
-          contactPhone,
-          contactEmail
-        ]);
-
-        // 3. Create initial nationwide tour fleet profile for marketplace matching
-        const propId = tx.uuid();
-        const slugPrefix = (cleanDigits && cleanDigits.length >= 4) ? cleanDigits : (cleanId.split('@')[0].replace(/[^a-zA-Z0-9]/g, '') || 'tour');
-        const propSlug = `partner-${slugPrefix.toLowerCase()}-${Date.now()}`;
-
-        tx.execute(`
-          INSERT INTO properties (
-            id, vendor_id, name, slug, property_type, star_rating,
-            description, address_line, city, state, pincode, country,
-            latitude, longitude, timezone, check_in_time, check_out_time,
-            status, inventory_mode
-          ) VALUES (?, ?, ?, ?, 'hotel', 4.8, ?, ?, 'All Destinations', 'India', '110001', 'India', 28.6139, 77.2090, 'Asia/Kolkata', '12:00', '11:00', 'active', 'vendor_confirmed')
-        `, [
-          propId,
-          vendorId,
-          `${bName} - Tour Fleet & Operations`,
-          propSlug,
-          `Verified TripMozy Tour Operator Partner (${bName}) providing premium guided tours, vehicle rentals, and customized holiday packages across India.`,
-          `Partner Operations Center, ${bName}`
-        ]);
-
-        const roomTypeId = tx.uuid();
-        tx.execute(`
-          INSERT INTO room_types (
-            id, property_id, name, bed_type, max_adults, max_children, total_inventory, is_ac, is_active
-          ) VALUES (?, ?, 'Custom Tour Package', 'Tour Vehicle + Hotel', 10, 5, 20, 1, 1)
-        `, [roomTypeId, propId]);
-
-        const rateId = tx.uuid();
-        tx.execute(`
-          INSERT INTO room_rates (
-            id, room_type_id, rate_plan_name, base_nightly_rate_paise, tax_rate_basis_points, meal_plan, cancellation_rule, is_active
-          ) VALUES (?, ?, 'All Inclusions Tour Plan', 250000, 500, 'Breakfast, Dinner & Sightseeing', 'Free cancellation up to 48 hours before tour start', 1)
-        `, [rateId, roomTypeId]);
-
-        // Add facilities & backfill active tour requests for new partner
-        const defaultFacs = ['wifi', 'parking', 'breakfast', 'mountain_view', 'ac', 'sightseeing', 'cab_transfer', 'hot_water'];
-        for (const f of defaultFacs) {
-          tx.execute('INSERT OR IGNORE INTO property_facilities (id, property_id, facility_code) VALUES (?, ?, ?)', [tx.uuid(), propId, f]);
-        }
-
-        const activeRequests = tx.query("SELECT id, expires_at FROM hotel_booking_requests WHERE status IN ('awaiting_responses', 'offers_available') ORDER BY created_at DESC LIMIT 10");
-        for (const req of activeRequests) {
-          const recipientId = tx.uuid();
-          const rawToken = crypto.randomBytes(16).toString('hex');
-          const actionTokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-          tx.execute(`
-            INSERT INTO booking_request_recipients (
-              id, request_id, property_id, vendor_id, delivery_status, response_status,
-              expires_at, action_token_hash
-            ) VALUES (?, ?, ?, ?, 'delivered', 'pending', ?, ?)
-          `, [recipientId, req.id, propId, vendorId, req.expires_at, actionTokenHash]);
-        }
-
-        vendor = tx.queryOne('SELECT * FROM vendor_accounts WHERE id = ?', [vendorId]);
-      }
+      this._createVendorRecordsInTx(tx, {
+        userId: user.id,
+        displayName,
+        email: userEmail,
+        phone: userPhone,
+        businessName,
+        cleanDigits
+      });
 
       return tx.queryOne(`
         SELECT v.*, u.email as u_email, u.phone as u_phone, u.display_name
         FROM vendor_accounts v
         JOIN user_profiles u ON v.user_id = u.id
-        WHERE v.id = ?
-      `, [vendor.id]);
+        WHERE v.user_id = ?
+      `, [user.id]);
     });
   }
 }

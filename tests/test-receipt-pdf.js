@@ -56,9 +56,31 @@ async function runTests() {
   serverProcess.stdout.on('data', (d) => {
     serverStdout += d.toString();
   });
-  await new Promise(r => setTimeout(r, 1500));
+  for (let i = 0; i < 40; i++) {
+    try {
+      const st = await new Promise((resolve, reject) => {
+        const req = http.get('http://127.0.0.1:18089/health', r => resolve(r.statusCode));
+        req.on('error', reject);
+      });
+      if (st === 200) break;
+    } catch (_) {}
+    await new Promise(r => setTimeout(r, 250));
+  }
 
   try {
+    // 0. Register an authenticated Tour Operator
+    const regRes = await requestHttp('POST', '/api/auth/register', {
+      role: 'vendor',
+      fullName: 'Receipt Test Operator',
+      businessName: 'Heritage Receipt Tours',
+      email: `receipt.vendor.${Date.now()}@tripmozy-test.com`,
+      phone: `+9197${String(Date.now()).slice(-8)}`,
+      password: 'ReceiptPassword@123'
+    });
+    assert.strictEqual(regRes.status, 201);
+    const regData = JSON.parse(regRes.text);
+    const venHeaders = { Authorization: `Bearer ${regData.sessionToken}` };
+
     // 1. Submit request
     const subRes = await requestHttp('POST', '/api/requests', {
       destination: 'Jaipur & Udaipur Heritage',
@@ -76,21 +98,23 @@ async function runTests() {
     const reqId = sub.id;
     const reqToken = sub.requestToken;
 
-    // 2. Unbooked request should return 409 for receipt.pdf
-    const unbookedPdfRes = await requestHttp('GET', `/api/bookings/${sub.reference}/receipt.pdf`);
+    // 2. Unbooked request with valid token should return 409 for receipt.pdf
+    const unbookedPdfRes = await requestHttp('GET', `/api/bookings/${sub.reference}/receipt.pdf?token=${encodeURIComponent(reqToken)}`);
     assert.strictEqual(unbookedPdfRes.status, 409);
 
-    // 3. Vendor accepts request
-    const vendorsRes = await requestHttp('GET', '/api/vendor/requests?vendorId=2f9816f8-f5e9-4f65-bee1-4b378133da81');
+    // 3. Authenticated vendor accepts request
+    const vendorsRes = await requestHttp('GET', '/api/vendor/requests', null, venHeaders);
+    assert.strictEqual(vendorsRes.status, 200);
     const vendors = JSON.parse(vendorsRes.text);
     const rec = vendors.requests.find(r => r.request_id === reqId);
     assert.ok(rec, 'Expected recipient entry for vendor');
 
-    const accRes = await requestHttp('POST', `/api/vendor/recipients/${rec.recipient_id}/accept`, {});
+    const accRes = await requestHttp('POST', `/api/vendor/recipients/${rec.recipient_id}/accept`, {}, venHeaders);
     assert.strictEqual(accRes.status, 200);
 
-    // 4. Customer holds offer & confirms booking
-    const detailRes = await requestHttp('GET', `/api/requests/${reqId}`);
+    // 4. Customer holds offer & confirms booking (authenticated via request token)
+    const detailRes = await requestHttp('GET', `/api/requests/${reqId}?token=${encodeURIComponent(reqToken)}`);
+    assert.strictEqual(detailRes.status, 200);
     const detail = JSON.parse(detailRes.text);
     const offerId = detail.offers[0].id;
 
@@ -139,7 +163,7 @@ async function runTests() {
     assert.ok(inlinePdfRes.buffer.subarray(0, 8).toString('latin1').startsWith('%PDF-1.4'));
     assert.ok(inlinePdfRes.buffer.toString('latin1').trim().endsWith('%%EOF'));
 
-    const dlPdfRes = await requestHttp('GET', `/api/bookings/${reqId}/receipt.pdf?download=1`);
+    const dlPdfRes = await requestHttp('GET', `/api/bookings/${reqId}/receipt.pdf?download=1&token=${encodeURIComponent(confirmed.bookingToken)}`);
     assert.strictEqual(dlPdfRes.status, 200);
     assert.ok(dlPdfRes.headers['content-disposition'].includes('attachment; filename="TripMozy-Receipt-TM-INV-'));
 

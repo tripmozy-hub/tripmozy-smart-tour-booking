@@ -60,7 +60,7 @@ async function main() {
     assert.ok(html.includes('id="fleetPickerWrap" style="display:none;"'), 'Fleet picker must be hidden by default');
     assert.ok(html.includes("amanvishwakarma8016@gmail.com"), 'Dashboard must gate Fleet switcher to amanvishwakarma8016@gmail.com');
     assert.ok(html.includes('/api/auth/me?portal=vendor'), 'Dashboard must resolve isolated vendor portal session');
-    assert.ok(html.includes('tm_vendor_session_token'), 'Dashboard must read isolated vendor session token');
+    assert.ok(html.includes("credentials: 'same-origin'"), 'Dashboard must authenticate via HttpOnly cookies');
     assert.ok(!html.includes('Operator Sign In'), 'Dashboard must not show Operator Sign In button');
     assert.ok(!html.includes('refresh-chip') && !html.includes('Live Sync Active (4s)'), 'Dashboard must not render Live Sync chip');
     assert.ok(html.includes('id="operatorMenuBtn"') && html.includes('id="operatorMenuPanel"'), 'Dashboard must include 3-line right-corner Settings menu');
@@ -146,14 +146,14 @@ async function main() {
 
     console.log('TEST PASSED: Vendor Fleet switcher & directory strictly isolated to amanvishwakarma8016@gmail.com.');
   } finally {
-    srv.close();
+    if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
+    await new Promise((r) => srv.close(() => r()));
+    try { app.db.close(); } catch (_) {}
     try { fs.unlinkSync(tempDbPath); } catch (_) {}
   }
 }
 
-main()
-  .then(() => process.exit(0))
-  .catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
+main().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

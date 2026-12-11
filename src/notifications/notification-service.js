@@ -25,9 +25,9 @@ class NotificationService {
       ),
       whatsappToken: config.whatsappToken || process.env.WHATSAPP_ACCESS_TOKEN || null,
       whatsappPhoneId: config.whatsappPhoneId || process.env.WHATSAPP_PHONE_NUMBER_ID || null,
-      whatsappSecret: config.whatsappSecret || process.env.WHATSAPP_APP_SECRET || 'tripmozy_dev_secret',
-      gmailUser: config.gmailUser || process.env.GMAIL_USER || 'tripmozy@gmail.com',
-      gmailAppPassword: config.gmailAppPassword || process.env.GMAIL_APP_PASSWORD || 'hiul rjbe mftg novo',
+      whatsappSecret: config.whatsappSecret || process.env.WHATSAPP_APP_SECRET || '',
+      gmailUser: config.gmailUser || process.env.GMAIL_USER || '',
+      gmailAppPassword: config.gmailAppPassword || process.env.GMAIL_APP_PASSWORD || '',
       emailApiKey: config.emailApiKey || process.env.EMAIL_PROVIDER_API_KEY || null,
       smsApiKey: config.smsApiKey || process.env.SMS_PROVIDER_API_KEY || process.env.FAST2SMS_API_KEY || null,
       twoFactorApiKey: config.twoFactorApiKey || process.env.TWO_FACTOR_API_KEY || null,
@@ -63,16 +63,24 @@ class NotificationService {
 
   // Verify Meta WhatsApp Cloud API HMAC-SHA256 signature
   verifyWhatsAppSignature(payloadBuffer, signatureHeader) {
-    if (!signatureHeader || !signatureHeader.startsWith('sha256=')) {
+    if (!this.config.whatsappSecret || !signatureHeader || !signatureHeader.startsWith('sha256=')) {
       return false;
     }
-    const signatureHash = signatureHeader.slice(7);
+    const signatureHash = signatureHeader.slice(7).trim();
+    if (!/^[0-9a-f]{64}$/i.test(signatureHash)) {
+      return false;
+    }
     const expectedHash = crypto
       .createHmac('sha256', this.config.whatsappSecret)
       .update(payloadBuffer)
       .digest('hex');
 
-    return crypto.timingSafeEqual(Buffer.from(signatureHash, 'hex'), Buffer.from(expectedHash, 'hex'));
+    const sigBuf = Buffer.from(signatureHash, 'hex');
+    const expBuf = Buffer.from(expectedHash, 'hex');
+    if (sigBuf.length !== expBuf.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(sigBuf, expBuf);
   }
 
   // Generate formatted text message for WhatsApp
@@ -1075,8 +1083,8 @@ class NotificationService {
       console.log(`[TripMozy Notification Paused] Suppressed live email dispatch to ${destination}`);
       return { success: true, paused: true, mocked: true };
     }
-    const user = this.config.gmailUser || 'tripmozy@gmail.com';
-    const rawPass = this.config.gmailAppPassword || 'hiul rjbe mftg novo';
+    const user = this.config.gmailUser || '';
+    const rawPass = this.config.gmailAppPassword || '';
     const pass = (rawPass || '').replace(/\s+/g, '');
 
     // 1. Send via Nodemailer Gmail SMTP (Preferred & Most Reliable)

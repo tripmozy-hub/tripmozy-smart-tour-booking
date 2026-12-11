@@ -12,11 +12,12 @@ async function main() {
   const tmpDbPath = path.join(os.tmpdir(), `tripmozy-e2e-test-${Date.now()}.db`);
   fs.copyFileSync(path.join(repoRoot, 'tripmozy.db'), tmpDbPath);
 
+  const TEST_PORT = 18199 + Math.floor(Math.random() * 500);
   const serverProcess = spawn('node', ['server.js'], {
     cwd: repoRoot,
     env: {
       ...process.env,
-      PORT: '8099',
+      PORT: String(TEST_PORT),
       PAYMENT_GATEWAY_PAUSED: 'true',
       DISABLE_REMOTE_SYNC: 'true',
       DISABLE_LIVE_NOTIFICATIONS: 'true',
@@ -34,14 +35,25 @@ async function main() {
     console.error('[Server stderr]', d.toString());
   });
 
-  // Wait 1.5s for server to start
-  await new Promise(r => setTimeout(r, 1500));
+  // Wait for HTTP server readiness reliably
+  let ready = false;
+  for (let i = 0; i < 80; i++) {
+    try {
+      const h = await new Promise((resolve, reject) => {
+        const req = http.get(`http://127.0.0.1:${TEST_PORT}/health`, r => resolve(r.statusCode));
+        req.on('error', reject);
+      });
+      if (h === 200) { ready = true; break; }
+    } catch (_) {}
+    await new Promise(r => setTimeout(r, 250));
+  }
+  assert.ok(ready, `HTTP E2E server on port ${TEST_PORT} failed to become ready. stdout=${serverStdout}`);
 
   function request(path, options = {}, body = null) {
     return new Promise((resolve, reject) => {
       const opt = {
         hostname: '127.0.0.1',
-        port: 8099,
+        port: TEST_PORT,
         path,
         method: options.method || 'GET',
         headers: options.headers || {}
@@ -64,6 +76,26 @@ async function main() {
   }
 
   try {
+    const ci = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+    const co = new Date(Date.now() + 11 * 86400000).toISOString().split('T')[0];
+
+    // 0. Register an authenticated Tour Operator via central auth
+    const regVen = await request('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      role: 'vendor',
+      fullName: 'E2E Test Operator',
+      businessName: 'E2E Himalaya Voyages',
+      email: `e2e.vendor.${Date.now()}@tripmozy-test.com`,
+      phone: `+9198${String(Date.now()).slice(-8)}`,
+      password: 'TestPassword@123'
+    });
+    assert.strictEqual(regVen.status, 201, `Vendor registration failed: ${JSON.stringify(regVen.body)}`);
+    const vendorToken = regVen.body.sessionToken;
+    const vendorId = regVen.body.vendorId;
+    const venAuthHeaders = { Authorization: `Bearer ${vendorToken}` };
+
     // 1. Submit Request
     const submitRes = await request('/api/requests', {
       method: 'POST',
@@ -73,8 +105,8 @@ async function main() {
       guestEmail: 'rohit.sharma@example.com',
       guestPhone: '+919876543211',
       destination: 'Goa Coastal Tour',
-      checkInDate: '2026-12-15',
-      checkOutDate: '2026-12-19',
+      checkInDate: ci,
+      checkOutDate: co,
       numRooms: 1,
       numAdults: 2,
       totalBudgetINR: 35000,
@@ -85,21 +117,18 @@ async function main() {
     const reqRef = submitRes.body.reference;
     const reqToken = submitRes.body.requestToken;
 
-    // 2. Vendor gets incoming requests
-    const venRes = await request(`/api/vendor/requests`);
+    // 2. Vendor gets incoming requests (authenticated)
+    const venRes = await request(`/api/vendor/requests`, { headers: venAuthHeaders });
+    assert.strictEqual(venRes.status, 200);
     console.log('Vendor requests response count:', venRes.body?.requests?.length);
     const incoming = venRes.body?.requests?.find(r => r.request_reference === reqRef);
-    if (!incoming && venRes.body?.requests?.length > 0) {
-      console.log('First incoming request ref:', venRes.body.requests[0].request_reference);
-    }
-    const vendorId = incoming ? incoming.vendor_id : (venRes.body?.requests?.[0]?.vendor_id || 'v-goa-001');
-    assert(incoming, 'Request must appear in vendor incoming list');
+    assert(incoming, 'Request must appear in authenticated vendor incoming list');
     console.log('HTTP Vendor Incoming found, recipientId:', incoming.recipient_id);
 
-    // 3. Vendor accepts request
+    // 3. Vendor accepts request (authenticated)
     const acceptRes = await request(`/api/vendor/recipients/${incoming.recipient_id}/accept`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json', ...venAuthHeaders }
     }, { customTotalPaise: 3500000 });
     assert.strictEqual(acceptRes.status, 200);
     console.log('HTTP Vendor Accepted request');
@@ -156,8 +185,8 @@ async function main() {
     assert.strictEqual(bkgLookupRes.body.booking.booking_reference, bkgRef);
     console.log('HTTP Booking Reference Lookup verified! Status:', bkgLookupRes.body.request.status);
 
-    // 8. Vendor Dashboard verifies traveler contact is unmasked
-    const venAfterRes = await request(`/api/vendor/requests?vendorId=${vendorId}`);
+    // 8. Vendor Dashboard verifies traveler contact is unmasked (authenticated)
+    const venAfterRes = await request(`/api/vendor/requests?vendorId=${vendorId}`, { headers: venAuthHeaders });
     assert.strictEqual(venAfterRes.status, 200);
     const bookedRow = venAfterRes.body.requests.find(r => r.request_reference === reqRef);
     assert(bookedRow, 'Booked request must be in vendor list');

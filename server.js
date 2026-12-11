@@ -46,10 +46,21 @@ const { PaymentGatewayAdapter } = require('./src/payments/payment-gateway-adapte
 const { NotificationService } = require('./src/notifications/notification-service');
 const { AdminService } = require('./src/admin/admin-service');
 const { AuthService } = require('./src/auth/auth-service');
+const { CaptainService } = require('./src/captain/captain-service');
+const { PackageService } = require('./src/vendor/package-service');
 const { applySecurityHeaders } = require('./src/security/headers');
 const { rateLimiter } = require('./src/security/rate-limiter');
+const { getActionSecret, getCronSecret, getRazorpayConfig, validateStartupConfig } = require('./src/security/config');
 const { generateReceiptPdfBuffer, buildReceiptModel } = require('./src/receipt/pdf-receipt-generator');
 const { getReleaseInfo, renderManifestJson, renderServiceWorkerJs } = require('./src/pwa/pwa-assets');
+
+const startupValidation = validateStartupConfig();
+if (!startupValidation.ok) {
+  console.error('[TripMozy Startup Config Errors]', startupValidation.errors.join(' | '));
+}
+if (startupValidation.warnings.length > 0) {
+  console.warn('[TripMozy Startup Config Warnings]', startupValidation.warnings.join(' | '));
+}
 
 const PORT = process.env.PORT || 8080;
 let DB_PATH = process.env.DATABASE_FILE || path.join(__dirname, 'tripmozy.db');
@@ -82,12 +93,17 @@ const reqService = new RequestService(db, notifService);
 const vendorService = new VendorService(db, notifService);
 const holdEngine = new InventoryHoldEngine(db);
 const bookingService = new BookingService(db);
-const isGatewayPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
+const rzpStartup = getRazorpayConfig();
 const paymentAdapter = new PaymentGatewayAdapter(db, {
-  provider: isGatewayPaused ? 'demo' : 'razorpay',
-  keyId: process.env.RAZORPAY_KEY_ID || 'rzp_live_RYrXNuT77Ns4gT'
+  provider: rzpStartup.provider,
+  keyId: rzpStartup.keyId,
+  keySecret: rzpStartup.keySecret,
+  webhookSecret: rzpStartup.webhookSecret,
+  isTestMode: rzpStartup.isTestMode
 });
 const adminService = new AdminService(db);
+const captainService = new CaptainService(db, notifService);
+const packageService = new PackageService(db);
 
 // System Admin Context
 const systemAdminContext = new SecurityContext({
@@ -122,17 +138,20 @@ db.withSuppressedTracking(() => {
 });
 
 // Background Cron: Release expired inventory holds every 60 seconds (disabled in serverless environments)
-if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
-  setInterval(() => {
+if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME && process.env.NODE_ENV !== 'test') {
+  const cronTimer = setInterval(() => {
     try {
+      if (!db || !db.db) return;
       const res = holdEngine.releaseExpiredHolds();
       if (res.releasedCount > 0) {
         console.log(`[TripMozy Cron] Released ${res.releasedCount} expired inventory holds`);
       }
     } catch (err) {
+      if (String(err?.message || '').includes('not open')) return;
       console.error('[TripMozy Cron Error]', err.message);
     }
   }, 60 * 1000);
+  if (typeof cronTimer.unref === 'function') cronTimer.unref();
 }
 
 // Path to static assets directory
@@ -244,11 +263,14 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   };
 
   const resolveRequestPortal = (portalHint = null) => {
-    if (portalHint) return portalHint;
+    if (portalHint) return portalHint === 'captain' ? 'cab_captain' : portalHint;
     const qPortal = (reqUrl.searchParams.get('portal') || '').trim().toLowerCase();
     if (qPortal === 'vendor' || qPortal === 'admin' || qPortal === 'customer') return qPortal;
+    if (qPortal === 'cab_captain' || qPortal === 'captain') return 'cab_captain';
     if (pathname.startsWith('/api/vendor/')) return 'vendor';
+    if (pathname.startsWith('/api/captain/')) return 'cab_captain';
     if (pathname.startsWith('/api/admin/')) return 'admin';
+    if (pathname.startsWith('/api/customer/')) return 'customer';
     return null;
   };
 
@@ -259,11 +281,26 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
 
     const portal = resolveRequestPortal(portalHint);
     if (portal === 'vendor') {
-      token = readCookieValue('tm_vendor_session_token') || readCookieValue('tm_session_token');
+      token = readCookieValue('tm_vendor_session_token');
+    } else if (portal === 'cab_captain') {
+      token = readCookieValue('tm_captain_session_token');
     } else if (portal === 'admin') {
-      token = readCookieValue('tm_admin_session_token') || readCookieValue('tm_session_token');
+      token = readCookieValue('tm_admin_session_token');
+    } else if (portal === 'customer') {
+      token = readCookieValue('tm_session_token');
     } else {
-      token = readCookieValue('tm_session_token') || readCookieValue('tm_vendor_session_token') || readCookieValue('tm_admin_session_token');
+      const activePortal = readCookieValue('tm_active_portal');
+      const orderedCookies = activePortal === 'vendor'
+        ? ['tm_vendor_session_token', 'tm_session_token', 'tm_captain_session_token', 'tm_admin_session_token']
+        : activePortal === 'cab_captain'
+          ? ['tm_captain_session_token', 'tm_session_token', 'tm_vendor_session_token', 'tm_admin_session_token']
+          : activePortal === 'admin'
+            ? ['tm_admin_session_token', 'tm_session_token', 'tm_vendor_session_token', 'tm_captain_session_token']
+            : ['tm_session_token', 'tm_vendor_session_token', 'tm_captain_session_token', 'tm_admin_session_token'];
+      for (const cName of orderedCookies) {
+        token = readCookieValue(cName);
+        if (token) break;
+      }
     }
     if (!token) {
       const qAuth = reqUrl.searchParams.get('auth');
@@ -272,18 +309,38 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return token;
   };
 
+  const isHttpsReq = reqProto === 'https' || Boolean(process.env.VERCEL);
+
   const buildSessionCookies = (role, sessionToken) => {
     if (!sessionToken) return [];
+    const secFlag = isHttpsReq ? '; Secure' : '';
+    const attrs = `Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${secFlag}`;
+    const portalFlag = `tm_active_portal=${encodeURIComponent(role || 'customer')}; ${attrs}`;
     if (role === 'vendor') {
-      return [`tm_vendor_session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`];
+      return [`tm_vendor_session_token=${sessionToken}; ${attrs}`, portalFlag];
+    }
+    if (role === 'cab_captain') {
+      return [`tm_captain_session_token=${sessionToken}; ${attrs}`, portalFlag];
     }
     if (role === 'admin') {
       return [
-        `tm_admin_session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`,
-        `tm_session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+        `tm_admin_session_token=${sessionToken}; ${attrs}`,
+        `tm_session_token=${sessionToken}; ${attrs}`,
+        portalFlag
       ];
     }
-    return [`tm_session_token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax`];
+    return [`tm_session_token=${sessionToken}; ${attrs}`, portalFlag];
+  };
+
+  const getValidatedAdminSession = () => {
+    const token = getAuthToken('admin');
+    if (!token) return null;
+    const session = authService.validateSession(token);
+    if (!session || !session.authenticated || session.role !== 'admin') return null;
+    return new SecurityContext({
+      user: { id: session.user?.id || 'admin', email: session.user?.email || 'tripmozy@gmail.com', role: ROLES.ADMIN },
+      role: ROLES.ADMIN
+    });
   };
 
   // Strict Admin Context Validator: Ensures private admin endpoints cannot be accessed without valid session
@@ -302,6 +359,55 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       user: { id: session.user?.id || 'admin', email: session.user?.email || 'tripmozy@gmail.com', role: ROLES.ADMIN },
       role: ROLES.ADMIN
     });
+  };
+
+  const verifyRoleAuth = (allowedRoles, portalHint = null) => {
+    const token = getAuthToken(portalHint);
+    if (!token) {
+      sendJson(401, { error: 'Authentication required. Please sign in.' });
+      return null;
+    }
+    const session = authService.validateSession(token);
+    if (!session || !session.authenticated) {
+      sendJson(401, { error: 'Invalid or expired session. Please sign in again.' });
+      return null;
+    }
+    const allowed = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles];
+    if (!allowed.includes(session.role)) {
+      sendJson(403, { error: `Access denied. Insufficient permissions for role '${session.role}'.` });
+      return null;
+    }
+    return {
+      session,
+      context: new SecurityContext({
+        user: session.user,
+        role: session.role,
+        vendorId: session.vendorId || null,
+        captainId: session.captainId || null
+      })
+    };
+  };
+
+  const verifySignedActionOrRequestToken = (rawTok, targetId = null) => {
+    if (!rawTok || typeof rawTok !== 'string' || !rawTok.includes('.')) return null;
+    try {
+      const [pStr, sig] = rawTok.split('.');
+      if (!pStr || !sig) return null;
+      const secret = getActionSecret();
+      const expected = crypto.createHmac('sha256', secret).update(pStr).digest('hex');
+      const sigBuf = Buffer.from(sig);
+      const expBuf = Buffer.from(expected);
+      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+      const decoded = JSON.parse(Buffer.from(pStr, 'base64url').toString('utf8'));
+      if (!decoded) return null;
+      if (targetId && targetId !== 'latest' && targetId !== 'undefined' && targetId !== 'null') {
+        const matches = [decoded.reqId, decoded.ref, decoded.id, decoded.recId, decoded.bkgId, decoded.bkgRef, decoded.offId].includes(targetId);
+        if (!matches) return null;
+      }
+      return decoded;
+    } catch (_) {
+      return null;
+    }
   };
 
   // Operator-directory & cross-fleet switcher privilege is reserved strictly for amanvishwakarma8016@gmail.com
@@ -399,7 +505,17 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
-  // Common Unified Login Page (Customer & TripMozy Partner Categories)
+  if (
+    pathname === '/captain/dashboard' ||
+    pathname === '/captain' ||
+    pathname === '/captain/rides' ||
+    pathname === '/captain-dashboard'
+  ) {
+    sendHtml(path.join(__dirname, 'public', 'captain-dashboard.html'));
+    return;
+  }
+
+  // Common Unified Login Page (Customer, Cab Captain & Tour Operator Categories)
   if (
     pathname === '/login' ||
     pathname === '/signin' ||
@@ -412,7 +528,9 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     pathname === '/partner-login.html' ||
     pathname === '/vendor/login' ||
     pathname === '/vendor-login' ||
-    pathname === '/vendor-login.html'
+    pathname === '/vendor-login.html' ||
+    pathname === '/captain/login' ||
+    pathname === '/captain-login'
   ) {
     sendHtml(path.join(__dirname, 'public', 'login.html'));
     return;
@@ -447,7 +565,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   if (pathname === '/action') {
     const rawParamToken = reqUrl.searchParams.get('token') || '';
     const action = reqUrl.searchParams.get('action'); // 'accept' | 'reject' | null
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
 
     let decoded = null;
     if (rawParamToken && rawParamToken.includes('.')) {
@@ -694,8 +812,36 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   // ROUTING: REST API Endpoints
   // --------------------------------------------------------------------------
   if (pathname === '/health' && method === 'GET') {
-    const metrics = adminService.getOperationalMetrics(systemAdminContext);
-    sendJson(200, { status: 'healthy', version: '1.0.0', metrics, dbSync: remoteSync.getStatus() });
+    const adminSession = getValidatedAdminSession();
+    if (adminSession) {
+      const metrics = adminService.getOperationalMetrics(adminSession);
+      sendJson(200, { status: 'healthy', version: '1.0.0', metrics, dbSync: remoteSync.getStatus() });
+    } else {
+      sendJson(200, { status: 'healthy', version: '1.0.0' });
+    }
+    return;
+  }
+
+  if (pathname === '/robots.txt' && method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end([
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /admin',
+      'Disallow: /tripmozy-admin',
+      'Disallow: /partner',
+      'Disallow: /vendor',
+      'Disallow: /captain',
+      'Disallow: /api/',
+      `Sitemap: ${baseUrl}/sitemap.xml`
+    ].join('\n'));
+    return;
+  }
+
+  if (pathname === '/sitemap.xml' && method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8' });
+    const urls = ['/', '/smart-tour-booking', '/login'];
+    res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${baseUrl}${u}</loc></url>`).join('\n')}\n</urlset>`);
     return;
   }
 
@@ -800,6 +946,29 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           needsSignup: !!e.needsSignup,
           accountExists: e.accountExists
         });
+      }
+    });
+    return;
+  }
+
+  // POST /api/auth/register — Direct Account Creation (Customer, Tour Operator, Cab Captain)
+  if (pathname === '/api/auth/register' && method === 'POST') {
+    const clientIp = getClientIp();
+    const ipLimit = rateLimiter.checkLimit(`register_ip:${clientIp}`, 15, 15 * 60 * 1000, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      sendJson(429, { error: `Too many registration attempts. Please wait ${ipLimit.retryAfterSeconds} seconds.` });
+      return;
+    }
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON request body' });
+      try {
+        const result = authService.registerAccount(body || {});
+        if (result.sessionToken) {
+          res.setHeader('Set-Cookie', buildSessionCookies(result.role, result.sessionToken));
+        }
+        sendJson(201, result);
+      } catch (e) {
+        sendJson(400, { error: e.message || 'Registration failed' });
       }
     });
     return;
@@ -935,55 +1104,57 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     const portal = resolveRequestPortal();
     const token = getAuthToken(portal);
     authService.logout(token);
+    const secFlag = isHttpsReq ? '; Secure' : '';
+    const clearCookie = (name) => `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secFlag}`;
     if (portal === 'vendor') {
-      const clearVendorCookies = ['tm_vendor_session_token=; Path=/; HttpOnly; Max-Age=0'];
+      const clearVendorCookies = [clearCookie('tm_vendor_session_token'), clearCookie('tm_active_portal')];
       if (readCookieValue('tm_session_token') && readCookieValue('tm_session_token') === token) {
-        clearVendorCookies.push('tm_session_token=; Path=/; HttpOnly; Max-Age=0');
+        clearVendorCookies.push(clearCookie('tm_session_token'));
       }
       res.setHeader('Set-Cookie', clearVendorCookies);
+    } else if (portal === 'cab_captain') {
+      res.setHeader('Set-Cookie', [clearCookie('tm_captain_session_token'), clearCookie('tm_active_portal')]);
     } else if (portal === 'admin') {
       res.setHeader('Set-Cookie', [
-        'tm_admin_session_token=; Path=/; HttpOnly; Max-Age=0',
-        'tm_session_token=; Path=/; HttpOnly; Max-Age=0'
+        clearCookie('tm_admin_session_token'),
+        clearCookie('tm_session_token'),
+        clearCookie('tm_active_portal')
       ]);
     } else {
       res.setHeader('Set-Cookie', [
-        'tm_session_token=; Path=/; HttpOnly; Max-Age=0',
-        'tm_vendor_session_token=; Path=/; HttpOnly; Max-Age=0',
-        'tm_admin_session_token=; Path=/; HttpOnly; Max-Age=0'
+        clearCookie('tm_session_token'),
+        clearCookie('tm_vendor_session_token'),
+        clearCookie('tm_captain_session_token'),
+        clearCookie('tm_admin_session_token'),
+        clearCookie('tm_active_portal')
       ]);
     }
     sendJson(200, { success: true, message: 'Logged out successfully' });
     return;
   }
 
-  // Update vendor profile (phone, email, business name)
+  // Update vendor profile (requires authenticated Vendor or Admin owning the vendorId)
   if (pathname === '/api/vendor/profile/update' && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.VENDOR, ROLES.ADMIN], 'vendor');
+    if (!auth) return;
     readBody((err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON' });
       try {
-        const session = getAuthenticatedVendorSession();
+        const session = auth.session;
         const requestedVendorId = body && body.vendorId ? String(body.vendorId) : null;
-        if (session && session.authenticated && session.role === 'vendor' && !isAmanVendorSession(session)) {
+        if (session.role === 'vendor' && !isAmanVendorSession(session)) {
           if (!session.vendorId || (requestedVendorId && requestedVendorId !== session.vendorId)) {
             return sendJson(403, { error: 'Access denied: you can only update your own tour operator profile.' });
           }
         }
-        const vendorId = requestedVendorId || (session && session.vendorId);
+        const vendorId = (session.role === 'vendor' && !isAmanVendorSession(session))
+          ? session.vendorId
+          : (requestedVendorId || session.vendorId);
+        if (!vendorId) return sendJson(400, { error: 'Target vendorId is required' });
         const updated = authService.updateVendorProfile(vendorId, body);
         sendJson(200, { success: true, vendor: updated });
       } catch (e) {
-        const statusCode = e.acceptedByOther ? 409 : 400;
-        const errMsg = e.acceptedByOther
-          ? `Sorry, this tour request has already been accepted by other partner (${e.acceptedByName || 'Another Partner'}).`
-          : (e.message || 'Could not accept request');
-        sendJson(statusCode, {
-          error: errMsg,
-          acceptedByOther: !!e.acceptedByOther,
-          acceptedByName: e.acceptedByName || 'Another Partner',
-          needsSignup: !!e.needsSignup,
-          accountExists: e.accountExists
-        });
+        sendJson(400, { error: e.message || 'Could not update vendor profile' });
       }
     });
     return;
@@ -1139,11 +1310,29 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     readBody(async (err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON request body' });
       try {
+        const token = getAuthToken();
+        const session = token ? authService.validateSession(token) : null;
+        const cookieHeader = req.headers['cookie'] || '';
+        const tokenMatch = cookieHeader.match(/(^|;\s*)tm_latest_request_token=([^;]*)/);
+        const rawReqTok = (body && body.token) || reqUrl.searchParams.get('token') || req.headers['x-request-token'] || (tokenMatch ? decodeURIComponent(tokenMatch[2]) : '');
+        const decodedReqTok = verifySignedActionOrRequestToken(rawReqTok, id);
+        const existingReq = db.queryOne('SELECT id, customer_id, guest_email FROM hotel_booking_requests WHERE id = ? OR request_reference = ?', [id, id]);
+
+        const isAdmin = session && session.authenticated && session.role === 'admin';
+        const isOwner = session && session.authenticated && existingReq && (
+          existingReq.customer_id === session.user?.id ||
+          (session.user?.email && existingReq.guest_email && existingReq.guest_email.toLowerCase() === session.user.email.toLowerCase())
+        );
+
+        if (!isAdmin && !isOwner && !decodedReqTok) {
+          return sendJson(401, { error: 'Authorization required to cancel this tour request.' });
+        }
+
         const result = reqService.cancelRequest({
           requestId: id,
           reason: body && body.reason,
           notes: body && body.notes,
-          customerId: body && body.customerId
+          customerId: (session && session.user?.id) || (decodedReqTok && decodedReqTok.cid) || null
         });
         if (notifService && notifService.waitForPendingDispatches) {
           await notifService.waitForPendingDispatches();
@@ -1153,56 +1342,151 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         const statusCode = e.acceptedByOther ? 409 : 400;
         const errMsg = e.acceptedByOther
           ? `Sorry, this tour request has already been accepted by other partner (${e.acceptedByName || 'Another Partner'}).`
-          : (e.message || 'Could not accept request');
-        sendJson(statusCode, {
-          error: errMsg,
-          acceptedByOther: !!e.acceptedByOther,
-          acceptedByName: e.acceptedByName || 'Another Partner',
-          needsSignup: !!e.needsSignup,
-          accountExists: e.accountExists
-        });
+          : (e.message || 'Could not cancel request');
+        sendJson(statusCode, { error: errMsg });
       }
     });
     return;
   }
 
-  // Payment Gateway Configuration (Supports Live Razorpay & Paused Demo Sandbox)
+  // Payment Gateway Configuration (Supports Razorpay Test/Live & Paused Demo Sandbox)
   if (pathname === '/api/payment/config' && method === 'GET') {
-    const isPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
+    const cfg = getRazorpayConfig();
     sendJson(200, {
-      provider: isPaused ? 'demo' : 'razorpay',
-      mode: isPaused ? 'demo' : 'live',
-      isPaused,
-      keyId: isPaused ? 'rzp_test_demo_paused' : (process.env.RAZORPAY_KEY_ID || 'rzp_live_RYrXNuT77Ns4gT'),
-      liveKeyId: process.env.RAZORPAY_KEY_ID || 'rzp_live_RYrXNuT77Ns4gT',
+      provider: cfg.provider,
+      mode: cfg.isPaused ? 'demo' : (cfg.isTestMode ? 'test' : 'live'),
+      isPaused: cfg.isPaused,
+      isTestMode: cfg.isTestMode,
+      keyId: cfg.isPaused ? 'rzp_test_demo_paused' : cfg.keyId,
       currency: 'INR',
-      name: isPaused ? 'TripMozy Demo Gateway' : 'TripMozy',
-      description: isPaused ? 'TripMozy Tour Advance Booking (Demo Sandbox Testing Mode)' : 'TripMozy Tour Advance Booking Deposit (30% + 5% GST)'
+      name: cfg.isPaused ? 'TripMozy Demo Gateway' : 'TripMozy',
+      description: cfg.isPaused ? 'TripMozy Tour Advance Booking (Demo Sandbox Testing Mode)' : 'TripMozy Tour Advance Booking Deposit (30% + 5% GST)'
     });
     return;
   }
 
-  // POST /api/payment/toggle-pause — Toggle between Demo Sandbox and Live Razorpay
+  // POST /api/payment/toggle-pause — Toggle between Demo Sandbox and Razorpay (Admin Only)
   if (pathname === '/api/payment/toggle-pause' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
     readBody((err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON' });
       const currentPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
       const targetPause = (body && body.pause !== undefined) ? !!body.pause : !currentPaused;
       process.env.PAYMENT_GATEWAY_PAUSED = targetPause ? 'true' : 'false';
+      paymentAdapter.refreshRuntimeConfig();
+      const cfg = getRazorpayConfig();
       sendJson(200, {
         success: true,
         isPaused: targetPause,
-        mode: targetPause ? 'demo' : 'live',
-        keyId: targetPause ? 'rzp_test_demo_paused' : (process.env.RAZORPAY_KEY_ID || 'rzp_live_RYrXNuT77Ns4gT'),
-        message: targetPause ? 'Live payment gateway paused. Demo sandbox active.' : 'Live payment gateway unpaused. Razorpay active.'
+        mode: targetPause ? 'demo' : (cfg.isTestMode ? 'test' : 'live'),
+        keyId: targetPause ? 'rzp_test_demo_paused' : cfg.keyId,
+        message: targetPause ? 'Live payment gateway paused. Demo sandbox active.' : 'Razorpay payment gateway active.'
       });
+    });
+    return;
+  }
+
+  // POST /api/payment/create-order — Server-side order creation with authoritative pricing
+  if (pathname === '/api/payment/create-order' && method === 'POST') {
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const token = getAuthToken();
+        const session = token ? authService.validateSession(token) : null;
+        const rawReqTok = (body && body.token) || req.headers['x-request-token'] || readCookieValue('tm_latest_request_token') || '';
+        const decodedTok = verifySignedActionOrRequestToken(rawReqTok);
+        if (!session?.authenticated && !decodedTok) {
+          return sendJson(401, { error: 'Authentication or valid request token required to initiate payment.' });
+        }
+        if (rawReqTok) {
+          try { reqService.rehydrateRequestFromToken(rawReqTok); } catch (_) {}
+        }
+        const order = paymentAdapter.createOrder({
+          bookingId: body?.bookingId || null,
+          holdId: body?.holdId || null,
+          amountPaise: body?.amountPaise !== undefined ? body.amountPaise : null,
+          currency: body?.currency || 'INR',
+          idempotencyKey: body?.idempotencyKey || null
+        });
+        sendJson(200, { success: true, order });
+      } catch (e) {
+        sendJson(400, { error: e.message || 'Could not create payment order' });
+      }
+    });
+    return;
+  }
+
+  // POST /api/payment/verify — Verify Razorpay payment signature & confirm booking
+  if (pathname === '/api/payment/verify' && method === 'POST') {
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const { orderId, paymentId, signature, amountPaise, currency } = body || {};
+        if (!orderId || !paymentId) {
+          return sendJson(400, { error: 'orderId and paymentId are required' });
+        }
+        const result = paymentAdapter.processPaymentSuccess({
+          providerOrderId: orderId,
+          providerPaymentId: paymentId,
+          providerSignature: signature || null,
+          expectedAmountPaise: amountPaise !== undefined ? amountPaise : null,
+          currency: currency || 'INR'
+        });
+        sendJson(200, result);
+      } catch (e) {
+        sendJson(400, { error: e.message || 'Payment verification failed' });
+      }
+    });
+    return;
+  }
+
+  // POST /api/webhooks/razorpay — Idempotent Razorpay Webhook Receiver with HMAC verification
+  if (pathname === '/api/webhooks/razorpay' && method === 'POST') {
+    const chunks = [];
+    let bytesRead = 0;
+    const MAX_WH_BYTES = 1024 * 1024;
+    req.on('data', (chunk) => {
+      bytesRead += chunk.length;
+      if (bytesRead > MAX_WH_BYTES) {
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (bytesRead > MAX_WH_BYTES) return sendJson(413, { error: 'Webhook payload too large' });
+      const rawBuf = Buffer.concat(chunks);
+      const sigHeader = req.headers['x-razorpay-signature'] || '';
+      if (!paymentAdapter.verifyWebhookSignature(rawBuf, sigHeader)) {
+        return sendJson(401, { error: 'Invalid webhook signature' });
+      }
+      let payload;
+      try {
+        payload = JSON.parse(rawBuf.toString('utf8'));
+      } catch (_) {
+        return sendJson(400, { error: 'Invalid webhook JSON' });
+      }
+      try {
+        const eventId = req.headers['x-razorpay-event-id'] || payload.id || crypto.createHash('sha256').update(rawBuf).digest('hex');
+        const out = paymentAdapter.processWebhookEvent({
+          provider: 'razorpay',
+          eventId,
+          eventType: payload.event || 'unknown',
+          payload
+        });
+        sendJson(200, out);
+      } catch (e) {
+        sendJson(400, { error: e.message || 'Webhook processing error' });
+      }
     });
     return;
   }
 
   if (pathname.startsWith('/api/requests/') && method === 'GET') {
     let id = pathname.replace('/api/requests/', '');
-    const isAdmin = reqUrl.searchParams.get('admin') === '1' || reqUrl.searchParams.get('role') === 'admin' || req.headers['x-admin-role'] === 'admin';
+    const adminSessionCtx = getValidatedAdminSession();
+    const isAdmin = Boolean(adminSessionCtx);
 
     // Check cookies for fallback request ID / token / booking token
     const cookieHeader = req.headers['cookie'] || '';
@@ -1220,11 +1504,14 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     }
 
     const rawToken = reqUrl.searchParams.get('token') || req.headers['x-request-token'] || cookieToken || '';
+    const decodedTok = verifySignedActionOrRequestToken(rawToken, id);
+    const authToken = getAuthToken();
+    const userSession = authToken ? authService.validateSession(authToken) : null;
 
     let details = id ? reqService.getRequestDetails(id, isAdmin) : null;
 
     // Resilient serverless auto-rehydration if cryptographically verified token is used on a cold instance
-    if (!details && rawToken) {
+    if (!details && rawToken && decodedTok) {
       try {
         reqService.rehydrateRequestFromToken(rawToken, id);
         details = reqService.getRequestDetails(id, isAdmin);
@@ -1234,6 +1521,26 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     }
 
     if (!details) return sendJson(404, { error: 'Request not found' });
+
+    const reqRec = details.request || {};
+    const isOwner = Boolean(
+      userSession && userSession.authenticated && userSession.user && (
+        reqRec.customer_id === userSession.user.id ||
+        (userSession.user.email && reqRec.guest_email && userSession.user.email.toLowerCase() === reqRec.guest_email.toLowerCase())
+      )
+    );
+    const tokenMatchesRecord = Boolean(
+      decodedTok && (
+        decodedTok.reqId === reqRec.id ||
+        decodedTok.ref === reqRec.request_reference ||
+        (details.booking && (decodedTok.bkgId === details.booking.id || decodedTok.bkgRef === details.booking.booking_reference))
+      )
+    );
+
+    if (!isAdmin && !isOwner && !tokenMatchesRecord) {
+      return sendJson(403, { error: 'Access denied: valid session or signed request token required.' });
+    }
+
     sendJson(200, details);
     return;
   }
@@ -1257,9 +1564,13 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         } catch (_) {}
       }
 
+      const custToken = getAuthToken('customer');
+      const custSession = custToken ? authService.validateSession(custToken) : null;
+      const effectiveCustomerId = (body && body.customerId) || custSession?.user?.id || null;
+
       const result = holdEngine.createHold({
         offerId,
-        customerId: body ? body.customerId : null,
+        customerId: effectiveCustomerId,
         holdMinutes: (body && body.holdMinutes) || 15,
         offerSnapshot: body && body.offer,
         requestSnapshot: body && body.request,
@@ -1288,8 +1599,57 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       }
 
       try {
+        const custToken = getAuthToken('customer');
+        const custSession = custToken ? authService.validateSession(custToken) : null;
+        const effectiveCustomerId = (body && body.customerId) || custSession?.user?.id || null;
+
+        // Enforce server-side payment verification whenever the gateway is not in demo-paused mode
+        const rzpCfg = getRazorpayConfig();
+        let verifiedPaymentRef = body?.paymentReference || 'DIRECT_VERIFIED';
+
+        if (!rzpCfg.isPaused) {
+          let verifiedTxn = null;
+          if (body?.holdId) {
+            verifiedTxn = db.queryOne(`
+              SELECT p.* FROM payments p
+              JOIN bookings b ON p.booking_id = b.id
+              WHERE b.hold_id = ? AND p.status = 'paid'
+              ORDER BY p.created_at DESC LIMIT 1
+            `, [body.holdId]);
+          }
+          if (!verifiedTxn && body?.paymentReference) {
+            verifiedTxn = db.queryOne(`
+              SELECT * FROM payments
+              WHERE (provider_payment_id = ? OR provider_order_id = ?) AND status = 'paid'
+              ORDER BY created_at DESC LIMIT 1
+            `, [body.paymentReference, body.paymentReference]);
+          }
+          if (!verifiedTxn && body?.razorpayOrderId && body?.razorpayPaymentId && body?.razorpaySignature) {
+            const pRes = paymentAdapter.processPaymentSuccess({
+              providerOrderId: body.razorpayOrderId,
+              providerPaymentId: body.razorpayPaymentId,
+              providerSignature: body.razorpaySignature,
+              expectedAmountPaise: body.amountPaise !== undefined ? body.amountPaise : null,
+              currency: body.currency || 'INR'
+            });
+            verifiedPaymentRef = body.razorpayPaymentId;
+            if (pRes && pRes.bookingId) {
+              return sendJson(200, { success: true, ...pRes });
+            }
+            verifiedTxn = { provider_payment_id: body.razorpayPaymentId };
+          }
+          if (!verifiedTxn) {
+            return sendJson(402, {
+              error: 'Verified Razorpay payment signature is required before confirming this booking.'
+            });
+          }
+          verifiedPaymentRef = verifiedTxn.provider_payment_id || verifiedPaymentRef;
+        }
+
         const result = bookingService.confirmBooking({
           ...body,
+          customerId: effectiveCustomerId,
+          paymentReference: verifiedPaymentRef,
           holdSnapshot: body && body.holdSnapshot
         });
 
@@ -1457,9 +1817,10 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         }
 
         if (result.bookingToken) {
+          const secFlag = isHttpsReq ? '; Secure' : '';
           res.setHeader('Set-Cookie', [
-            `tm_latest_booking_token=${encodeURIComponent(result.bookingToken)}; Path=/; SameSite=Lax; Max-Age=2592000`,
-            `tm_latest_booking_ref=${encodeURIComponent(result.bookingReference)}; Path=/; SameSite=Lax; Max-Age=2592000`
+            `tm_latest_booking_token=${encodeURIComponent(result.bookingToken)}; Path=/; SameSite=Lax; Max-Age=2592000${secFlag}`,
+            `tm_latest_booking_ref=${encodeURIComponent(result.bookingReference)}; Path=/; SameSite=Lax; Max-Age=2592000${secFlag}`
           ]);
         }
         sendJson(200, result);
@@ -1497,10 +1858,14 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     else if (reqTokenMatch) cookieToken = decodeURIComponent(reqTokenMatch[2]);
 
     const rawToken = reqUrl.searchParams.get('token') || req.headers['x-request-token'] || cookieToken || '';
+    const decodedTok = verifySignedActionOrRequestToken(rawToken, idOrRef);
+    const adminCtx = getValidatedAdminSession();
+    const authToken = getAuthToken();
+    const userSession = authToken ? authService.validateSession(authToken) : null;
 
     try {
       let details = reqService.getRequestDetails(idOrRef, true);
-      if (!details && rawToken) {
+      if (!details && rawToken && decodedTok) {
         try {
           reqService.rehydrateRequestFromToken(rawToken, idOrRef);
           details = reqService.getRequestDetails(idOrRef, true);
@@ -1512,6 +1877,27 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       if (!details || !details.request) {
         return sendJson(404, { error: 'Booking or receipt record not found.' });
       }
+
+      const reqRec = details.request;
+      const bkgRec = details.booking;
+      const tokenMatches = Boolean(
+        decodedTok && (
+          decodedTok.reqId === reqRec.id ||
+          decodedTok.ref === reqRec.request_reference ||
+          (bkgRec && (decodedTok.bkgId === bkgRec.id || decodedTok.bkgRef === bkgRec.booking_reference))
+        )
+      );
+      const isOwner = Boolean(
+        userSession && userSession.authenticated && userSession.user && (
+          reqRec.customer_id === userSession.user.id ||
+          (userSession.user.email && reqRec.guest_email && userSession.user.email.toLowerCase() === reqRec.guest_email.toLowerCase()) ||
+          (bkgRec && userSession.vendorId && bkgRec.vendor_id === userSession.vendorId)
+        )
+      );
+      if (!adminCtx && !tokenMatches && !isOwner) {
+        return sendJson(403, { error: 'Access denied: valid booking session or signed token required for receipt access.' });
+      }
+
       if (details.request.status !== 'booked' && !details.booking) {
         return sendJson(409, { error: 'Official receipt is available only after the 30% advance deposit is confirmed.' });
       }
@@ -1536,13 +1922,13 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
-  // GET /api/bookings/:id  — Retrieve confirmed booking details
+  // GET /api/bookings/:id — Retrieve confirmed booking details (Owner, vendor, admin, or signed token)
   if (pathname.startsWith('/api/bookings/') && pathname !== '/api/bookings/confirm' && method === 'GET') {
-    const idOrRef = pathname.replace('/api/bookings/', '');
+    const idOrRef = decodeURIComponent(pathname.replace('/api/bookings/', ''));
     try {
       const booking = db.queryOne(`
         SELECT b.*, p.name as property_name, p.city as property_city, p.address_line,
-               p.check_in_time, p.check_out_time, p.star_rating,
+               p.check_in_time, p.check_out_time, p.star_rating, p.vendor_id as property_vendor_id,
                rt.name as room_type_name,
                v.contact_phone as hotel_contact_phone, v.business_name as hotel_vendor_name
         FROM bookings b
@@ -1553,6 +1939,30 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       `, [idOrRef, idOrRef]);
 
       if (!booking) return sendJson(404, { error: 'Booking not found' });
+
+      const adminCtx = getValidatedAdminSession();
+      const rawToken = reqUrl.searchParams.get('token') || req.headers['x-request-token'] || readCookieValue('tm_latest_booking_token') || readCookieValue('tm_latest_request_token') || '';
+      const decodedTok = verifySignedActionOrRequestToken(rawToken, idOrRef);
+      const authToken = getAuthToken();
+      const userSession = authToken ? authService.validateSession(authToken) : null;
+      const isOwner = Boolean(
+        userSession && userSession.authenticated && (
+          booking.customer_id === userSession.user?.id ||
+          (userSession.user?.email && booking.guest_email && userSession.user.email.toLowerCase() === booking.guest_email.toLowerCase()) ||
+          (userSession.role === 'vendor' && userSession.vendorId && userSession.vendorId === booking.property_vendor_id)
+        )
+      );
+      const tokenMatches = Boolean(
+        decodedTok && (
+          decodedTok.bkgId === booking.id ||
+          decodedTok.bkgRef === booking.booking_reference ||
+          decodedTok.reqId === booking.request_id
+        )
+      );
+      if (!adminCtx && !isOwner && !tokenMatches) {
+        return sendJson(403, { error: 'Access denied: booking details require owner session or valid booking token.' });
+      }
+
       sendJson(200, { success: true, booking });
     } catch (e) {
       sendJson(500, { error: e.message });
@@ -1561,39 +1971,155 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   }
 
   // --------------------------------------------------------------------------
+  // ROUTING: Public Tour Packages Catalog & Customer Dashboard APIs
+  // --------------------------------------------------------------------------
+  if (pathname === '/api/packages' && method === 'GET') {
+    try {
+      const destination = reqUrl.searchParams.get('destination') || '';
+      const limit = parseInt(reqUrl.searchParams.get('limit') || '50', 10);
+      const packages = packageService.listPublishedPackages({ destination, limit });
+      sendJson(200, { success: true, packages });
+    } catch (e) {
+      sendJson(500, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/customer/dashboard' && method === 'GET') {
+    const auth = verifyRoleAuth([ROLES.CUSTOMER, ROLES.ADMIN], 'customer');
+    if (!auth) return;
+    try {
+      const u = auth.session.user;
+      const userEmail = (u.email || '').toLowerCase();
+      const requests = db.query(`
+        SELECT r.*, b.id as booking_id, b.booking_reference, b.status as booking_status,
+               b.total_amount_paise as booked_total_paise, b.advance_paid_paise
+        FROM hotel_booking_requests r
+        LEFT JOIN bookings b ON b.request_id = r.id
+        WHERE r.customer_id = ? OR LOWER(r.guest_email) = ?
+        ORDER BY r.created_at DESC
+        LIMIT 50
+      `, [u.id, userEmail]);
+
+      const bookings = db.query(`
+        SELECT b.*, p.name as property_name, p.city as property_city, v.business_name as vendor_name
+        FROM bookings b
+        JOIN properties p ON b.property_id = p.id
+        JOIN vendor_accounts v ON p.vendor_id = v.id
+        WHERE b.customer_id = ? OR LOWER(b.guest_email) = ?
+        ORDER BY b.created_at DESC
+        LIMIT 50
+      `, [u.id, userEmail]);
+
+      const rides = captainService.listCustomerRides(u.id, auth.context);
+      sendJson(200, { success: true, user: u, requests, bookings, rides });
+    } catch (e) {
+      sendJson(500, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/customer/profile/update' && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.CUSTOMER, ROLES.ADMIN], 'customer');
+    if (!auth) return;
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const fullName = String(body?.fullName || '').trim();
+        if (!fullName || fullName.length < 2) {
+          return sendJson(400, { error: 'Full name must be at least 2 characters' });
+        }
+        const city = body?.city ? String(body.city).trim().slice(0, 80) : null;
+        db.execute(`
+          UPDATE user_profiles
+          SET full_name = ?, city = COALESCE(?, city), updated_at = datetime('now')
+          WHERE id = ?
+        `, [fullName, city, auth.context.user.id]);
+        const updated = db.queryOne('SELECT id, full_name, email, phone, role, status, city FROM user_profiles WHERE id = ?', [auth.context.user.id]);
+        sendJson(200, { success: true, user: updated });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname === '/api/customer/rides' && method === 'GET') {
+    const auth = verifyRoleAuth([ROLES.CUSTOMER, ROLES.ADMIN], 'customer');
+    if (!auth) return;
+    try {
+      const rides = captainService.listCustomerRides(auth.context.user.id, auth.context);
+      sendJson(200, { success: true, rides });
+    } catch (e) {
+      sendJson(500, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/customer/rides' && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.CUSTOMER, ROLES.ADMIN], 'customer');
+    if (!auth) return;
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = captainService.createRideRequest({
+          customerId: auth.context.user.id,
+          passengerName: body?.passengerName || body?.customerName || auth.session.user.full_name || auth.session.user.displayName,
+          passengerPhone: body?.passengerPhone || body?.customerPhone || auth.session.user.phone || '',
+          pickupLocation: body?.pickupLocation,
+          dropLocation: body?.dropLocation,
+          pickupDatetime: body?.pickupDatetime,
+          vehicleType: body?.vehicleType || 'Sedan',
+          fareINR: body?.fareINR || body?.estimatedFareINR || 1500,
+          bookingId: body?.bookingId || null,
+          notes: body?.notes || ''
+        });
+        sendJson(201, { success: true, ride });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  // --------------------------------------------------------------------------
   // ROUTING: Vendor API Endpoints
   // --------------------------------------------------------------------------
 
-  // Resolve vendor scope for GET /api/vendor/requests and /api/vendor/info.
+  // Resolve authenticated vendor scope for GET /api/vendor/requests and /api/vendor/info.
   // Non-Aman signed-in operators are strictly pinned to their own vendorId.
   const resolveScopedVendorId = () => {
-    const session = getAuthenticatedVendorSession();
+    const auth = verifyRoleAuth([ROLES.VENDOR, ROLES.ADMIN], 'vendor');
+    if (!auth) return { responded: true };
+    const { session, context } = auth;
     const rawParam = reqUrl.searchParams.get('vendorId');
     const requestedVendorId = (rawParam && rawParam !== 'null' && rawParam !== 'undefined') ? rawParam : null;
 
-    if (session && session.authenticated && session.role === 'vendor' && !isAmanVendorSession(session)) {
+    if (session.role === 'vendor' && !isAmanVendorSession(session)) {
       if (!session.vendorId) {
         return { forbidden: true, error: 'No vendor account linked to this session.' };
       }
       if (requestedVendorId && requestedVendorId !== session.vendorId) {
         return { forbidden: true, error: 'Access denied: you can only view your own tour operator dashboard.' };
       }
-      return { vendorId: session.vendorId, session };
+      return { vendorId: session.vendorId, session, context };
     }
 
-    let vendorId = requestedVendorId || ((session && session.role === 'vendor' && session.vendorId) ? session.vendorId : null);
+    let vendorId = requestedVendorId || session.vendorId || null;
     if (!vendorId) {
-      const cookieHeader = req.headers['cookie'] || '';
-      const vMatch = cookieHeader.match(/(^|;\s*)tm_vendor_id=([^;]*)/);
-      if (vMatch) vendorId = decodeURIComponent(vMatch[2]);
+      vendorId = readCookieValue('tm_vendor_id') || null;
     }
     if (!vendorId || vendorId === 'null' || vendorId === 'undefined') {
-      vendorId = '30913fc5-870f-44a9-a077-99a5bfbd9f6e';
+      const firstVendor = db.queryOne("SELECT id FROM vendor_accounts WHERE LOWER(TRIM(status)) = 'active' ORDER BY created_at ASC LIMIT 1");
+      vendorId = firstVendor ? firstVendor.id : null;
     }
-    return { vendorId, session };
+    if (!vendorId) {
+      return { forbidden: true, error: 'No active vendor account found.' };
+    }
+    return { vendorId, session, context };
   };
 
-  // POST /api/vendor/rehydrate-requests — Ensure HMAC-signed active tour requests exist on this instance for all active vendors
+  // POST /api/vendor/rehydrate-requests — Ensure HMAC-signed active tour requests exist on this instance
   if (pathname === '/api/vendor/rehydrate-requests' && method === 'POST') {
     readBody((err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON request body' });
@@ -1613,15 +2139,17 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
-  // GET /api/vendor/requests?vendorId=xxx  — List all incoming requests for a vendor
+  // GET /api/vendor/requests?vendorId=xxx  — List all incoming requests for an authenticated vendor
   if (pathname === '/api/vendor/requests' && method === 'GET') {
     const scope = resolveScopedVendorId();
+    if (scope.responded) return;
     if (scope.forbidden) {
       return sendJson(403, { error: scope.error });
     }
     const vendorId = scope.vendorId;
     try {
-      const requests = vendorService.getIncomingRequests(vendorId, null);
+      const actorCtx = isAmanVendorSession(scope.session) ? null : scope.context;
+      const requests = vendorService.getIncomingRequests(vendorId, actorCtx);
       const enriched = requests.map(r => {
         const text = notifService.generateWhatsAppText('hotel_request_received', {
           propertyName: r.property_name,
@@ -1644,14 +2172,15 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       });
       sendJson(200, { success: true, requests: enriched });
     } catch (e) {
-      sendJson(400, { error: e.message });
+      sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
     }
     return;
   }
 
-  // GET /api/vendor/info?vendorId=xxx  — Get vendor and property info
+  // GET /api/vendor/info?vendorId=xxx  — Get authenticated vendor and property info
   if (pathname === '/api/vendor/info' && method === 'GET') {
     const scope = resolveScopedVendorId();
+    if (scope.responded) return;
     if (scope.forbidden) {
       return sendJson(403, { error: scope.error });
     }
@@ -1661,9 +2190,10 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       if (!vendor) return sendJson(404, { error: 'Vendor not found' });
       vendorService.ensureVendorActiveFleet(db, vendorId);
       const properties = db.query('SELECT id, name, city, state, property_type, star_rating, status FROM properties WHERE vendor_id = ?', [vendorId]);
-      sendJson(200, { success: true, vendor, properties });
+      const packages = packageService.listVendorPackages(vendorId, isAmanVendorSession(scope.session) ? null : scope.context);
+      sendJson(200, { success: true, vendor, properties, packages });
     } catch (e) {
-      sendJson(400, { error: e.message });
+      sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
     }
     return;
   }
@@ -1698,13 +2228,15 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
-  // POST /api/vendor/recipients/:id/accept  — Accept a request (generate offer)
+  // POST /api/vendor/recipients/:id/accept  — Accept a request (generate offer, authenticated vendor)
   if (pathname.match(/^\/api\/vendor\/recipients\/[^/]+\/accept$/) && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.VENDOR, ROLES.ADMIN], 'vendor');
+    if (!auth) return;
     const recipientId = pathname.split('/')[4];
     readBody(async (err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON' });
       try {
-        const recipient = db.queryOne('SELECT r.property_id, req.total_budget_paise FROM booking_request_recipients r JOIN hotel_booking_requests req ON r.request_id = req.id WHERE r.id = ?', [recipientId]);
+        const recipient = db.queryOne('SELECT r.property_id, r.vendor_id, req.total_budget_paise FROM booking_request_recipients r JOIN hotel_booking_requests req ON r.request_id = req.id WHERE r.id = ?', [recipientId]);
         if (!recipient) return sendJson(404, { error: 'Recipient not found' });
 
         // Get the first active room type for this recipient's property if not specified
@@ -1716,6 +2248,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         }
 
         const customTotalPaise = body.customTotalPaise || body.totalQuotePaise || (body.customNightlyRatePaise ? null : recipient.total_budget_paise);
+        const actorCtx = isAmanVendorSession(auth.session) ? null : auth.context;
 
         const result = vendorService.acceptRequest({
           recipientId,
@@ -1723,11 +2256,14 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           customNightlyRatePaise: body.customNightlyRatePaise || null,
           customTotalPaise,
           mealPlan: body.mealPlan || 'Breakfast Included',
-          actorContext: null
+          actorContext: actorCtx
         });
         await notifService.waitForPendingDispatches();
         sendJson(200, result);
       } catch (e) {
+        if (e.name === 'AccessControlError') {
+          return sendJson(403, { error: e.message });
+        }
         const statusCode = e.acceptedByOther ? 409 : 400;
         const errMsg = e.acceptedByOther
           ? `Sorry, this tour request has already been accepted by other partner (${e.acceptedByName || 'Another Partner'}).`
@@ -1744,24 +2280,30 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
-  // POST /api/vendor/recipients/:id/reject  — Reject a request
+  // POST /api/vendor/recipients/:id/reject  — Reject a request (authenticated vendor)
   if (pathname.match(/^\/api\/vendor\/recipients\/[^/]+\/reject$/) && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.VENDOR, ROLES.ADMIN], 'vendor');
+    if (!auth) return;
     const recipientId = pathname.split('/')[4];
     readBody((err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON' });
       try {
+        const actorCtx = isAmanVendorSession(auth.session) ? null : auth.context;
         const result = vendorService.rejectRequest({
           recipientId,
           reason: body.reason || 'unavailable',
           note: body.note || '',
-          actorContext: null
+          actorContext: actorCtx
         });
         sendJson(200, result);
       } catch (e) {
+        if (e.name === 'AccessControlError') {
+          return sendJson(403, { error: e.message });
+        }
         const statusCode = e.acceptedByOther ? 409 : 400;
         const errMsg = e.acceptedByOther
           ? `Sorry, this tour request has already been accepted by other partner (${e.acceptedByName || 'Another Partner'}).`
-          : (e.message || 'Could not accept request');
+          : (e.message || 'Could not reject request');
         sendJson(statusCode, {
           error: errMsg,
           acceptedByOther: !!e.acceptedByOther,
@@ -1769,6 +2311,190 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           needsSignup: !!e.needsSignup,
           accountExists: e.accountExists
         });
+      }
+    });
+    return;
+  }
+
+  // Tour Operator Package Management APIs (/api/vendor/packages*)
+  if (pathname === '/api/vendor/packages' && method === 'GET') {
+    const scope = resolveScopedVendorId();
+    if (scope.responded) return;
+    if (scope.forbidden) return sendJson(403, { error: scope.error });
+    try {
+      const actorCtx = isAmanVendorSession(scope.session) ? null : scope.context;
+      const packages = packageService.listVendorPackages(scope.vendorId, actorCtx);
+      sendJson(200, { success: true, packages });
+    } catch (e) {
+      sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/vendor/packages' && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.VENDOR, ROLES.ADMIN], 'vendor');
+    if (!auth) return;
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const requestedVendorId = body?.vendorId || null;
+        const targetVendorId = (auth.context.isAdmin() || isAmanVendorSession(auth.session))
+          ? (requestedVendorId || auth.session.vendorId)
+          : auth.session.vendorId;
+        const pkg = packageService.createPackage({
+          vendorId: targetVendorId,
+          title: body?.title,
+          destination: body?.destination,
+          durationNights: body?.durationNights,
+          pricePerPersonINR: body?.pricePerPersonINR,
+          totalPriceINR: body?.totalPriceINR,
+          availableSlots: body?.availableSlots,
+          itinerary: body?.itinerary,
+          inclusions: body?.inclusions,
+          exclusions: body?.exclusions,
+          overview: body?.overview,
+          status: body?.status || 'published',
+          actorContext: isAmanVendorSession(auth.session) ? null : auth.context
+        });
+        sendJson(201, { success: true, package: pkg });
+      } catch (e) {
+        sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/vendor\/packages\/[^/]+$/) && (method === 'PATCH' || method === 'PUT')) {
+    const auth = verifyRoleAuth([ROLES.VENDOR, ROLES.ADMIN], 'vendor');
+    if (!auth) return;
+    const packageId = pathname.split('/')[4];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const actorCtx = isAmanVendorSession(auth.session) ? null : auth.context;
+        const pkg = packageService.updatePackage(packageId, body || {}, actorCtx);
+        sendJson(200, { success: true, package: pkg });
+      } catch (e) {
+        sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/vendor\/packages\/[^/]+$/) && method === 'DELETE') {
+    const auth = verifyRoleAuth([ROLES.VENDOR, ROLES.ADMIN], 'vendor');
+    if (!auth) return;
+    const packageId = pathname.split('/')[4];
+    try {
+      const actorCtx = isAmanVendorSession(auth.session) ? null : auth.context;
+      const result = packageService.deletePackage(packageId, actorCtx);
+      sendJson(200, result);
+    } catch (e) {
+      sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
+    }
+    return;
+  }
+
+  // --------------------------------------------------------------------------
+  // ROUTING: Cab Captain Dashboard & Ride Lifecycle APIs
+  // --------------------------------------------------------------------------
+  if (pathname === '/api/captain/dashboard' && method === 'GET') {
+    const auth = verifyRoleAuth([ROLES.CAB_CAPTAIN, ROLES.ADMIN], 'cab_captain');
+    if (!auth) return;
+    try {
+      const targetCaptainId = auth.context.isAdmin()
+        ? (reqUrl.searchParams.get('captainId') || auth.context.captainId)
+        : auth.context.captainId;
+      if (!targetCaptainId) {
+        return sendJson(404, { error: 'No Cab Captain profile linked to this account.' });
+      }
+      const dashboard = captainService.getCaptainDashboardData(targetCaptainId, auth.context);
+      sendJson(200, { success: true, ...dashboard });
+    } catch (e) {
+      sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/captain/profile/update' && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.CAB_CAPTAIN, ROLES.ADMIN], 'cab_captain');
+    if (!auth) return;
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const targetCaptainId = auth.context.isAdmin() ? (body?.captainId || auth.context.captainId) : auth.context.captainId;
+        const captain = captainService.updateCaptainProfile(targetCaptainId, body || {}, auth.context);
+        sendJson(200, { success: true, captain });
+      } catch (e) {
+        sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname === '/api/captain/availability' && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.CAB_CAPTAIN, ROLES.ADMIN], 'cab_captain');
+    if (!auth) return;
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const targetCaptainId = auth.context.isAdmin() ? (body?.captainId || auth.context.captainId) : auth.context.captainId;
+        const captain = captainService.setAvailability(targetCaptainId, body?.availabilityStatus, auth.context);
+        sendJson(200, { success: true, captain });
+      } catch (e) {
+        sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/captain\/rides\/[^/]+\/accept$/) && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.CAB_CAPTAIN, ROLES.ADMIN], 'cab_captain');
+    if (!auth) return;
+    const rideId = pathname.split('/')[4];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const targetCaptainId = auth.context.isAdmin() ? (body?.captainId || auth.context.captainId) : auth.context.captainId;
+        const out = captainService.acceptRide(rideId, targetCaptainId, auth.context);
+        sendJson(200, { success: true, ...out });
+      } catch (e) {
+        if (e.name === 'AccessControlError') return sendJson(403, { error: e.message });
+        sendJson(e.statusCode || (e.message && e.message.toLowerCase().includes('already') ? 409 : 400), { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/captain\/rides\/[^/]+\/reject$/) && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.CAB_CAPTAIN, ROLES.ADMIN], 'cab_captain');
+    if (!auth) return;
+    const rideId = pathname.split('/')[4];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const targetCaptainId = auth.context.isAdmin() ? (body?.captainId || auth.context.captainId) : auth.context.captainId;
+        const ride = captainService.rejectRide(rideId, targetCaptainId, body?.reason || 'unavailable', auth.context);
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/captain\/rides\/[^/]+\/status$/) && method === 'POST') {
+    const auth = verifyRoleAuth([ROLES.CAB_CAPTAIN, ROLES.ADMIN], 'cab_captain');
+    if (!auth) return;
+    const rideId = pathname.split('/')[4];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const targetCaptainId = auth.context.isAdmin() ? (body?.captainId || auth.context.captainId) : auth.context.captainId;
+        const ride = captainService.transitionRideStatus(rideId, targetCaptainId, body?.status, auth.context);
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.name === 'AccessControlError' ? 403 : 400, { error: e.message });
       }
     });
     return;
@@ -1943,10 +2669,120 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  // GET /api/admin/users — List platform user accounts across all roles
+  if (pathname === '/api/admin/users' && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const users = adminService.getAllUsers(adminCtx);
+      sendJson(200, { success: true, users });
+    } catch (e) {
+      sendJson(403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname.match(/^\/api\/admin\/users\/[^/]+\/status$/) && (method === 'POST' || method === 'PATCH')) {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    const userId = pathname.split('/')[4];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const result = adminService.updateUserStatus({ userId, ...body, actorContext: adminCtx });
+        sendJson(200, result);
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  // GET /api/admin/captains — List all registered Cab Captains
+  if (pathname === '/api/admin/captains' && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const captains = adminService.getAllCabCaptains(adminCtx);
+      sendJson(200, { success: true, captains });
+    } catch (e) {
+      sendJson(403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname.match(/^\/api\/admin\/captains\/[^/]+\/status$/) && (method === 'POST' || method === 'PATCH')) {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    const captainId = pathname.split('/')[4];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const result = adminService.updateCaptainStatus({ captainId, ...body, actorContext: adminCtx });
+        sendJson(200, result);
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  // GET /api/admin/rides, /api/admin/packages, /api/admin/payments, /api/admin/audit-logs
+  if (pathname === '/api/admin/rides' && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const rides = adminService.getAllRides(adminCtx);
+      sendJson(200, { success: true, rides });
+    } catch (e) {
+      sendJson(403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/admin/packages' && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const packages = adminService.getAllPackages(adminCtx);
+      sendJson(200, { success: true, packages });
+    } catch (e) {
+      sendJson(403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/admin/payments' && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const payments = adminService.getAllPayments(adminCtx);
+      sendJson(200, { success: true, payments });
+    } catch (e) {
+      sendJson(403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/admin/audit-logs' && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const limit = parseInt(reqUrl.searchParams.get('limit') || '100', 10);
+      const entityType = reqUrl.searchParams.get('entityType') || null;
+      const logs = adminService.getAuditLogs({ limit, entityType, actorContext: adminCtx });
+      sendJson(200, { success: true, logs });
+    } catch (e) {
+      sendJson(403, { error: e.message });
+    }
+    return;
+  }
+
   if (pathname === '/api/cron/release-holds' && method === 'POST') {
-    const token = getAuthToken();
+    const token = getAuthToken('admin');
     const cronSecret = req.headers['x-cron-secret'];
-    const isAuthorized = cronSecret === (process.env.CRON_SECRET || 'tripmozy_cron_secret') || (token && authService.validateSession(token)?.role === 'admin');
+    const configuredCronSecret = getCronSecret();
+    const isAuthorized = (configuredCronSecret && cronSecret === configuredCronSecret) || (token && authService.validateSession(token)?.role === 'admin');
     if (!isAuthorized) {
       sendJson(403, { error: 'Unauthorized to trigger inventory hold release cron' });
       return;

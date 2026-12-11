@@ -311,6 +311,7 @@
         : headerBottom + 8;
     }
 
+    tipTop = Math.max(headerBottom + 8, Math.min(vh - tipH - edgeMargin, tipTop));
     tooltipEl.style.left = Math.round(tipLeft) + 'px';
     tooltipEl.style.top = Math.round(tipTop) + 'px';
   }

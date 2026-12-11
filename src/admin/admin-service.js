@@ -424,6 +424,11 @@ class AdminService {
     this.db.execute(`UPDATE vendor_accounts SET ${updates.join(', ')} WHERE id = ?`, params);
     if (status === 'suspended') {
       this.db.execute("UPDATE properties SET status = 'suspended' WHERE vendor_id = ?", [vendorId]);
+      const v = this.db.queryOne('SELECT user_id FROM vendor_accounts WHERE id = ?', [vendorId]);
+      if (v?.user_id) {
+        this.db.execute('UPDATE user_profiles SET session_version = COALESCE(session_version, 1) + 1 WHERE id = ?', [v.user_id]);
+        this.db.execute("UPDATE auth_sessions SET revoked_at = datetime('now') WHERE user_id = ?", [v.user_id]);
+      }
     } else if (status === 'active') {
       this.db.execute("UPDATE properties SET status = 'active' WHERE vendor_id = ?", [vendorId]);
     }
@@ -503,6 +508,133 @@ class AdminService {
     this.assertAdmin(actorContext);
     this.db.execute('DELETE FROM featured_tour_cards WHERE id = ?', [id]);
     return { success: true, id, removed: true };
+  }
+
+  // ==========================================================================
+  // Users, Cab Captains, Rides, Packages & Payments Oversight
+  // ==========================================================================
+  getAllUsers(actorContext) {
+    this.assertAdmin(actorContext);
+    return this.db.query(`
+      SELECT id, email, phone, role, display_name, status, is_email_verified, is_phone_verified, created_at
+      FROM user_profiles
+      ORDER BY created_at DESC
+      LIMIT 200
+    `);
+  }
+
+  updateUserStatus({ userId, status, actorContext }) {
+    this.assertAdmin(actorContext);
+    const allowed = ['active', 'suspended', 'disabled', 'pending_verification', 'pending_approval', 'rejected'];
+    if (!allowed.includes(status)) throw new Error(`Invalid user status: ${status}`);
+
+    const user = this.db.queryOne('SELECT id, role, status FROM user_profiles WHERE id = ?', [userId]);
+    if (!user) throw new Error('User not found');
+
+    this.db.execute(`
+      UPDATE user_profiles
+      SET status = ?, session_version = COALESCE(session_version, 1) + 1, updated_at = datetime('now')
+      WHERE id = ?
+    `, [status, userId]);
+
+    if (['suspended', 'disabled', 'rejected'].includes(status)) {
+      this.db.execute("UPDATE auth_sessions SET revoked_at = datetime('now') WHERE user_id = ?", [userId]);
+    }
+
+    this.db.logAudit({
+      actorId: actorContext.user?.id,
+      actorRole: 'admin',
+      action: 'user.status_change',
+      entityType: 'user_profile',
+      entityId: userId,
+      beforeState: { status: user.status },
+      afterState: { status }
+    });
+
+    return { success: true, userId, status };
+  }
+
+  getAllCabCaptains(actorContext) {
+    this.assertAdmin(actorContext);
+    return this.db.query(`
+      SELECT c.*, u.status as user_status, u.is_email_verified, u.is_phone_verified,
+             (SELECT COUNT(*) FROM cab_rides r WHERE r.captain_id = c.id) as total_rides,
+             (SELECT COUNT(*) FROM cab_rides r WHERE r.captain_id = c.id AND r.status = 'completed') as completed_rides
+      FROM cab_captains c
+      JOIN user_profiles u ON c.user_id = u.id
+      ORDER BY c.created_at DESC
+    `);
+  }
+
+  updateCaptainStatus({ captainId, status, verificationStatus, actorContext }) {
+    this.assertAdmin(actorContext);
+    const captain = this.db.queryOne('SELECT * FROM cab_captains WHERE id = ?', [captainId]);
+    if (!captain) throw new Error('Cab Captain not found');
+
+    const updates = [];
+    const params = [];
+    if (status) {
+      updates.push('status = ?');
+      params.push(status);
+    }
+    if (verificationStatus) {
+      updates.push('verification_status = ?');
+      params.push(verificationStatus);
+    }
+    if (updates.length > 0) {
+      updates.push("updated_at = datetime('now')");
+      params.push(captainId);
+      this.db.execute(`UPDATE cab_captains SET ${updates.join(', ')} WHERE id = ?`, params);
+    }
+
+    if (status === 'suspended' || status === 'disabled' || verificationStatus === 'suspended' || verificationStatus === 'rejected') {
+      this.db.execute('UPDATE user_profiles SET session_version = COALESCE(session_version, 1) + 1 WHERE id = ?', [captain.user_id]);
+      this.db.execute("UPDATE auth_sessions SET revoked_at = datetime('now') WHERE user_id = ?", [captain.user_id]);
+    }
+
+    this.db.logAudit({
+      actorId: actorContext.user?.id,
+      actorRole: 'admin',
+      action: 'captain.status_change',
+      entityType: 'cab_captain',
+      entityId: captainId,
+      afterState: { status, verificationStatus }
+    });
+
+    return { success: true, captainId, status, verificationStatus };
+  }
+
+  getAllRides(actorContext) {
+    this.assertAdmin(actorContext);
+    return this.db.query(`
+      SELECT r.*, c.full_name as captain_name, c.vehicle_number, c.phone as captain_phone
+      FROM cab_rides r
+      LEFT JOIN cab_captains c ON r.captain_id = c.id
+      ORDER BY r.created_at DESC
+      LIMIT 150
+    `);
+  }
+
+  getAllPackages(actorContext) {
+    this.assertAdmin(actorContext);
+    return this.db.query(`
+      SELECT p.*, v.business_name as vendor_name
+      FROM tour_packages p
+      JOIN vendor_accounts v ON p.vendor_id = v.id
+      ORDER BY p.created_at DESC
+      LIMIT 150
+    `);
+  }
+
+  getAllPayments(actorContext) {
+    this.assertAdmin(actorContext);
+    return this.db.query(`
+      SELECT p.*, b.booking_reference, b.status as booking_status, b.total_amount_paise as booking_total_paise
+      FROM payments p
+      LEFT JOIN bookings b ON p.booking_id = b.id
+      ORDER BY p.created_at DESC
+      LIMIT 150
+    `);
   }
 }
 

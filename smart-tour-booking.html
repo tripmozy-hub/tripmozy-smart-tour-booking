@@ -2029,37 +2029,27 @@
       return null;
     }
 
+    let currentCustomerSession = null;
+
     function clearStaleGuestCustomerState() {
       try {
-        const storedRole = localStorage.getItem('tm_user_role');
-        if (!storedRole || storedRole === 'customer') {
-          localStorage.removeItem('tm_session_token');
-          localStorage.removeItem('tm_user_role');
-          localStorage.removeItem('tm_user_info');
-          localStorage.removeItem('tm_registered_profile');
-          localStorage.removeItem('tm_latest_request_id');
-          localStorage.removeItem('tm_latest_request_ref');
-          localStorage.removeItem('tm_latest_request_token');
-          localStorage.removeItem('tm_latest_request_data');
-          localStorage.removeItem('tm_latest_booking_ref');
-          localStorage.removeItem('tm_latest_booking_token');
-        }
-        ['tm_user_name', 'tm_user_email', 'tm_user_phone', 'tm_latest_request_token', 'tm_latest_request_id', 'tm_latest_request_ref', 'tm_latest_booking_token', 'tm_latest_booking_ref'].forEach(k => {
-          document.cookie = `${k}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
-        });
-        if (!storedRole || storedRole === 'customer') {
-          document.cookie = 'tm_user_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-          document.cookie = 'tm_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-        }
+        sessionStorage.removeItem('tm_customer_auth_ok');
+        sessionStorage.removeItem('tm_customer_session_token');
+        sessionStorage.removeItem('tm_customer_role');
+        sessionStorage.removeItem('tm_customer_user');
+        localStorage.removeItem('tm_session_token');
+        localStorage.removeItem('tm_user_role');
+        localStorage.removeItem('tm_user_info');
+        localStorage.removeItem('tm_registered_profile');
       } catch (_) {}
     }
 
     function isCustomerLoggedIn() {
+      if (currentCustomerSession && currentCustomerSession.authenticated) {
+        return true;
+      }
       try {
-        const active = sessionStorage.getItem('tm_customer_auth_ok') === '1';
-        const token = sessionStorage.getItem('tm_customer_session_token');
-        const role = sessionStorage.getItem('tm_customer_role');
-        return Boolean(active && token && role === 'customer');
+        return sessionStorage.getItem('tm_customer_auth_ok') === '1' && sessionStorage.getItem('tm_customer_role') === 'customer';
       } catch (_) {
         return false;
       }
@@ -2154,13 +2144,10 @@
             if (u.id) payload.customerId = u.id;
           } catch (_) {}
         }
-        const sessionToken = sessionStorage.getItem('tm_customer_session_token') || '';
-        const headers = { 'Content-Type': 'application/json' };
-        if (sessionToken) headers['Authorization'] = `Bearer ${sessionToken}`;
-
         const res = await fetch('/api/requests', {
           method: 'POST',
-          headers,
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify(payload)
         });
 
@@ -2258,26 +2245,23 @@
 
     (async function checkCustomerSession() {
       try {
-        let isLoggedIn = isCustomerLoggedIn();
-        const token = sessionStorage.getItem('tm_customer_session_token') || '';
+        let isLoggedIn = false;
 
-        if (isLoggedIn && token) {
-          try {
-            const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': `Bearer ${token}` } });
-            if (meRes.ok) {
-              const meData = await meRes.json();
-              if (!meData || !meData.authenticated || meData.role !== 'customer') {
-                isLoggedIn = false;
-                sessionStorage.removeItem('tm_customer_auth_ok');
-                sessionStorage.removeItem('tm_customer_session_token');
-                sessionStorage.removeItem('tm_customer_role');
-                sessionStorage.removeItem('tm_customer_user');
-              } else if (meData.user) {
-                sessionStorage.setItem('tm_customer_user', JSON.stringify(meData.user));
-              }
+        try {
+          const meRes = await fetch('/api/auth/me?portal=customer', { credentials: 'same-origin' });
+          if (meRes.ok) {
+            const meData = await meRes.json();
+            if (meData && meData.authenticated && (meData.role === 'customer' || meData.role === 'admin')) {
+              currentCustomerSession = meData;
+              isLoggedIn = true;
+              try {
+                sessionStorage.setItem('tm_customer_auth_ok', '1');
+                sessionStorage.setItem('tm_customer_role', meData.role);
+                if (meData.user) sessionStorage.setItem('tm_customer_user', JSON.stringify(meData.user));
+              } catch (_) {}
             }
-          } catch (_) {}
-        }
+          }
+        } catch (_) {}
 
         const btn = document.getElementById('submitBtn');
         const authHint = document.getElementById('authSubmitHint');
@@ -2285,10 +2269,9 @@
         syncGuestContactRequirements(isLoggedIn);
 
         if (isLoggedIn) {
-          let u = {};
-          const raw = sessionStorage.getItem('tm_customer_user');
-          if (raw) {
-            try { u = JSON.parse(raw); } catch (_) {}
+          let u = (currentCustomerSession && currentCustomerSession.user) || {};
+          if (!u.id) {
+            try { u = JSON.parse(sessionStorage.getItem('tm_customer_user') || '{}'); } catch (_) {}
           }
 
           const dispName = u.displayName || u.name || u.fullName || 'Traveler';
@@ -2302,7 +2285,7 @@
             document.getElementById('guestPhone').value = String(u.phone).replace('+91', '').trim();
           }
           if (item) {
-            item.innerHTML = `<span style="font-size:12.5px;font-weight:600;color:var(--ink);">${dispName}</span> <a href="javascript:void(0)" onclick="signOutCustomer()" style="font-size:12px;color:var(--crimson);text-decoration:none;margin-left:6px;font-weight:600;">Sign Out</a>`;
+            item.innerHTML = `<a href="/customer-booking" style="font-size:12.5px;font-weight:600;color:var(--ink);text-decoration:none;">${dispName}</a> <a href="javascript:void(0)" onclick="signOutCustomer()" style="font-size:12px;color:var(--crimson);text-decoration:none;margin-left:8px;font-weight:600;">Sign Out</a>`;
           }
           const myOffersNav = document.getElementById('navMyOffersLink');
           if (myOffersNav) myOffersNav.style.removeProperty('display');
@@ -2378,15 +2361,13 @@
       } catch (_) {}
     })();
 
-    function signOutCustomer() {
-      try {
-        sessionStorage.removeItem('tm_customer_auth_ok');
-        sessionStorage.removeItem('tm_customer_session_token');
-        sessionStorage.removeItem('tm_customer_role');
-        sessionStorage.removeItem('tm_customer_user');
-      } catch (_) {}
+    async function signOutCustomer() {
+      currentCustomerSession = null;
       clearStaleGuestCustomerState();
-      fetch('/api/auth/logout', { method: 'POST' }).finally(() => {
+      if (window.tmClearPwaAuthState) {
+        try { await window.tmClearPwaAuthState(); } catch (_) {}
+      }
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => {
         window.location.reload();
       });
     }

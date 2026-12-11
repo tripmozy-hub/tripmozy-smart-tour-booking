@@ -11,7 +11,7 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(self)" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
-        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, X-Requested-With, X-Admin-Role, X-Request-Token" }
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, X-Requested-With, X-Request-Token" }
       ]
     },
     {
@@ -47,6 +47,7 @@
     { "source": "/smart-tour-booking", "destination": "/smart-tour-booking.html" },
     { "source": "/smart-hotel-booking", "destination": "/smart-tour-booking.html" },
     { "source": "/booking", "destination": "/customer-booking.html" },
+    { "source": "/customer-booking", "destination": "/customer-booking.html" },
     { "source": "/my-booking", "destination": "/customer-booking.html" },
     { "source": "/login", "destination": "/login.html" },
     { "source": "/signin", "destination": "/login.html" },
@@ -56,15 +57,22 @@
     { "source": "/partner/login", "destination": "/login.html" },
     { "source": "/vendor/login", "destination": "/login.html" },
     { "source": "/partner-login", "destination": "/login.html" },
+    { "source": "/captain/login", "destination": "/login.html" },
+    { "source": "/captain-login", "destination": "/login.html" },
     { "source": "/partner/dashboard", "destination": "/partner-dashboard.html" },
     { "source": "/partner", "destination": "/partner-dashboard.html" },
     { "source": "/vendor", "destination": "/partner-dashboard.html" },
+    { "source": "/captain/dashboard", "destination": "/captain-dashboard.html" },
+    { "source": "/captain", "destination": "/captain-dashboard.html" },
+    { "source": "/offline", "destination": "/offline.html" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/tripmozy-admin", "destination": "/admin.html" },
     { "source": "/api/((?!index\\.js$).*)", "destination": "/api/index.js?__url=/api/$1" },
     { "source": "/action", "destination": "/api/index.js?__url=/action" },
     { "source": "/health", "destination": "/api/index.js?__url=/health" },
     { "source": "/sw.js", "destination": "/api/index.js?__url=/sw.js" },
-    { "source": "/manifest.webmanifest", "destination": "/api/index.js?__url=/manifest.webmanifest" }
+    { "source": "/manifest.webmanifest", "destination": "/api/index.js?__url=/manifest.webmanifest" },
+    { "source": "/robots.txt", "destination": "/api/index.js?__url=/robots.txt" },
+    { "source": "/sitemap.xml", "destination": "/api/index.js?__url=/sitemap.xml" }
   ]
 }

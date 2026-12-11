@@ -5,12 +5,12 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=1 \"tests/*.js\""
   },
   "engines": {
     "node": "22.x"
   },
   "dependencies": {
-    "nodemailer": "^6.10.0"
+    "nodemailer": "^10.6.6"
   }
 }

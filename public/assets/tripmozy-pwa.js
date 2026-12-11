@@ -780,6 +780,31 @@
     checkForAppUpdate(true);
   };
 
+  window.tmClearPwaAuthState = async function () {
+    try {
+      sessionStorage.removeItem('tm_customer_auth_ok');
+      sessionStorage.removeItem('tm_customer_session_token');
+      sessionStorage.removeItem('tm_customer_role');
+      sessionStorage.removeItem('tm_customer_user');
+      localStorage.removeItem('tm_session_token');
+      localStorage.removeItem('tm_vendor_session_token');
+      localStorage.removeItem('tm_admin_session_token');
+      localStorage.removeItem('tm_user_role');
+      localStorage.removeItem('tm_user_info');
+      localStorage.removeItem('tm_vendor_info');
+      localStorage.removeItem('tm_captain_info');
+    } catch (_) {}
+    try {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHES' });
+      }
+      if ('caches' in window) {
+        var keys = await caches.keys();
+        await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      }
+    } catch (_) {}
+  };
+
   registerServiceWorker();
   checkForAppUpdate(true);
 

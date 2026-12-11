@@ -6,6 +6,7 @@
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
 const { PricingEngine } = require('../matching/pricing-engine');
+const { getActionSecret } = require('../security/config');
 
 class BookingService {
   constructor(db) {
@@ -21,7 +22,7 @@ class BookingService {
 
   // Generate cryptographically signed stateless booking token (resilient across serverless instances)
   static generateSignedBookingToken(payload) {
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     const minPayload = {
       type: 'booking',
       bkgId: payload.bookingId,
@@ -67,7 +68,7 @@ class BookingService {
   // Rehydrate confirmed booking, request, property, vendor and payment on cold serverless instances
   rehydrateBookingFromToken(rawToken, targetId = null) {
     if (!rawToken || typeof rawToken !== 'string' || !rawToken.includes('.')) return false;
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     try {
       const [pStr, sig] = rawToken.split('.');
       if (!pStr || !sig) return false;
@@ -774,6 +775,14 @@ class BookingService {
 
       if (!booking) {
         throw new Error(`Booking ${bookingId} not found`);
+      }
+
+      if (actorContext) {
+        const isOwner = actorContext.isCustomer() && booking.customer_id === actorContext.user?.id;
+        const isVendorOwner = actorContext.isVendor() && booking.property_vendor_id === actorContext.vendorId;
+        if (!actorContext.isAdmin() && !isOwner && !isVendorOwner) {
+          throw new AccessControlError('Not authorized to cancel this booking');
+        }
       }
 
       if (booking.status !== 'confirmed') {

@@ -81,6 +81,52 @@ class RateLimiter {
   }
 
   /**
+   * Distributed sliding-window counter backed by Upstash/Vercel KV REST API when configured,
+   * falling back cleanly to local in-memory rate limiting when KV env vars are absent.
+   */
+  async checkLimitDistributed(key, maxAttempts, windowMs, lockoutMs = 0) {
+    const local = this.checkLimit(key, maxAttempts, windowMs, lockoutMs);
+    const kvUrl = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/$/, '');
+    const kvToken = (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+    if (!kvUrl || !kvToken || typeof fetch !== 'function') {
+      return local;
+    }
+
+    try {
+      const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
+      const redisKey = `tm:rl:${key}`;
+      const res = await fetch(`${kvUrl}/pipeline`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${kvToken}`
+        },
+        body: JSON.stringify([
+          ['INCR', redisKey],
+          ['EXPIRE', redisKey, windowSec, 'NX']
+        ])
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const count = Number(data?.[0]?.result || 0);
+        if (count > maxAttempts) {
+          return {
+            allowed: false,
+            remaining: 0,
+            retryAfterSeconds: Math.max(1, lockoutMs ? Math.ceil(lockoutMs / 1000) : windowSec)
+          };
+        }
+        return {
+          allowed: true,
+          remaining: Math.max(0, maxAttempts - count),
+          retryAfterSeconds: 0
+        };
+      }
+    } catch (_) {}
+    return local;
+  }
+
+  /**
    * Prune expired buckets
    */
   cleanup() {

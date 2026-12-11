@@ -169,11 +169,15 @@ async function main() {
     // 6. When deployed version changes for a downloaded user, Update App popup appears
     await evalJs(`localStorage.setItem('tm_pwa_known_ver_v1', 'older_ver_000'); true;`);
     await send('Page.navigate', { url: `${base}/` });
-    await new Promise((r) => setTimeout(r, 1500));
-    const sUpdate = await evalJs(`(() => ({
-      dlVisible: Boolean(document.getElementById('tmPwaRoot')?.classList.contains('is-visible')),
-      updText: document.getElementById('tmUpdNowBtn')?.textContent || null
-    }))()`);
+    let sUpdate = { dlVisible: false, updText: null };
+    for (let i = 0; i < 35; i++) {
+      await new Promise((r) => setTimeout(r, 150));
+      sUpdate = await evalJs(`(() => ({
+        dlVisible: Boolean(document.getElementById('tmPwaRoot')?.classList.contains('is-visible')),
+        updText: document.getElementById('tmUpdNowBtn')?.textContent || null
+      }))()`);
+      if (sUpdate.updText === 'Update App') break;
+    }
     assert.strictEqual(sUpdate.dlVisible, false, 'Downloaded user on update still must not see Download popup');
     assert.strictEqual(sUpdate.updText, 'Update App', 'Downloaded user on outdated version must see Update App popup');
 

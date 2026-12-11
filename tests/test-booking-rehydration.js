@@ -12,13 +12,16 @@ const vendorServiceA = new VendorService(dbA);
 const holdEngineA = new InventoryHoldEngine(dbA);
 const bookingServiceA = new BookingService(dbA);
 
+const checkInDate = new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0];
+const checkOutDate = new Date(Date.now() + 9 * 86400000).toISOString().split('T')[0];
+
 const reqRes = reqServiceA.submitStayRequest({
   guestName: 'Arjun Verma',
   guestEmail: 'arjun.verma@example.com',
   guestPhone: '+919876543210',
   destination: 'Manali, Himachal Pradesh',
-  checkInDate: '2026-12-10',
-  checkOutDate: '2026-12-14',
+  checkInDate,
+  checkOutDate,
   numRooms: 1,
   numAdults: 2,
   totalBudgetINR: 40000,

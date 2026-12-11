@@ -126,11 +126,16 @@ async function main() {
 
     // 1. WITHOUT ?guide=1: normal visitors see zero tour-guide elements
     await cdp.send('Page.navigate', { url: `${base}/smart-tour-booking` });
-    await new Promise((r) => setTimeout(r, 900));
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      const ready = await evalJs(cdp, 'document.readyState === "complete" && Boolean(document.body)');
+      if (ready) break;
+    }
+    await new Promise((r) => setTimeout(r, 400));
     const normalState = await evalJs(cdp, `(() => ({
       spotlight: Boolean(document.getElementById('tmTourGuideSpotlight')),
       tooltip: Boolean(document.getElementById('tmTourGuideTooltip')),
-      activeClass: document.body.classList.contains('tm-tour-guide-active'),
+      activeClass: Boolean(document.body && document.body.classList.contains('tm-tour-guide-active')),
       styles: Boolean(document.getElementById('tmTourGuideStyles'))
     }))()`);
     assert.strictEqual(normalState.spotlight, false);
@@ -222,18 +227,22 @@ async function main() {
     // 3. Mobile viewport (390x844) with ?guide=1: zero horizontal overflow and tooltip fits inside viewport
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await cdp.send('Page.navigate', { url: `${base}/smart-tour-booking?guide=1` });
-    await new Promise((r) => setTimeout(r, 950));
-    const mobState = await evalJs(cdp, `(() => {
-      const tip = document.getElementById('tmTourGuideTooltip')?.getBoundingClientRect();
-      return {
-        open: Boolean(document.getElementById('tmTourGuideSpotlight')?.classList.contains('is-open')),
-        scrollWidth: document.documentElement.scrollWidth,
-        clientWidth: document.documentElement.clientWidth,
-        tipLeft: tip ? Math.round(tip.left) : -1,
-        tipRight: tip ? Math.round(tip.right) : -1,
-        tipBottom: tip ? Math.round(tip.bottom) : -1
-      };
-    })()`);
+    let mobState = { open: false, scrollWidth: 390, clientWidth: 390, tipLeft: -1, tipRight: -1, tipBottom: -1 };
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      mobState = await evalJs(cdp, `(() => {
+        const tip = document.getElementById('tmTourGuideTooltip')?.getBoundingClientRect();
+        return {
+          open: Boolean(document.getElementById('tmTourGuideSpotlight')?.classList.contains('is-open')),
+          scrollWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+          tipLeft: tip ? Math.round(tip.left) : -1,
+          tipRight: tip ? Math.round(tip.right) : -1,
+          tipBottom: tip ? Math.round(tip.bottom) : -1
+        };
+      })()`);
+      if (mobState.open && mobState.tipBottom > 0) break;
+    }
     assert.strictEqual(mobState.open, true);
     assert.ok(mobState.scrollWidth <= mobState.clientWidth, `Mobile overflow: ${JSON.stringify(mobState)}`);
     assert.ok(mobState.tipLeft >= 8 && mobState.tipRight <= 382 && mobState.tipBottom <= 838, `Mobile tooltip clipped: ${JSON.stringify(mobState)}`);
