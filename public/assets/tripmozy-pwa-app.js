@@ -1820,7 +1820,7 @@
               .catch(function (err) { showAuthAlert(err.message || 'Verification error', 'error'); })
               .finally(function () {
                 submitBtn.disabled = false;
-                if (mode === 'signup') submitBtn.textContent = 'Register & Send Verification Code';
+                if (mode === 'signup') submitBtn.textContent = 'Register Traveler & Send Code';
               });
           }
         });
@@ -1956,6 +1956,7 @@
         fetch('/api/auth/reset-password/request', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify({ identifier: rem, email: rem })
         }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
@@ -1975,6 +1976,7 @@
         fetch('/api/auth/reset-password/request', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify({ identifier: rem, email: rem })
         }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
@@ -1992,11 +1994,12 @@
         var code = (document.getElementById('tmaResetOtp').value || '').trim();
         var np = document.getElementById('tmaResetNewPass').value || '';
         if (code.length !== 6) { showResetAlert('Enter 6-digit code', 'error'); return; }
-        if (np.length < 6) { showResetAlert('Password must be 6+ characters', 'error'); return; }
+        if (np.length < 8) { showResetAlert('Password must be 8+ characters', 'error'); return; }
         confirmResetBtn.disabled = true;
         fetch('/api/auth/reset-password/confirm', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify({ identifier: rem, email: rem, otpCode: code, newPassword: np })
         }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {

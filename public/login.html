@@ -1800,9 +1800,9 @@
         alertEl.style.display = 'block';
         return;
       }
-      if (!newPassword || newPassword.length < 6) {
+      if (!newPassword || newPassword.length < 8) {
         alertEl.className = 'alert-box alert-error';
-        alertEl.textContent = 'New password must be at least 6 characters long';
+        alertEl.textContent = 'New password must be at least 8 characters long';
         alertEl.style.display = 'block';
         return;
       }

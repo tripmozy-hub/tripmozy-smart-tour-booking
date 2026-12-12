@@ -5,6 +5,9 @@
 // ============================================================================
 
 const crypto = require('node:crypto');
+const bcrypt = require('bcryptjs');
+
+const BCRYPT_COST = 12;
 
 const ephemeralSecrets = Object.create(null);
 const warnedMissing = new Set();
@@ -115,6 +118,12 @@ function verifyPayloadToken(rawToken, secret = getActionSecret(), { expectedType
   }
 }
 
+function hashPasswordBcrypt(password) {
+  const clean = String(password || '').trim();
+  if (!clean) throw new Error('Password cannot be empty');
+  return bcrypt.hashSync(clean, BCRYPT_COST);
+}
+
 function hashPasswordScrypt(password) {
   const clean = String(password || '').trim();
   const salt = crypto.randomBytes(16).toString('hex');
@@ -127,9 +136,18 @@ function verifyPasswordHash(password, storedHash) {
     return { valid: false, needsRehash: false };
   }
   const clean = String(password).trim();
+  const hashStr = storedHash.trim();
 
-  if (storedHash.startsWith('scrypt$')) {
-    const parts = storedHash.split('$');
+  if (/^\$2[aby]\$\d{2}\$/.test(hashStr)) {
+    try {
+      return { valid: bcrypt.compareSync(clean, hashStr), needsRehash: false };
+    } catch (_) {
+      return { valid: false, needsRehash: false };
+    }
+  }
+
+  if (hashStr.startsWith('scrypt$')) {
+    const parts = hashStr.split('$');
     if (parts.length !== 3) return { valid: false, needsRehash: false };
     const [, salt, expectedHex] = parts;
     if (!salt || !expectedHex) return { valid: false, needsRehash: false };
@@ -142,9 +160,9 @@ function verifyPasswordHash(password, storedHash) {
   }
 
   // Legacy SHA-256 hex digest compatibility: verify timing-safely and signal transparent rehash
-  if (/^[a-f0-9]{64}$/i.test(storedHash)) {
+  if (/^[a-f0-9]{64}$/i.test(hashStr)) {
     const legacyDigest = crypto.createHash('sha256').update(clean).digest('hex');
-    const valid = safeTimingEqualStr(legacyDigest.toLowerCase(), storedHash.toLowerCase());
+    const valid = safeTimingEqualStr(legacyDigest.toLowerCase(), hashStr.toLowerCase());
     return { valid, needsRehash: valid };
   }
 
@@ -182,6 +200,8 @@ module.exports = {
   safeTimingEqualStr,
   signPayloadToken,
   verifyPayloadToken,
+  hashPassword: hashPasswordBcrypt,
+  hashPasswordBcrypt,
   hashPasswordScrypt,
   verifyPasswordHash,
   hashOtpCode,

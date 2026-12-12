@@ -265,7 +265,8 @@
 
     /* Signup Role Selector */
     .signup-role-box { margin-bottom: 20px; display: none; }
-    .role-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .role-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    @media (max-width: 560px) { .role-pills { grid-template-columns: 1fr; } }
     .role-pill {
       padding: 13px 12px;
       border: 1px solid var(--hairline-strong);
@@ -606,11 +607,15 @@
             <div class="role-pills">
               <div class="role-pill active" id="rolePillCustomer" onclick="selectSignupRole('customer')">
                 <div class="role-pill-title">Traveler</div>
-                <div class="role-pill-desc">Commission private tour itineraries</div>
+                <div class="role-pill-desc">Commission tours &amp; cabs</div>
               </div>
               <div class="role-pill" id="rolePillPartner" onclick="selectSignupRole('vendor')">
                 <div class="role-pill-title">Tour Operator</div>
-                <div class="role-pill-desc">Receive &amp; claim direct client briefs</div>
+                <div class="role-pill-desc">Receive &amp; claim tour briefs</div>
+              </div>
+              <div class="role-pill" id="rolePillCaptain" onclick="selectSignupRole('captain')">
+                <div class="role-pill-title">Cab Captain</div>
+                <div class="role-pill-desc">Become a Captain and win the ride</div>
               </div>
             </div>
           </div>
@@ -619,14 +624,14 @@
             <!-- Login Fields -->
             <div id="loginFieldsGroup">
               <div class="form-group">
-                <label for="signinEmail">Email Address</label>
+                <label for="signinEmail">Email Address or Captain Phone</label>
                 <input
-                  type="email"
+                  type="text"
                   id="signinEmail"
-                  placeholder="yourname@gmail.com"
+                  placeholder="yourname@gmail.com or +91 98765 43210"
                   required
                   autofocus
-                  autocomplete="email"
+                  autocomplete="username"
                   oninput="handleAdminEmailDetection(this.value)"
                 >
               </div>
@@ -695,6 +700,27 @@
             <div class="form-group" id="businessNameGroup" style="display:none;">
               <label for="businessName">Tour Agency / Fleet Name</label>
               <input type="text" id="businessName" placeholder="e.g. Himalayan Explorers Tours &amp; Travels">
+            </div>
+
+            <div id="captainVehicleGroup" style="display:none; background:var(--bg-surface); border:1px solid var(--hairline-strong); padding:14px; border-radius:2px; margin-bottom:18px;">
+              <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--accent-dark); margin-bottom:10px;">Cab Captain Vehicle Details</div>
+              <div class="form-group" style="margin-bottom:12px;">
+                <label for="capVehicleType">Vehicle Type</label>
+                <select id="capVehicleType" style="width:100%;padding:10px 12px;border:1px solid var(--hairline-strong);border-radius:2px;background:#fff;font-size:14px;">
+                  <option value="AC Sedan">AC Sedan (Dzire / Etios)</option>
+                  <option value="AC SUV">AC SUV (Innova / Ertiga)</option>
+                  <option value="Standard Cab">Standard / Hatchback</option>
+                  <option value="Hill Specialist Cab">Hill Specialist Mountain Cab</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:12px;">
+                <label for="capVehicleNumber">Vehicle Registration Number</label>
+                <input type="text" id="capVehicleNumber" placeholder="e.g. WB01AX1234" style="text-transform:uppercase;">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="capCity">Operating City</label>
+                <input type="text" id="capCity" placeholder="e.g. Kolkata / Delhi / Manali" value="India">
+              </div>
             </div>
 
             <button type="submit" class="btn" id="sendBtn">
@@ -891,6 +917,8 @@
     const signupRoleBox = document.getElementById('signupRoleBox');
     const rolePillCustomer = document.getElementById('rolePillCustomer');
     const rolePillPartner = document.getElementById('rolePillPartner');
+    const rolePillCaptain = document.getElementById('rolePillCaptain');
+    const captainVehicleGroup = document.getElementById('captainVehicleGroup');
     const loginFieldsGroup = document.getElementById('loginFieldsGroup');
     const signinEmailInput = document.getElementById('signinEmail');
     const signinPasswordInput = document.getElementById('signinPassword');
@@ -951,6 +979,7 @@
         signupFieldsGroup.style.display = 'none';
         signupRoleBox.style.display = 'none';
         businessNameGroup.style.display = 'none';
+        if (captainVehicleGroup) captainVehicleGroup.style.display = 'none';
 
         if (signinEmailInput) signinEmailInput.required = true;
         if (signinPasswordInput) signinPasswordInput.required = true;
@@ -1001,15 +1030,24 @@
     }
 
     function updateSignupRoleUI() {
+      rolePillCustomer.classList.remove('active');
+      rolePillPartner.classList.remove('active', 'partner-pill');
+      if (rolePillCaptain) rolePillCaptain.classList.remove('active', 'partner-pill');
+
       if (currentSignupRole === 'vendor') {
-        rolePillCustomer.classList.remove('active');
         rolePillPartner.classList.add('active', 'partner-pill');
         businessNameGroup.style.display = 'block';
+        if (captainVehicleGroup) captainVehicleGroup.style.display = 'none';
+        sendBtn.classList.add('partner-btn');
+      } else if (currentSignupRole === 'captain') {
+        if (rolePillCaptain) rolePillCaptain.classList.add('active', 'partner-pill');
+        businessNameGroup.style.display = 'none';
+        if (captainVehicleGroup) captainVehicleGroup.style.display = 'block';
         sendBtn.classList.add('partner-btn');
       } else {
-        rolePillPartner.classList.remove('active', 'partner-pill');
         rolePillCustomer.classList.add('active');
         businessNameGroup.style.display = 'none';
+        if (captainVehicleGroup) captainVehicleGroup.style.display = 'none';
         sendBtn.classList.remove('partner-btn');
       }
     }
@@ -1050,24 +1088,32 @@
         if (password !== confirmPassword) { showAlert('Passwords do not match. Please re-enter carefully.', 'error'); if (signupConfirmPasswordInput) signupConfirmPasswordInput.focus(); return; }
 
         pendingSignupPassword = password.trim();
+        const capVehType = document.getElementById('capVehicleType')?.value || 'AC Sedan';
+        const capVehNo = (document.getElementById('capVehicleNumber')?.value || '').trim().toUpperCase();
+        const capCityVal = (document.getElementById('capCity')?.value || '').trim() || 'India';
         payload = {
           mode: 'signup',
           role: currentSignupRole,
+          accountScope: currentSignupRole === 'captain' ? 'cab_only' : 'all',
           name,
           fullName: name,
           email,
           phone,
           identifier: email,
           password: pendingSignupPassword,
-          businessName: currentSignupRole === 'vendor' ? businessName : null
+          businessName: currentSignupRole === 'vendor' ? businessName : null,
+          vehicleType: currentSignupRole === 'captain' ? capVehType : null,
+          vehicleNumber: currentSignupRole === 'captain' ? capVehNo : null,
+          city: currentSignupRole === 'captain' ? capCityVal : null
         };
       } else {
         const email = (signinEmailInput.value || '').trim();
         const passInput = signinPasswordInput || document.getElementById('signinPassword');
         const password = passInput ? passInput.value : '';
         const isAdmin = email.toLowerCase() === 'tripmozy@gmail.com' || email.toLowerCase() === 'admin@tripmozy.com' || email.toLowerCase() === 'admin';
+        const emailDigits = email.replace(/\D/g, '');
 
-        if (!email || !email.includes('@')) { showAlert('Please enter your valid email address', 'error'); signinEmailInput.focus(); return; }
+        if (!email || (!email.includes('@') && emailDigits.length < 10)) { showAlert('Please enter your registered email address or 10-digit Captain phone number', 'error'); signinEmailInput.focus(); return; }
         if (!password) { showAlert('Please enter your account password or use Forgot / Reset Password.', 'error'); if (passInput) passInput.focus(); return; }
 
         if (true) {
@@ -1107,10 +1153,19 @@
               if (resolvedRole === 'customer') {
                 try {
                   sessionStorage.setItem('tm_customer_auth_ok', '1');
-                  if (sessionToken) sessionStorage.setItem('tm_customer_session_token', sessionToken);
+                  localStorage.setItem('tm_customer_auth_ok', '1');
+                  if (sessionToken) {
+                    sessionStorage.setItem('tm_customer_session_token', sessionToken);
+                    localStorage.setItem('tm_customer_session_token', sessionToken);
+                  }
                   sessionStorage.setItem('tm_customer_role', 'customer');
+                  localStorage.setItem('tm_customer_role', 'customer');
                   sessionStorage.removeItem('tm_is_new_customer_signup');
-                  if (loginData.user) sessionStorage.setItem('tm_customer_user', JSON.stringify(loginData.user));
+                  if (loginData.user) {
+                    const userJson = JSON.stringify(loginData.user);
+                    sessionStorage.setItem('tm_customer_user', userJson);
+                    localStorage.setItem('tm_customer_user', userJson);
+                  }
                   localStorage.removeItem('tm_session_token');
                   localStorage.removeItem('tm_user_role');
                   localStorage.removeItem('tm_user_info');
@@ -1150,7 +1205,9 @@
                 try { decodedReturn = rawReturn ? decodeURIComponent(rawReturn) : ''; } catch (_) { decodedReturn = rawReturn; }
                 const safeReturn = (decodedReturn.startsWith('/') && !decodedReturn.startsWith('//')) ? decodedReturn : '';
                 if (resolvedRole === 'vendor') {
-                  if (safeReturn && safeReturn.startsWith('/partner')) {
+                  if (loginData.isCaptain || (loginData.vendor && loginData.vendor.accountScope === 'cab_only')) {
+                    window.location.href = '/captain-dashboard';
+                  } else if (safeReturn && safeReturn.startsWith('/partner')) {
                     window.location.href = safeReturn;
                   } else {
                     window.location.href = loginData.redirectUrl || '/partner/dashboard';
@@ -1158,7 +1215,13 @@
                   return;
                 }
                 const pendingDraft = localStorage.getItem('tm_pending_tour_request');
-                if (safeReturn) window.location.href = safeReturn;
+                const isPwaLogin = params.get('pwa') === '1'
+                  || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+                  || sessionStorage.getItem('tm_pwa_in_app') === '1'
+                  || sessionStorage.getItem('tm_pwa_preview') === '1';
+                const pwaHomeUrl = (sessionStorage.getItem('tm_pwa_preview') === '1' || safeReturn.includes('pwa-app=1')) ? '/?pwa-app=1' : '/';
+                if (safeReturn && !(isPwaLogin && safeReturn === '/')) window.location.href = safeReturn;
+                else if (isPwaLogin && !pendingDraft) window.location.href = pwaHomeUrl;
                 else if (pendingDraft) window.location.href = '/smart-tour-booking?action=submit';
                 else window.location.href = '/smart-tour-booking';
               }, 400);
@@ -1196,6 +1259,7 @@
 
         let data = await res.json();
         window._lastStep1OtpPayload = payload;
+        window._lastAdminLoginPayload = null;
 
         if (!res.ok) {
           if (data.needsSignup) {
@@ -1255,7 +1319,7 @@
 
         if (activeRole === 'vendor') {
           step2Badge.className = 'badge-pill partner';
-          step2Badge.innerHTML = 'Tour Operator Partner Desk';
+          step2Badge.innerHTML = currentSignupRole === 'captain' ? 'Cab Captain Registration' : 'Tour Operator Partner Desk';
           verifyBtn.classList.add('partner-btn');
         } else {
           step2Badge.className = 'badge-pill customer';
@@ -1368,14 +1432,23 @@
         if (data.role === 'customer') {
           try {
             sessionStorage.setItem('tm_customer_auth_ok', '1');
-            if (data.token) sessionStorage.setItem('tm_customer_session_token', data.token);
+            localStorage.setItem('tm_customer_auth_ok', '1');
+            if (data.token) {
+              sessionStorage.setItem('tm_customer_session_token', data.token);
+              localStorage.setItem('tm_customer_session_token', data.token);
+            }
             sessionStorage.setItem('tm_customer_role', 'customer');
+            localStorage.setItem('tm_customer_role', 'customer');
             if (data.isNewUser) {
               sessionStorage.setItem('tm_is_new_customer_signup', '1');
             } else {
               sessionStorage.removeItem('tm_is_new_customer_signup');
             }
-            if (data.user) sessionStorage.setItem('tm_customer_user', JSON.stringify(data.user));
+            if (data.user) {
+              const userJson = JSON.stringify(data.user);
+              sessionStorage.setItem('tm_customer_user', userJson);
+              localStorage.setItem('tm_customer_user', userJson);
+            }
             localStorage.removeItem('tm_session_token');
             localStorage.removeItem('tm_user_role');
             localStorage.removeItem('tm_user_info');
@@ -1424,8 +1497,9 @@
           showAlert('Verification complete. Redirecting to Admin Console...', 'success');
           setTimeout(() => { window.location.href = data.redirectUrl || '/admin'; }, 400);
         } else if (data.role === 'vendor') {
-          showAlert('Verification complete. Redirecting to Operator Dashboard...', 'success');
-          setTimeout(() => { window.location.href = data.redirectUrl || '/partner/dashboard'; }, 600);
+          const isCap = Boolean(data.isCaptain || (data.vendor && data.vendor.accountScope === 'cab_only'));
+          showAlert(isCap ? 'Verification complete. Redirecting to Captain Dashboard...' : 'Verification complete. Redirecting to Operator Dashboard...', 'success');
+          setTimeout(() => { window.location.href = isCap ? '/captain-dashboard' : (data.redirectUrl || '/partner/dashboard'); }, 600);
         } else {
           showAlert('Verification complete. Redirecting...', 'success');
           const params = new URLSearchParams(window.location.search);
@@ -1434,8 +1508,14 @@
           try { decodedReturn = rawReturn ? decodeURIComponent(rawReturn) : ''; } catch (_) { decodedReturn = rawReturn; }
           const safeReturn = (decodedReturn.startsWith('/') && !decodedReturn.startsWith('//')) ? decodedReturn : '';
           const pendingDraft = localStorage.getItem('tm_pending_tour_request');
+          const isPwaLogin = params.get('pwa') === '1'
+            || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+            || sessionStorage.getItem('tm_pwa_in_app') === '1'
+            || sessionStorage.getItem('tm_pwa_preview') === '1';
+          const pwaHomeUrl = (sessionStorage.getItem('tm_pwa_preview') === '1' || safeReturn.includes('pwa-app=1')) ? '/?pwa-app=1' : '/';
           setTimeout(() => {
-            if (safeReturn) window.location.href = safeReturn;
+            if (safeReturn && !(isPwaLogin && safeReturn === '/')) window.location.href = safeReturn;
+            else if (isPwaLogin && !pendingDraft) window.location.href = pwaHomeUrl;
             else if (pendingDraft) window.location.href = '/smart-tour-booking?action=submit';
             else window.location.href = '/smart-tour-booking';
           }, 600);
@@ -1720,9 +1800,9 @@
         alertEl.style.display = 'block';
         return;
       }
-      if (!newPassword || newPassword.length < 6) {
+      if (!newPassword || newPassword.length < 8) {
         alertEl.className = 'alert-box alert-error';
-        alertEl.textContent = 'New password must be at least 6 characters long';
+        alertEl.textContent = 'New password must be at least 8 characters long';
         alertEl.style.display = 'block';
         return;
       }

@@ -11,6 +11,7 @@ const {
   getGmailAppPassword,
   getAdminBootstrapPassword,
   getAdminBootstrapPasswordHash,
+  hashPasswordBcrypt,
   hashPasswordScrypt,
   verifyPasswordHash,
   hashOtpCode,
@@ -82,10 +83,218 @@ class AuthService {
     return idStr;
   }
 
+  isPlaceholderPhone(rawPhone) {
+    const digits = String(rawPhone || '').replace(/\D/g, '').slice(-10);
+    return !digits || digits.length < 10 || digits === '9876543210' || digits === '0000000000';
+  }
+
+  // Direct Email & Password Account Registration (shares user_profiles & vendor_accounts DB)
+  registerWithPassword(payload = {}) {
+    const rawEmail = payload.email || (String(payload.identifier || '').includes('@') ? payload.identifier : '');
+    const cleanEmail = String(rawEmail || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Please enter a valid email address');
+    }
+
+    const rawPassword = payload.password;
+    const cleanPassword = String(rawPassword || '').trim();
+    if (!cleanPassword || cleanPassword.length < 8) {
+      throw new Error('Password must be at least 8 characters long');
+    }
+    if (payload.confirmPassword !== undefined && String(payload.confirmPassword).trim() !== cleanPassword) {
+      throw new Error('Passwords do not match');
+    }
+
+    const rawPhone = payload.phone ? this.normalizeIdentifier(payload.phone) : null;
+    const cleanDigits = String(rawPhone || '').replace(/\D/g, '').slice(-10);
+    if (payload.phone && cleanDigits.length < 10) {
+      throw new Error('Please enter a valid 10-digit mobile phone number');
+    }
+
+    let effRole = String(payload.role || 'customer').trim().toLowerCase();
+    let effAccountScope = payload.accountScope === 'cab_only' ? 'cab_only' : 'all';
+    if (effRole === 'captain' || effRole === 'cab_captain') {
+      effRole = 'vendor';
+      effAccountScope = 'cab_only';
+    } else if (effRole !== 'vendor') {
+      effRole = 'customer';
+    }
+
+    const inputName = String(payload.fullName || payload.name || payload.displayName || '').trim();
+    const displayName = (inputName || cleanEmail.split('@')[0] || 'Traveler').slice(0, 120);
+    const passwordHash = hashPasswordBcrypt(cleanPassword);
+    const requireVerification = Boolean(payload.requireVerification);
+
+    const txResult = this.db.transaction((tx) => {
+      const existingByEmail = tx.queryOne(
+        'SELECT * FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?) LIMIT 1',
+        [cleanEmail]
+      );
+
+      if (existingByEmail && existingByEmail.password_hash && String(existingByEmail.password_hash).trim().length > 0) {
+        const dupErr = new Error('An account with this email address is already registered. Please sign in or use Forgot / Reset Password.');
+        dupErr.code = 'DUPLICATE_EMAIL';
+        throw dupErr;
+      }
+
+      if (existingByEmail && existingByEmail.role === 'vendor' && effRole === 'customer') {
+        throw new Error('This account is registered as a TripMozy Tour Operator Partner. Please sign in on the Partner portal.');
+      }
+      if (existingByEmail && existingByEmail.role === 'admin') {
+        throw new Error('An account with this email address is already registered. Please sign in.');
+      }
+
+      let userId;
+      if (existingByEmail) {
+        userId = existingByEmail.id;
+        tx.execute(`
+          UPDATE user_profiles
+          SET email = ?,
+              phone = COALESCE(NULLIF(TRIM(phone), ''), ?),
+              role = ?,
+              display_name = CASE WHEN TRIM(COALESCE(display_name, '')) IN ('', 'Traveler', 'Verified Traveler', 'Partner') THEN ? ELSE display_name END,
+              password_hash = ?,
+              status = ?,
+              is_email_verified = ?,
+              token_version = COALESCE(token_version, 0) + 1,
+              password_changed_at = datetime('now'),
+              updated_at = datetime('now')
+          WHERE id = ?
+        `, [
+          cleanEmail,
+          rawPhone,
+          effRole,
+          displayName,
+          passwordHash,
+          requireVerification ? 'pending_verification' : 'active',
+          requireVerification ? 0 : 1,
+          userId
+        ]);
+      } else {
+        userId = tx.uuid();
+        tx.execute(`
+          INSERT INTO user_profiles (
+            id, email, phone, role, display_name, password_hash,
+            token_version, password_changed_at, status, is_email_verified, is_phone_verified, demo_consumed
+          ) VALUES (?, ?, ?, ?, ?, ?, 0, datetime('now'), ?, ?, ?, 0)
+        `, [
+          userId,
+          cleanEmail,
+          rawPhone,
+          effRole,
+          displayName,
+          passwordHash,
+          requireVerification ? 'pending_verification' : 'active',
+          requireVerification ? 0 : 1,
+          rawPhone && !this.isPlaceholderPhone(rawPhone) ? 1 : 0
+        ]);
+      }
+
+      let vendor = null;
+      if (effRole === 'vendor') {
+        vendor = tx.queryOne('SELECT * FROM vendor_accounts WHERE user_id = ?', [userId]);
+        if (!vendor) {
+          vendor = this.registerNewVendor({
+            cleanId: cleanEmail,
+            isEmail: true,
+            cleanDigits,
+            name: displayName,
+            phone: rawPhone || '+91 98765 43210',
+            email: cleanEmail,
+            businessName: payload.businessName || null,
+            accountScope: effAccountScope,
+            vehicleType: payload.vehicleType || null,
+            vehicleNumber: payload.vehicleNumber || null,
+            city: payload.city || null,
+            passwordHash
+          });
+        }
+      }
+
+      const user = tx.queryOne('SELECT * FROM user_profiles WHERE id = ?', [userId]);
+      return { user, vendor };
+    });
+
+    if (requireVerification) {
+      const otpRes = this.sendOtp({
+        mode: 'login',
+        identifier: cleanEmail,
+        email: cleanEmail,
+        phone: rawPhone,
+        name: displayName,
+        role: effRole,
+        accountScope: effAccountScope,
+        password: cleanPassword
+      });
+      return {
+        success: true,
+        requiresVerification: true,
+        verificationRequired: true,
+        challengeToken: otpRes.challengeToken,
+        identifier: cleanEmail,
+        email: cleanEmail,
+        role: effRole,
+        message: `Account created. Please enter the 6-digit verification code sent to ${this.maskIdentifier(cleanEmail)}.`,
+        otpCode: otpRes.otpCode
+      };
+    }
+
+    const { user, vendor } = txResult;
+    const isCaptain = Boolean(vendor && vendor.account_scope === 'cab_only');
+    const sessionToken = this.generateSignedToken({
+      userId: user.id,
+      role: user.role,
+      email: user.email,
+      phone: user.phone,
+      displayName: user.display_name,
+      vendorId: vendor ? vendor.id : null,
+      tokenVersion: Number(user.token_version || 0)
+    });
+    const tokenHash = crypto.createHash('sha256').update(sessionToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    try {
+      this.db.execute(`
+        INSERT INTO auth_sessions (id, user_id, role, token_hash, expires_at, revoked)
+        VALUES (?, ?, ?, ?, ?, 0)
+      `, [this.db.uuid(), user.id, user.role, tokenHash, expiresAt]);
+    } catch (_) {}
+
+    const redirectUrl = user.role === 'vendor'
+      ? (isCaptain ? '/captain-dashboard' : `/partner/dashboard?vendorId=${vendor.id}`)
+      : '/smart-tour-booking';
+
+    return {
+      success: true,
+      sessionToken,
+      token: sessionToken,
+      role: user.role,
+      isCaptain,
+      redirectUrl,
+      user: {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        displayName: user.display_name,
+        role: user.role,
+        isCaptain
+      },
+      vendor: vendor ? {
+        id: vendor.id,
+        businessName: vendor.business_name,
+        contactPhone: vendor.contact_phone,
+        contactEmail: vendor.contact_email,
+        accountScope: vendor.account_scope || 'all',
+        vehicleType: vendor.vehicle_type || 'AC Sedan',
+        vehicleNumber: vendor.vehicle_number || ''
+      } : null
+    };
+  }
+
   // Determine existing registered role of an identifier for Strict Role Locking
   getExistingRole(cleanId) {
     if (!cleanId) return null;
     const cleanDigits = cleanId.replace(/\D/g, '').slice(-10);
+    const hasUniquePhone = !this.isPlaceholderPhone(cleanDigits);
 
     // 1. Check known primary/verified partner credentials
     const cleanLower = cleanId.trim().toLowerCase();
@@ -97,49 +306,41 @@ class AuthService {
     const vendorMatch = this.db.queryOne(`
       SELECT v.id FROM vendor_accounts v
       LEFT JOIN user_profiles u ON v.user_id = u.id
-      WHERE LOWER(v.contact_email) = LOWER(?)
-         OR replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-         OR LOWER(u.email) = LOWER(?)
-         OR replace(replace(replace(replace(u.phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-         OR (length(?) = 10 AND (
+      WHERE LOWER(TRIM(v.contact_email)) = LOWER(?)
+         OR LOWER(TRIM(u.email)) = LOWER(?)
+         OR (? = 1 AND (
                replace(replace(replace(replace(v.contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
             OR replace(replace(replace(replace(u.phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
          ))
     `, [
-      cleanId, cleanDigits, cleanId, cleanDigits,
-      cleanDigits, `%${cleanDigits}%`, `%${cleanDigits}%`
+      cleanId, cleanId,
+      hasUniquePhone ? 1 : 0, `%${cleanDigits}`, `%${cleanDigits}`
     ]);
     if (vendorMatch) return 'vendor';
 
-    // 3. Check customer user_profiles
-    const customerMatch = this.db.queryOne(`
-      SELECT id FROM user_profiles
-      WHERE (
-        LOWER(email) = LOWER(?)
-        OR replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-        OR (length(?) = 10 AND replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?)
-      ) AND role = 'customer'
-    `, [cleanId, cleanDigits, cleanDigits, `%${cleanDigits}%`]);
-    if (customerMatch) return 'customer';
+    // 3. Check user_profiles by email first, then unique non-placeholder phone
+    const emailUser = cleanId.includes('@')
+      ? this.db.queryOne('SELECT role FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?) LIMIT 1', [cleanId])
+      : null;
+    if (emailUser) return emailUser.role;
 
-    // 4. Check general user_profiles
-    const generalUser = this.db.queryOne(`
-      SELECT role FROM user_profiles
-      WHERE (
-        LOWER(email) = LOWER(?)
-        OR replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') = ?
-        OR (length(?) = 10 AND replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?)
-      )
-    `, [cleanId, cleanDigits, cleanDigits, `%${cleanDigits}%`]);
-    if (generalUser) return generalUser.role;
+    if (hasUniquePhone) {
+      const phoneUser = this.db.queryOne(`
+        SELECT role FROM user_profiles
+        WHERE replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?
+        ORDER BY (CASE WHEN password_hash IS NOT NULL AND length(TRIM(password_hash)) > 0 THEN 0 ELSE 1 END), created_at DESC
+        LIMIT 1
+      `, [`%${cleanDigits}`]);
+      if (phoneUser) return phoneUser.role;
+    }
 
     return null; // Brand new user
   }
 
   // Send 6-digit OTP code to Customer or Tour Operator
-  sendOtp({ identifier, email = null, phone = null, name = null, fullName = null, role = 'customer', mode = 'any', businessName = null, accountScope = 'all', vehicleType = null, vehicleNumber = null, city = null, restoreProfile = false }) {
+  sendOtp({ identifier, email = null, phone = null, name = null, fullName = null, role = 'customer', mode = 'any', businessName = null, accountScope = 'all', vehicleType = null, vehicleNumber = null, city = null, password = null, confirmPassword = null, restoreProfile = false }) {
     let effAccountScope = accountScope === 'cab_only' ? 'cab_only' : 'all';
-    if (String(role).toLowerCase() === 'captain') {
+    if (String(role).toLowerCase() === 'captain' || String(role).toLowerCase() === 'cab_captain') {
       role = 'vendor';
       effAccountScope = 'cab_only';
     }
@@ -155,18 +356,38 @@ class AuthService {
     const isEmail = cleanId.includes('@');
     const cleanDigits = (inputPhone || cleanId).replace(/\D/g, '').slice(-10);
 
-    let existingRole = this.getExistingRole(cleanId);
+    // Hash registration password immediately if supplied (NEVER persist plaintext or rely only on browser RAM)
+    let pendingPasswordHash = null;
+    if (password !== null && password !== undefined && String(password).trim() !== '') {
+      const cleanPass = String(password).trim();
+      if (cleanPass.length < 8) {
+        throw new Error('Password must be at least 8 characters long.');
+      }
+      if (confirmPassword !== null && confirmPassword !== undefined && String(confirmPassword).trim() !== cleanPass) {
+        throw new Error('Passwords do not match.');
+      }
+      pendingPasswordHash = hashPasswordBcrypt(cleanPass);
+    }
+
+    let existingRole = null;
+    let existingEmailUser = null;
+    if (inputEmail) {
+      existingEmailUser = this.db.queryOne(
+        'SELECT id, role, password_hash, is_email_verified, status FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?) LIMIT 1',
+        [inputEmail]
+      );
+      if (existingEmailUser) existingRole = existingEmailUser.role;
+    }
+    if (!existingRole) existingRole = this.getExistingRole(cleanId);
     if (!existingRole && inputEmail) existingRole = this.getExistingRole(inputEmail);
-    if (!existingRole && inputPhone) existingRole = this.getExistingRole(inputPhone);
+    if (!existingRole && inputPhone && !this.isPlaceholderPhone(inputPhone)) existingRole = this.getExistingRole(inputPhone);
     let autoSwitchedToLogin = false;
 
     // 1. If mode === 'login' (user is logging into an existing account):
     if (mode === 'login') {
       if (existingRole) {
-        // Automatically adapt to the registered role (customer or vendor)
         role = existingRole;
       } else if (restoreProfile) {
-        // Re-hydrate registered account into database (e.g. across serverless restarts)
         console.log(`[AuthService] Re-hydrating account for ${cleanId} (role: ${role})`);
       } else {
         const err = new Error('No account found with this Gmail address or phone number. Please sign up to create a new account.');
@@ -176,11 +397,15 @@ class AuthService {
       }
     }
 
-    // 2. If mode === 'signup' (user is registering as a new user):
-    // "if acc is already made then the user should automaticaly redirect to log in page"
-    // Exception: allow an existing Traveler to register as a Cab Captain (cab_only) on the website.
+    // 2. If mode === 'signup' / 'register':
+    // Reject duplicate registration if this normalized email already has a password-configured account.
+    // Passive lead profiles created without a password during quote/guest requests may complete signup cleanly.
     if (mode === 'signup' || mode === 'register') {
-      if (existingRole && !(existingRole === 'customer' && effAccountScope === 'cab_only')) {
+      const hasConfiguredPassword = Boolean(existingEmailUser && existingEmailUser.password_hash && String(existingEmailUser.password_hash).trim().length > 0);
+      if (hasConfiguredPassword && !(existingRole === 'customer' && effAccountScope === 'cab_only')) {
+        throw new Error('An account with this email address is already registered. Please sign in with your password or use Forgot / Reset Password.');
+      }
+      if (existingRole && !existingEmailUser && !(existingRole === 'customer' && effAccountScope === 'cab_only')) {
         role = existingRole;
         autoSwitchedToLogin = true;
       }
@@ -303,9 +528,9 @@ class AuthService {
       const otpId = (lid === cleanId) ? challengeOtpId : this.db.uuid();
       const hashedOtp = hashOtpCode(lid, otpCode, 'auth');
       this.db.execute(`
-        INSERT INTO auth_otps (id, identifier, otp_code, role, expires_at)
-        VALUES (?, ?, ?, ?, ?)
-      `, [otpId, lid, hashedOtp, role, expiresAt]);
+        INSERT INTO auth_otps (id, identifier, otp_code, role, pending_password_hash, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `, [otpId, lid, hashedOtp, role, pendingPasswordHash, expiresAt]);
     }
 
     // Dispatch directly to user's Gmail and/or mobile phone (never log raw OTP codes)
@@ -362,6 +587,7 @@ class AuthService {
       vehicleType: vehicleType || null,
       vehicleNumber: vehicleNumber || null,
       city: city || null,
+      passwordHash: pendingPasswordHash || null,
       exp: Date.now() + 15 * 60 * 1000
     }, this.sessionSecret);
 
@@ -444,17 +670,27 @@ class AuthService {
       } catch (_) {}
     }
 
-    // Ensure user profile exists
-    let user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = LOWER(?)', [cred.email]);
+    // Ensure user profile exists & keep password_hash synchronized
+    let user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?)', [cred.email]);
     if (!user) {
       const uid = this.db.uuid();
       this.db.execute(`
-        INSERT INTO user_profiles (id, email, role, display_name, status, is_phone_verified, is_email_verified)
-        VALUES (?, ?, 'admin', 'TripMozy Super Admin', 'active', 1, 1)
-      `, [uid, cred.email]);
+        INSERT INTO user_profiles (id, email, role, display_name, password_hash, status, is_phone_verified, is_email_verified)
+        VALUES (?, ?, 'admin', 'TripMozy Super Admin', ?, 'active', 1, 1)
+      `, [uid, String(cred.email).trim().toLowerCase(), cred.password_hash || null]);
       user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [uid]);
-    } else if (user.role !== 'admin') {
-      this.db.execute("UPDATE user_profiles SET role = 'admin', status = 'active' WHERE id = ?", [user.id]);
+    } else {
+      const updFields = ["role = 'admin'", "status = 'active'"];
+      const updParams = [];
+      if (cred.password_hash && (!user.password_hash || String(user.password_hash).trim() === '')) {
+        updFields.push('password_hash = ?');
+        updParams.push(cred.password_hash);
+      }
+      if (user.role !== 'admin' || updParams.length > 0) {
+        updParams.push(user.id);
+        this.db.execute(`UPDATE user_profiles SET ${updFields.join(', ')} WHERE id = ?`, updParams);
+        user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [user.id]);
+      }
     }
 
     // Step-up MFA for administrators when explicitly enabled or SMTP configured in production
@@ -774,11 +1010,11 @@ class AuthService {
     // Invalidate the used OTP
     this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [otpRecord.id]);
 
-    // Hash the new password using salted scrypt
-    const newPassHash = hashPasswordScrypt(cleanPassword);
+    // Hash the new password using bcrypt (NEVER store plaintext)
+    const newPassHash = hashPasswordBcrypt(cleanPassword);
 
     // Update in user_profiles & increment token_version + revoke all existing sessions
-    let user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = ?', [cleanEmail]);
+    let user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(TRIM(email)) = ?', [cleanEmail]);
     const isMasterAdmin = cleanEmail === 'tripmozy@gmail.com' || cleanEmail === 'admin@tripmozy.com';
 
     let role = isMasterAdmin ? 'admin' : 'customer';
@@ -787,6 +1023,8 @@ class AuthService {
       this.db.execute(`
         UPDATE user_profiles
         SET password_hash = ?,
+            status = CASE WHEN status = 'pending_verification' THEN 'active' ELSE status END,
+            is_email_verified = 1,
             token_version = COALESCE(token_version, 0) + 1,
             password_changed_at = datetime('now'),
             updated_at = datetime('now')
@@ -865,29 +1103,38 @@ class AuthService {
       return this.adminPasswordLogin(payload);
     }
 
-    // 2. Look up user profile by email or normalized phone
-    let user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = ?', [cleanId]);
-    if (!user) {
+    // 2. Look up user profile by normalized email first, then unique phone (preferring accounts with configured passwords)
+    let user = this.db.queryOne(
+      'SELECT * FROM user_profiles WHERE LOWER(TRIM(email)) = ? ORDER BY (CASE WHEN password_hash IS NOT NULL AND length(TRIM(password_hash)) > 0 THEN 0 ELSE 1 END) LIMIT 1',
+      [cleanId]
+    );
+    if (!user && !cleanId.includes('@')) {
       const digits = cleanId.replace(/\D/g, '').slice(-10);
-      if (digits.length === 10) {
+      if (digits.length === 10 && !this.isPlaceholderPhone(digits)) {
         user = this.db.queryOne(
-          "SELECT * FROM user_profiles WHERE replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?",
+          "SELECT * FROM user_profiles WHERE replace(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ? ORDER BY (CASE WHEN password_hash IS NOT NULL AND length(TRIM(password_hash)) > 0 THEN 0 ELSE 1 END), is_email_verified DESC, created_at DESC LIMIT 1",
           [`%${digits}`]
         );
       }
     }
 
-    // If vendor account exists with this contact_email or contact_phone
+    // If vendor account exists with this contact_email or contact_phone (handles orphan user_id safely)
     if (!user) {
       const digits = cleanId.replace(/\D/g, '').slice(-10);
+      const hasPhone = !cleanId.includes('@') && !this.isPlaceholderPhone(digits);
       const vendorAcc = this.db.queryOne(`
         SELECT * FROM vendor_accounts
-        WHERE LOWER(contact_email) = ?
-           OR (length(?) = 10 AND replace(replace(replace(replace(contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?)
+        WHERE LOWER(TRIM(contact_email)) = ?
+           OR (? = 1 AND replace(replace(replace(replace(contact_phone, ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?)
         LIMIT 1
-      `, [cleanId, digits, `%${digits}`]);
-      if (vendorAcc && vendorAcc.user_id) {
-        user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [vendorAcc.user_id]);
+      `, [cleanId, hasPhone ? 1 : 0, `%${digits}`]);
+      if (vendorAcc) {
+        if (vendorAcc.user_id) {
+          user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [vendorAcc.user_id]);
+        }
+        if (!user && vendorAcc.contact_email) {
+          user = this.db.queryOne('SELECT * FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?) LIMIT 1', [vendorAcc.contact_email]);
+        }
       }
     }
 
@@ -897,7 +1144,13 @@ class AuthService {
       throw new Error(genericAuthErr);
     }
 
-    if (!user.password_hash) {
+    if (user.status === 'pending_verification') {
+      const verifyErr = new Error('Please verify your email address using the 6-digit OTP code before signing in.');
+      verifyErr.requiresVerification = true;
+      throw verifyErr;
+    }
+
+    if (!user.password_hash || !String(user.password_hash).trim()) {
       const err = new Error('No password configured for this account yet. Please use "Forgot / Reset Password" to set a password using email OTP confirmation.');
       err.needsPasswordSet = true;
       throw err;
@@ -1105,7 +1358,21 @@ class AuthService {
     if (cleanPassword && cleanPassword.length < 8) {
       throw new Error('Password must be at least 8 characters long.');
     }
-    const scryptPasswordHash = cleanPassword ? hashPasswordScrypt(cleanPassword) : null;
+    let resolvedPasswordHash = cleanPassword ? hashPasswordBcrypt(cleanPassword) : null;
+    if (!resolvedPasswordHash && otpRecord && otpRecord.pending_password_hash) {
+      resolvedPasswordHash = String(otpRecord.pending_password_hash).trim() || null;
+    }
+    if (!resolvedPasswordHash && challenge && challenge.otpId) {
+      try {
+        const otpRow = this.db.queryOne('SELECT pending_password_hash FROM auth_otps WHERE id = ?', [challenge.otpId]);
+        if (otpRow && otpRow.pending_password_hash) {
+          resolvedPasswordHash = String(otpRow.pending_password_hash).trim() || null;
+        }
+      } catch (_) {}
+    }
+    if (!resolvedPasswordHash && challenge && challenge.passwordHash) {
+      resolvedPasswordHash = String(challenge.passwordHash).trim() || null;
+    }
 
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(); // 30 days
 
@@ -1153,37 +1420,38 @@ class AuthService {
           accountScope: effScope,
           vehicleType: effVehicleType,
           vehicleNumber: effVehicleNumber,
-          city: effCity
+          city: effCity,
+          passwordHash: resolvedPasswordHash
         });
       }
 
       let sessionUserId = vendor.user_id;
       let tokenVer = Number(vendor.token_version || 0);
       if (!sessionUserId) {
-        const u = this.db.queryOne('SELECT id, token_version FROM user_profiles WHERE LOWER(email) = LOWER(?) LIMIT 1', [vendor.contact_email || cleanId]);
+        const u = this.db.queryOne('SELECT id, token_version FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?) LIMIT 1', [vendor.contact_email || cleanId]);
         if (u) {
           sessionUserId = u.id;
           tokenVer = Number(u.token_version || 0);
           this.db.execute('UPDATE vendor_accounts SET user_id = ? WHERE id = ?', [sessionUserId, vendor.id]);
-          if (scryptPasswordHash) {
-            this.db.execute('UPDATE user_profiles SET password_hash = COALESCE(password_hash, ?) WHERE id = ?', [scryptPasswordHash, sessionUserId]);
+          if (resolvedPasswordHash) {
+            this.db.execute("UPDATE user_profiles SET password_hash = COALESCE(NULLIF(TRIM(password_hash), ''), ?), status = CASE WHEN status = 'pending_verification' THEN 'active' ELSE status END, is_email_verified = CASE WHEN ? THEN 1 ELSE is_email_verified END WHERE id = ?", [resolvedPasswordHash, cleanId.includes('@') ? 1 : 0, sessionUserId]);
           }
         } else {
           sessionUserId = this.db.uuid();
           this.db.execute(`
             INSERT INTO user_profiles (id, email, phone, role, display_name, password_hash, status, is_email_verified, is_phone_verified)
             VALUES (?, ?, ?, 'vendor', ?, ?, 'active', ?, ?)
-          `, [sessionUserId, vendor.contact_email || cleanId, vendor.contact_phone || null, vendor.contact_person || 'Partner', scryptPasswordHash, cleanId.includes('@') ? 1 : 0, !cleanId.includes('@') ? 1 : 0]);
+          `, [sessionUserId, String(vendor.contact_email || cleanId).trim().toLowerCase(), vendor.contact_phone || null, vendor.contact_person || 'Partner', resolvedPasswordHash, cleanId.includes('@') ? 1 : 0, !cleanId.includes('@') ? 1 : 0]);
           this.db.execute('UPDATE vendor_accounts SET user_id = ? WHERE id = ?', [sessionUserId, vendor.id]);
         }
       } else {
         if (cleanId.includes('@')) {
-          this.db.execute('UPDATE user_profiles SET is_email_verified = 1 WHERE id = ?', [sessionUserId]);
+          this.db.execute("UPDATE user_profiles SET is_email_verified = 1, status = CASE WHEN status = 'pending_verification' THEN 'active' ELSE status END WHERE id = ?", [sessionUserId]);
         } else {
-          this.db.execute('UPDATE user_profiles SET is_phone_verified = 1 WHERE id = ?', [sessionUserId]);
+          this.db.execute("UPDATE user_profiles SET is_phone_verified = 1, status = CASE WHEN status = 'pending_verification' THEN 'active' ELSE status END WHERE id = ?", [sessionUserId]);
         }
-        if (scryptPasswordHash) {
-          this.db.execute('UPDATE user_profiles SET password_hash = COALESCE(password_hash, ?) WHERE id = ?', [scryptPasswordHash, sessionUserId]);
+        if (resolvedPasswordHash) {
+          this.db.execute("UPDATE user_profiles SET password_hash = COALESCE(NULLIF(TRIM(password_hash), ''), ?) WHERE id = ?", [resolvedPasswordHash, sessionUserId]);
         }
       }
 
@@ -1225,16 +1493,21 @@ class AuthService {
         redirectUrl: isCap ? '/captain-dashboard' : `/partner/dashboard?vendorId=${vendor.id}`
       };
     } else {
-      // Customer: create or verify after OTP check passes
+      // Customer: create or verify after OTP check passes (match email first to avoid dummy-phone collision)
       const isEmail = cleanId.includes('@');
-      const userEmail = effEmail || (isEmail ? cleanId : null);
+      const userEmail = effEmail ? String(effEmail).trim().toLowerCase() : (isEmail ? cleanId.toLowerCase() : null);
       const userPhone = effPhone || (!isEmail ? cleanId : null);
       const dispName = effName || (userEmail ? userEmail.split('@')[0] : 'Traveler');
 
-      let user = this.db.queryOne(
-        "SELECT * FROM user_profiles WHERE (LOWER(email) = LOWER(?) OR phone = ? OR (length(?) >= 10 AND phone LIKE ?)) AND role = 'customer'",
-        [userEmail || cleanId, userPhone || cleanId, cleanDigits, `%${cleanDigits}%`]
-      );
+      let user = userEmail
+        ? this.db.queryOne("SELECT * FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?) AND role = 'customer' LIMIT 1", [userEmail])
+        : null;
+      if (!user && !userEmail && !this.isPlaceholderPhone(userPhone)) {
+        user = this.db.queryOne(
+          "SELECT * FROM user_profiles WHERE (phone = ? OR (length(?) >= 10 AND phone LIKE ?)) AND role = 'customer' LIMIT 1",
+          [userPhone, cleanDigits, `%${cleanDigits}%`]
+        );
+      }
       const isNewCustomer = !user;
 
       if (!user) {
@@ -1247,16 +1520,16 @@ class AuthService {
           userEmail || `traveler_${cleanDigits || Date.now()}@tripmozy.local`,
           userPhone || null,
           dispName,
-          scryptPasswordHash,
+          resolvedPasswordHash,
           isEmail ? 1 : 0,
           !isEmail ? 1 : 0
         ]);
         user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [userId]);
       } else {
         if (isEmail) {
-          this.db.execute('UPDATE user_profiles SET is_email_verified = 1 WHERE id = ?', [user.id]);
+          this.db.execute("UPDATE user_profiles SET is_email_verified = 1, status = CASE WHEN status = 'pending_verification' THEN 'active' ELSE status END WHERE id = ?", [user.id]);
         } else {
-          this.db.execute('UPDATE user_profiles SET is_phone_verified = 1 WHERE id = ?', [user.id]);
+          this.db.execute("UPDATE user_profiles SET is_phone_verified = 1, status = CASE WHEN status = 'pending_verification' THEN 'active' ELSE status END WHERE id = ?", [user.id]);
         }
         if (userPhone && (!user.phone || user.phone === '')) {
           this.db.execute('UPDATE user_profiles SET phone = ? WHERE id = ?', [userPhone, user.id]);
@@ -1266,8 +1539,8 @@ class AuthService {
           this.db.execute('UPDATE user_profiles SET display_name = ? WHERE id = ?', [dispName, user.id]);
           user.display_name = dispName;
         }
-        if (scryptPasswordHash && !user.password_hash) {
-          this.db.execute('UPDATE user_profiles SET password_hash = ? WHERE id = ?', [scryptPasswordHash, user.id]);
+        if (resolvedPasswordHash && (!user.password_hash || !String(user.password_hash).trim())) {
+          this.db.execute("UPDATE user_profiles SET password_hash = ?, password_changed_at = COALESCE(password_changed_at, datetime('now')), updated_at = datetime('now') WHERE id = ?", [resolvedPasswordHash, user.id]);
         }
       }
 
@@ -1544,9 +1817,9 @@ class AuthService {
     const user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [userId]);
     if (!user) throw new Error('Account not found');
 
-    const cleanNew = String(newPassword || '');
-    if (cleanNew.length < 6) {
-      throw new Error('New password must be at least 6 characters');
+    const cleanNew = String(newPassword || '').trim();
+    if (cleanNew.length < 8) {
+      throw new Error('New password must be at least 8 characters');
     }
 
     if (user.password_hash) {
@@ -1556,7 +1829,7 @@ class AuthService {
       }
     }
 
-    const newHash = hashPasswordScrypt(cleanNew);
+    const newHash = hashPasswordBcrypt(cleanNew);
     const nextVersion = Number(user.token_version || 0) + 1;
 
     this.db.execute(`
@@ -1696,9 +1969,9 @@ class AuthService {
     const user = this.db.queryOne('SELECT * FROM user_profiles WHERE id = ?', [userId]);
     if (!user) throw new Error('Account not found');
 
-    const cleanNew = String(newPassword || '');
-    if (cleanNew.length < 6) {
-      throw new Error('New password must be at least 6 characters');
+    const cleanNew = String(newPassword || '').trim();
+    if (cleanNew.length < 8) {
+      throw new Error('New password must be at least 8 characters');
     }
 
     if (user.password_hash) {
@@ -1708,7 +1981,7 @@ class AuthService {
       }
     }
 
-    const newHash = hashPasswordScrypt(cleanNew);
+    const newHash = hashPasswordBcrypt(cleanNew);
     const nextVersion = Number(user.token_version || 0) + 1;
 
     this.db.execute(`
@@ -1841,31 +2114,39 @@ class AuthService {
   }
 
   // Register a new Tour Operator Partner or Cab Captain account
-  registerNewVendor({ cleanId, isEmail, cleanDigits, name = null, fullName = null, phone = null, email = null, businessName = null, accountScope = 'all', vehicleType = null, vehicleNumber = null, city = null }) {
+  registerNewVendor({ cleanId, isEmail, cleanDigits, name = null, fullName = null, phone = null, email = null, businessName = null, accountScope = 'all', vehicleType = null, vehicleNumber = null, city = null, passwordHash = null }) {
     const isCaptainScope = accountScope === 'cab_only';
     return this.db.transaction((tx) => {
       const inputName = (name || fullName || '').trim();
-      const userEmail = email || (isEmail ? cleanId : `partner_${cleanDigits || Date.now()}@tripmozy.local`);
+      const rawUserEmail = email || (isEmail ? cleanId : `partner_${cleanDigits || Date.now()}@tripmozy.local`);
+      const userEmail = String(rawUserEmail).trim().toLowerCase();
       const userPhone = phone || (!isEmail ? cleanId : '+91 98765 43210');
       const rawName = inputName || (isEmail ? cleanId.split('@')[0] : (cleanDigits && cleanDigits.length >= 4 ? `Partner_${cleanDigits.slice(-4)}` : 'Partner'));
       const displayName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
 
-      // 1. Check if user profile already exists
-      let user = tx.queryOne(`
-        SELECT * FROM user_profiles
-        WHERE email = ? OR phone = ? OR (length(?) >= 10 AND phone LIKE ?)
-      `, [userEmail, userPhone, cleanDigits, `%${cleanDigits}%`]);
+      // 1. Check if user profile already exists (normalized email first; avoid matching shared dummy phone)
+      let user = tx.queryOne(
+        'SELECT * FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?) LIMIT 1',
+        [userEmail]
+      );
+      if (!user && !this.isPlaceholderPhone(userPhone) && userEmail.endsWith('@tripmozy.local')) {
+        user = tx.queryOne(
+          'SELECT * FROM user_profiles WHERE phone = ? OR (length(?) >= 10 AND phone LIKE ?) LIMIT 1',
+          [userPhone, cleanDigits, `%${cleanDigits}%`]
+        );
+      }
 
       if (!user) {
         const userId = tx.uuid();
         tx.execute(`
-          INSERT INTO user_profiles (id, email, phone, role, display_name, status, is_email_verified, is_phone_verified)
-          VALUES (?, ?, ?, 'vendor', ?, 'active', ?, ?)
+          INSERT INTO user_profiles (id, email, phone, role, display_name, password_hash, status, is_email_verified, is_phone_verified)
+          VALUES (?, ?, ?, 'vendor', ?, ?, 'active', ?, ?)
         `, [
           userId,
           userEmail,
           userPhone,
           displayName,
+          passwordHash || null,
           userEmail.includes('@') && !userEmail.includes('@tripmozy.local') ? 1 : 0,
           userPhone && !userPhone.includes('98765 43210') ? 1 : 0
         ]);
@@ -1874,6 +2155,10 @@ class AuthService {
         if (user.role !== 'vendor') {
           tx.execute("UPDATE user_profiles SET role = 'vendor' WHERE id = ?", [user.id]);
           user.role = 'vendor';
+        }
+        if (passwordHash && (!user.password_hash || !String(user.password_hash).trim())) {
+          tx.execute("UPDATE user_profiles SET password_hash = ?, updated_at = datetime('now') WHERE id = ?", [passwordHash, user.id]);
+          user.password_hash = passwordHash;
         }
         if (phone && (!user.phone || user.phone === '' || user.phone === '+91 98765 43210')) {
           tx.execute("UPDATE user_profiles SET phone = ? WHERE id = ?", [phone, user.id]);
@@ -1980,7 +2265,7 @@ class AuthService {
       }
 
       return tx.queryOne(`
-        SELECT v.*, u.email as u_email, u.phone as u_phone, u.display_name
+        SELECT v.*, u.email as u_email, u.phone as u_phone, u.display_name, u.token_version
         FROM vendor_accounts v
         JOIN user_profiles u ON v.user_id = u.id
         WHERE v.id = ?

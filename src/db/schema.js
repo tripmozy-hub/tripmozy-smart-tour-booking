@@ -448,6 +448,7 @@ CREATE TABLE IF NOT EXISTS auth_otps (
     identifier TEXT NOT NULL,
     otp_code TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'customer',
+    pending_password_hash TEXT,
     expires_at TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     is_used INTEGER NOT NULL DEFAULT 0,

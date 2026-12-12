@@ -144,16 +144,20 @@ db.withSuppressedTracking(() => {
 
 // Background Cron: Release expired inventory holds every 60 seconds (disabled in serverless environments)
 if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
-  setInterval(() => {
+  const cronTimer = setInterval(() => {
     try {
+      if (db.db && db.db.isOpen === false) return;
       const res = holdEngine.releaseExpiredHolds();
       if (res.releasedCount > 0) {
         console.log(`[TripMozy Cron] Released ${res.releasedCount} expired inventory holds`);
       }
     } catch (err) {
-      console.error('[TripMozy Cron Error]', err.message);
+      if (!String(err.message || '').includes('database is not open')) {
+        console.error('[TripMozy Cron Error]', err.message);
+      }
     }
   }, 60 * 1000);
+  if (typeof cronTimer.unref === 'function') cronTimer.unref();
 }
 
 // Path to static assets directory
@@ -682,14 +686,15 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         }
 
         // 2. Ensure customer user profile exists without violating email uniqueness
-        let cust = p.gem ? db.queryOne('SELECT id FROM user_profiles WHERE email = ?', [p.gem]) : null;
+        const cleanGem = p.gem ? String(p.gem).trim().toLowerCase() : null;
+        let cust = cleanGem ? db.queryOne('SELECT id FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?)', [cleanGem]) : null;
         let custId = cust ? cust.id : (p.cid || db.uuid());
         if (!cust) {
           try {
             db.execute(`
               INSERT INTO user_profiles (id, email, phone, role, display_name, status, is_phone_verified, is_email_verified)
               VALUES (?, ?, ?, 'customer', ?, 'active', 0, 0)
-            `, [custId, p.gem || 'traveler@tripmozy.com', p.gph || '+919876543210', p.gnm || 'Verified Traveler']);
+            `, [custId, cleanGem || 'traveler@tripmozy.com', p.gph || '+919876543210', p.gnm || 'Verified Traveler']);
           } catch (_) {
             const fallbackCust = db.queryOne('SELECT id FROM user_profiles LIMIT 1');
             if (fallbackCust) custId = fallbackCust.id;
@@ -1085,6 +1090,41 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         sendJson(200, result);
       } catch (e) {
         sendJson(401, { error: e.message || 'Invalid verification code' });
+      }
+    });
+    return;
+  }
+
+  // POST /api/auth/register — Direct Email & Password Account Registration (Customer, Partner, Captain)
+  if ((pathname === '/api/auth/register' || pathname === '/api/auth/signup') && method === 'POST') {
+    const clientIp = getClientIp();
+    const ipLimit = rateLimiter.checkLimit(`register_ip:${clientIp}`, 15, 15 * 60 * 1000, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      sendJson(429, { error: `Too many registration attempts from this network. Please wait ${ipLimit.retryAfterSeconds} seconds.` });
+      return;
+    }
+    readBody(async (err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON request body' });
+      const targetEmail = (body.email || body.identifier || '').trim().toLowerCase();
+      if (targetEmail) {
+        const emailLimit = rateLimiter.checkLimit(`register_email:${targetEmail}`, 8, 15 * 60 * 1000, 15 * 60 * 1000);
+        if (!emailLimit.allowed) {
+          sendJson(429, { error: `Too many registration attempts for this email. Please wait ${emailLimit.retryAfterSeconds} seconds.` });
+          return;
+        }
+      }
+      try {
+        const result = authService.registerWithPassword(body);
+        if (notifService && notifService.waitForPendingDispatches) {
+          await notifService.waitForPendingDispatches();
+        }
+        if (result.sessionToken) {
+          res.setHeader('Set-Cookie', buildSessionCookies(result.role, result.sessionToken));
+        }
+        sendJson(201, result);
+      } catch (e) {
+        const statusCode = e.code === 'DUPLICATE_EMAIL' ? 409 : 400;
+        sendJson(statusCode, { error: e.message || 'Registration failed', code: e.code || undefined });
       }
     });
     return;

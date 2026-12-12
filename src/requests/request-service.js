@@ -247,7 +247,8 @@ class RequestService {
       // Ensure customer user profile exists or create guest profile
       let finalCustomerId = customerId;
       if (!finalCustomerId) {
-        const existingProfile = tx.queryOne('SELECT id FROM user_profiles WHERE email = ?', [guestEmail]);
+        const cleanGuestEmail = String(guestEmail || '').trim().toLowerCase();
+        const existingProfile = tx.queryOne('SELECT id FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?)', [cleanGuestEmail]);
         if (existingProfile) {
           finalCustomerId = existingProfile.id;
         } else {
@@ -255,15 +256,16 @@ class RequestService {
           tx.execute(`
             INSERT INTO user_profiles (id, email, phone, role, display_name, status, is_phone_verified, is_email_verified)
             VALUES (?, ?, ?, 'customer', ?, 'active', 0, 0)
-          `, [finalCustomerId, guestEmail, guestPhone, guestName]);
+          `, [finalCustomerId, cleanGuestEmail || guestEmail, guestPhone, guestName]);
         }
       } else {
         const custExists = tx.queryOne('SELECT id FROM user_profiles WHERE id = ?', [finalCustomerId]);
         if (!custExists) {
+          const cleanGuestEmail = String(guestEmail || '').trim().toLowerCase();
           tx.execute(`
             INSERT OR IGNORE INTO user_profiles (id, email, phone, role, display_name, status, is_phone_verified, is_email_verified)
             VALUES (?, ?, ?, 'customer', ?, 'active', 0, 0)
-          `, [finalCustomerId, guestEmail, guestPhone, guestName]);
+          `, [finalCustomerId, cleanGuestEmail || guestEmail, guestPhone, guestName]);
         }
       }
 
@@ -611,7 +613,8 @@ class RequestService {
         // 2. Ensure customer user profile exists
         let custId = p.cid;
         if (p.gem) {
-          const existingCust = tx.queryOne('SELECT id FROM user_profiles WHERE email = ?', [p.gem]);
+          const cleanGem = String(p.gem).trim().toLowerCase();
+          const existingCust = tx.queryOne('SELECT id FROM user_profiles WHERE LOWER(TRIM(email)) = LOWER(?)', [cleanGem]);
           if (existingCust) {
             custId = existingCust.id;
           } else {
@@ -619,7 +622,7 @@ class RequestService {
             tx.execute(`
               INSERT INTO user_profiles (id, email, phone, role, display_name, status, is_phone_verified, is_email_verified)
               VALUES (?, ?, ?, 'customer', ?, 'active', 0, 0)
-            `, [custId, p.gem, p.gph || '+919876543210', p.gnm || 'Verified Traveler']);
+            `, [custId, cleanGem, p.gph || '+919876543210', p.gnm || 'Verified Traveler']);
           }
         } else if (!custId) {
           const fallbackCust = tx.queryOne('SELECT id FROM user_profiles LIMIT 1');

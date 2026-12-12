@@ -757,9 +757,12 @@
             </button>
           </form>
 
-          <button type="button" class="back-btn" onclick="backToStep1()">
-            &larr; Change Email or Mobile Number
-          </button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;">
+            <button type="button" class="back-btn" style="margin-top:0;" onclick="backToStep1()">
+              &larr; Change Email or Mobile Number
+            </button>
+            <button type="button" id="resendOtpBtn" onclick="resendStep2Otp()" style="background:none;border:none;color:var(--ochre-dark,#9E6B30);font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;">Resend OTP</button>
+          </div>
         </div>
 
         <div class="login-footer-info">
@@ -872,6 +875,8 @@
         <button type="button" class="btn modal-primary-btn" id="btnUpdatePassword" onclick="confirmPasswordReset()">
           <span>Update Password &amp; Invalidate Old</span>
         </button>
+
+        <button type="button" id="btnResendResetOtp" onclick="resendPasswordResetOtp()" style="background:none;border:none;color:var(--ochre-dark,#9E6B30);font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;margin-top:10px;width:100%;">Resend OTP</button>
 
         <div style="margin-top:12px;">
           <a href="javascript:void(0)" onclick="backToResetStepA()" style="font-size:12px; color:var(--ink-secondary); text-decoration:underline;">&larr; Re-enter Email Address</a>
@@ -1131,6 +1136,7 @@
               currentIdentifier = loginData.identifier || email;
               activeRole = 'admin';
               maskedTarget.textContent = currentIdentifier;
+        startLoginResendCooldown(document.getElementById('resendOtpBtn'), 'Resend OTP');
               step2Badge.className = 'badge-pill partner';
               step2Badge.textContent = 'Executive 2FA Verification';
               verifyBtn.classList.remove('partner-btn');
@@ -1252,6 +1258,8 @@
         });
 
         let data = await res.json();
+        window._lastStep1OtpPayload = payload;
+        window._lastAdminLoginPayload = null;
 
         if (!res.ok) {
           if (data.needsSignup) {
@@ -1301,6 +1309,7 @@
         pendingAdminMfaToken = '';
         activeRole = data.role || (currentMode === 'signup' ? currentSignupRole : 'customer');
         maskedTarget.textContent = currentIdentifier;
+        startLoginResendCooldown(document.getElementById('resendOtpBtn'), 'Resend OTP');
 
         if (data.autoSwitchedToLogin) {
           showAlert('Account already registered. Automatically switched to Sign In.', 'info');
@@ -1675,6 +1684,7 @@
           document.getElementById('resetTargetDisplay').textContent = email;
           document.getElementById('resetModalStepA').style.display = 'none';
           document.getElementById('resetModalStepB').style.display = 'block';
+          startLoginResendCooldown(document.getElementById('btnResendResetOtp'), 'Resend OTP');
           if (data.otpCode) document.getElementById('resetOtpCode').value = data.otpCode;
           setTimeout(() => document.getElementById('resetNewPassword').focus(), 150);
         } else {
@@ -1689,6 +1699,89 @@
       } finally {
         btn.disabled = false;
         btn.innerHTML = '<span>Send 6-Digit Reset Code</span>';
+      }
+    }
+
+    function startLoginResendCooldown(btn, label) {
+      if (!btn) return;
+      let sec = 45;
+      if (btn._cdTimer) clearInterval(btn._cdTimer);
+      btn.disabled = true;
+      btn.style.opacity = '0.55';
+      btn.textContent = `${label} (${sec}s)`;
+      btn._cdTimer = setInterval(() => {
+        sec -= 1;
+        if (sec <= 0) {
+          clearInterval(btn._cdTimer);
+          btn._cdTimer = null;
+          btn.disabled = false;
+          btn.style.opacity = '1';
+          btn.textContent = label;
+        } else {
+          btn.textContent = `${label} (${sec}s)`;
+        }
+      }, 1000);
+    }
+
+    async function resendStep2Otp() {
+      const btn = document.getElementById('resendOtpBtn');
+      hideAlert();
+      if (!window._lastStep1OtpPayload) {
+        showAlert('Please go back and submit your details again.', 'error');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(window._lastStep1OtpPayload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (btn) btn.disabled = false;
+          showAlert(data.error || 'Could not resend OTP.', 'error');
+          return;
+        }
+        if (data.challengeToken) currentChallengeToken = data.challengeToken;
+        showAlert(`A new 6-digit verification code has been sent to ${currentIdentifier}.`, 'success');
+        startLoginResendCooldown(btn, 'Resend OTP');
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        showAlert('Resend failed: ' + err.message, 'error');
+      }
+    }
+
+    async function resendPasswordResetOtp() {
+      const btn = document.getElementById('btnResendResetOtp');
+      const email = (document.getElementById('resetEmailInput').value || '').trim();
+      const alertEl = document.getElementById('resetModalAlert');
+      if (!email || !email.includes('@')) return;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          if (btn) btn.disabled = false;
+          alertEl.className = 'alert-box alert-error';
+          alertEl.textContent = data.error || 'Failed to resend reset code';
+          alertEl.style.display = 'block';
+          return;
+        }
+        alertEl.className = 'alert-box alert-success';
+        alertEl.textContent = `New reset code sent to ${email}.`;
+        alertEl.style.display = 'block';
+        if (data.otpCode) document.getElementById('resetOtpCode').value = data.otpCode;
+        startLoginResendCooldown(btn, 'Resend OTP');
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        alertEl.className = 'alert-box alert-error';
+        alertEl.textContent = 'Network error: ' + err.message;
+        alertEl.style.display = 'block';
       }
     }
 
@@ -1707,9 +1800,9 @@
         alertEl.style.display = 'block';
         return;
       }
-      if (!newPassword || newPassword.length < 6) {
+      if (!newPassword || newPassword.length < 8) {
         alertEl.className = 'alert-box alert-error';
-        alertEl.textContent = 'New password must be at least 6 characters long';
+        alertEl.textContent = 'New password must be at least 8 characters long';
         alertEl.style.display = 'block';
         return;
       }

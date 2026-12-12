@@ -130,6 +130,7 @@ class TripMozyDatabase {
         'ALTER TABLE user_profiles ADD COLUMN demo_consumed INTEGER NOT NULL DEFAULT 0;',
         'ALTER TABLE user_profiles ADD COLUMN demo_consumed_at TEXT;',
         'ALTER TABLE auth_sessions ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE auth_otps ADD COLUMN pending_password_hash TEXT;',
         'ALTER TABLE vendor_accounts ADD COLUMN is_driver_online INTEGER NOT NULL DEFAULT 1;',
         "ALTER TABLE vendor_accounts ADD COLUMN vehicle_type TEXT DEFAULT 'AC Sedan';",
         'ALTER TABLE vendor_accounts ADD COLUMN vehicle_number TEXT;',
