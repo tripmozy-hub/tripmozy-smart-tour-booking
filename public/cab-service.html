@@ -739,7 +739,7 @@
               <span class="cab-hero-kicker">TripMozy Pre-Book Cab</span>
               <h1 class="cab-hero-h1">Pre-Book Your Cab</h1>
               <p class="cab-hero-sub">Click Now</p>
-              <div class="cab-hero-rate" id="heroRateBadge">&#8377;20 per KM</div>
+              <div class="cab-hero-rate" id="heroRateBadge" onclick="document.getElementById('pickupInput').focus();" style="cursor:pointer;">Tap to Book</div>
             </div>
             <img class="cab-hero-img" src="/images/service-cab.jpg" alt="TripMozy Cab">
           </div>
@@ -1869,7 +1869,7 @@
         if (c && c.ratePerKmINR) {
           state.ratePerKmINR = Number(c.ratePerKmINR);
           document.getElementById('cabRatePill').textContent = 'Flat ₹' + state.ratePerKmINR + ' / Road Km';
-          document.getElementById('heroRateBadge').textContent = '₹' + state.ratePerKmINR + ' per KM';
+          document.getElementById('heroRateBadge').textContent = 'Tap to Book';
           document.getElementById('infoRateBadge').textContent = '₹' + state.ratePerKmINR + ' per KM';
           document.getElementById('dispFormula').textContent = 'Road km × ₹' + state.ratePerKmINR;
           document.getElementById('infoPricingCopy').textContent = 'Fares are calculated using real road distance (OSRM / Geoapify routing) multiplied by our configured flat rate (currently ₹' + state.ratePerKmINR + ' per kilometer). Zero surge guesses and zero straight-line estimates.';
