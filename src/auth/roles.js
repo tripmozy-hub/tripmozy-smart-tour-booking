@@ -14,6 +14,7 @@ class AccessControlError extends Error {
     super(message);
     this.name = 'AccessControlError';
     this.code = code;
+    this.statusCode = 403;
   }
 }
 

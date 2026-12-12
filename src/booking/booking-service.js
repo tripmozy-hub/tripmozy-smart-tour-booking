@@ -6,6 +6,7 @@
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
 const { PricingEngine } = require('../matching/pricing-engine');
+const { getActionSecret, signPayloadToken, verifyPayloadToken } = require('../security/secrets');
 
 class BookingService {
   constructor(db) {
@@ -21,7 +22,7 @@ class BookingService {
 
   // Generate cryptographically signed stateless booking token (resilient across serverless instances)
   static generateSignedBookingToken(payload) {
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     const minPayload = {
       type: 'booking',
       bkgId: payload.bookingId,
@@ -67,7 +68,7 @@ class BookingService {
   // Rehydrate confirmed booking, request, property, vendor and payment on cold serverless instances
   rehydrateBookingFromToken(rawToken, targetId = null) {
     if (!rawToken || typeof rawToken !== 'string' || !rawToken.includes('.')) return false;
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     try {
       const [pStr, sig] = rawToken.split('.');
       if (!pStr || !sig) return false;
@@ -490,7 +491,7 @@ class BookingService {
   }
 
   // Confirm booking from an active inventory hold
-  confirmBooking({ holdId, customerId, paymentReference = 'DIRECT_VERIFIED', remainingPaymentOption = 'hotel_arrival', holdSnapshot = null, actorContext }) {
+  confirmBooking({ holdId, customerId, paymentReference = 'DIRECT_VERIFIED', providerSignature = null, remainingPaymentOption = 'hotel_arrival', holdToken = null, holdSnapshot = null, actorContext }) {
     return this.db.transaction((tx) => {
       // 1. Verify hold
       let hold = tx.queryOne(`
@@ -511,29 +512,38 @@ class BookingService {
         WHERE h.id = ?
       `, [holdId]);
 
-      if (!hold && holdSnapshot) {
-        this.rehydrateHoldRecord(tx, holdId, holdSnapshot, customerId);
-        hold = tx.queryOne(`
-          SELECT h.*, o.property_id, o.room_type_id, o.subtotal_paise, o.tax_paise,
-                 o.total_payable_paise, o.meal_plan, o.cancellation_terms, o.request_id,
-                 req.request_reference, req.guest_name, req.guest_phone, req.guest_email, req.nights,
-                 req.num_adults, req.num_children, req.customer_id as req_customer_id,
-                 req.destination,
-                 p.vendor_id, p.name as property_name, p.city as property_city,
-                 v.business_name as vendor_business_name, v.contact_person as vendor_contact_person,
-                 v.contact_phone as vendor_contact_phone, v.contact_email as vendor_contact_email,
-                 v.commission_rate_basis_points
-          FROM inventory_holds h
-          JOIN hotel_offers o ON h.offer_id = o.id
-          JOIN hotel_booking_requests req ON o.request_id = req.id
-          JOIN properties p ON o.property_id = p.id
-          JOIN vendor_accounts v ON p.vendor_id = v.id
-          WHERE h.id = ?
-        `, [holdId]);
+      // Cold serverless rehydration STRICTLY requires a cryptographically signed holdToken (never unsigned client holdSnapshot)
+      if (!hold && holdToken) {
+        const verifiedHold = verifyPayloadToken(holdToken, getActionSecret(), { expectedType: 'hold', allowExpired: false });
+        if (verifiedHold && verifiedHold.holdId === holdId) {
+          this.rehydrateHoldRecord(tx, holdId, verifiedHold, customerId || verifiedHold.customerId || null);
+          hold = tx.queryOne(`
+            SELECT h.*, o.property_id, o.room_type_id, o.subtotal_paise, o.tax_paise,
+                   o.total_payable_paise, o.meal_plan, o.cancellation_terms, o.request_id,
+                   req.request_reference, req.guest_name, req.guest_phone, req.guest_email, req.nights,
+                   req.num_adults, req.num_children, req.customer_id as req_customer_id,
+                   req.destination,
+                   p.vendor_id, p.name as property_name, p.city as property_city,
+                   v.business_name as vendor_business_name, v.contact_person as vendor_contact_person,
+                   v.contact_phone as vendor_contact_phone, v.contact_email as vendor_contact_email,
+                   v.commission_rate_basis_points
+            FROM inventory_holds h
+            JOIN hotel_offers o ON h.offer_id = o.id
+            JOIN hotel_booking_requests req ON o.request_id = req.id
+            JOIN properties p ON o.property_id = p.id
+            JOIN vendor_accounts v ON p.vendor_id = v.id
+            WHERE h.id = ?
+          `, [holdId]);
+        }
       }
 
       if (!hold) {
         throw new Error(`Inventory hold ${holdId} not found`);
+      }
+
+      const duplicateBooking = tx.queryOne("SELECT id, booking_reference FROM bookings WHERE request_id = ? AND status = 'confirmed' LIMIT 1", [hold.request_id]);
+      if (duplicateBooking) {
+        throw new Error(`Booking ${duplicateBooking.booking_reference} has already been confirmed for this tour request.`);
       }
 
       if (hold.status !== 'active') {
@@ -542,6 +552,12 @@ class BookingService {
 
       if (new Date(hold.expires_at) < new Date()) {
         throw new Error('Inventory hold has expired. Please select the offer again.');
+      }
+
+      // 3. Atomic hold consumption guard prevents concurrent double-confirmations
+      const consumeRes = tx.execute("UPDATE inventory_holds SET status = 'consumed' WHERE id = ? AND status = 'active'", [holdId]);
+      if (!consumeRes || Number(consumeRes.changes || 0) === 0) {
+        throw new Error('Inventory hold has already been consumed by another transaction.');
       }
 
       const bookingId = tx.uuid();
@@ -571,10 +587,8 @@ class BookingService {
         `, [hold.quantity, hold.quantity, hold.room_type_id, dateStr]);
       }
 
-      // 3. Mark hold consumed
-      tx.execute("UPDATE inventory_holds SET status = 'consumed' WHERE id = ?", [holdId]);
-
       // 4. Calculate Tour Payment Structure (30% Advance + 5% GST on Advance, 70% Remaining)
+      const safeRemainingOption = remainingPaymentOption === 'tripmozy_online' ? 'tripmozy_online' : 'hotel_arrival';
       const tourPricing = PricingEngine.calculateTourPricing(hold.total_payable_paise);
 
       // Create immutable booking record with terms snapshot
@@ -601,7 +615,7 @@ class BookingService {
         advanceGstINR,
         remainingBalanceINR: tourPricing.remainingBalanceINR,
         remainingBalancePaise: tourPricing.remainingBalancePaise,
-        remainingPaymentOption: remainingPaymentOption || 'hotel_arrival',
+        remainingPaymentOption: safeRemainingOption,
         paymentReference,
         paymentStatus: 'SUCCESS_RECEIVED_BY_TRIPMOZY',
         paymentGateway: 'tripmozy.com',
@@ -671,11 +685,11 @@ class BookingService {
       tx.execute(`
         INSERT INTO payments (
           id, booking_id, amount_paise, currency, provider, provider_order_id,
-          provider_payment_id, status, idempotency_key
-        ) VALUES (?, ?, ?, 'INR', ?, ?, ?, 'paid', ?)
+          provider_payment_id, provider_signature, status, idempotency_key
+        ) VALUES (?, ?, ?, 'INR', ?, ?, ?, ?, 'paid', ?)
       `, [
         paymentId, bookingId, tourPricing.payableNowPaise,
-        providerName, providerOrderId, effectiveProviderPaymentId, idempotencyKey
+        providerName, providerOrderId, effectiveProviderPaymentId, providerSignature, idempotencyKey
       ]);
 
       tx.logAudit({
@@ -774,6 +788,10 @@ class BookingService {
 
       if (!booking) {
         throw new Error(`Booking ${bookingId} not found`);
+      }
+
+      if (actorContext && !actorContext.canViewBooking(booking)) {
+        throw new AccessControlError('Not authorized to cancel this booking');
       }
 
       if (booking.status !== 'confirmed') {

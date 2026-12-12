@@ -1,6 +1,6 @@
 /* TripMozy On-Site Interactive Tour Commissioning Spotlight Guide
- * Currently gated strictly behind ?guide=1 preview parameter so existing
- * visitors see zero changes until enabled for first-time customer onboarding.
+ * Opens automatically ONE time for first-time signed-in customers,
+ * or anytime via ?guide=1 preview parameter.
  */
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -10,9 +10,10 @@
   } catch (_) {
     return;
   }
-  if (params.get('guide') !== '1') return;
+  var isPreviewMode = params.get('guide') === '1';
   if (window.__tmTourGuideLoaded) return;
   window.__tmTourGuideLoaded = true;
+  var activeSeenKey = '';
 
   var STEPS = [
     {
@@ -108,7 +109,6 @@
   var spotlightEl = null;
   var badgeEl = null;
   var tooltipEl = null;
-  var replayBtnEl = null;
   var activeSteps = [];
   var currentIndex = 0;
   var isActive = false;
@@ -186,28 +186,10 @@
       '.tm-tg-btn-ghost:hover:not(:disabled) { color: #14171C; border-color: #14171C; }',
       '.tm-tg-btn-primary { background: #14171C; color: #F7F5F0; border: 1px solid #14171C; }',
       '.tm-tg-btn-primary:hover:not(:disabled) { background: #7D5220; border-color: #7D5220; }',
-      '#tmTourGuideReplayPill {',
-      '  position: fixed;',
-      '  left: 16px;',
-      '  bottom: 16px;',
-      '  z-index: 9700;',
-      '  background: #14171C;',
-      '  color: #F7F5F0;',
-      '  border: 1px solid #9E6B30;',
-      '  border-radius: 3px;',
-      '  padding: 8px 13px;',
-      '  font-family: "Plus Jakarta Sans", -apple-system, sans-serif;',
-      '  font-size: 12px;',
-      '  font-weight: 600;',
-      '  box-shadow: 0 10px 26px rgba(17, 19, 23, 0.25);',
-      '  cursor: pointer;',
-      '}',
-      '#tmTourGuideReplayPill:hover { background: #7D5220; }',
       '@media (max-width: 640px) {',
       '  #tmTourGuideTooltip { padding: 12px 13px 11px; }',
       '  .tm-tg-title { font-size: 19px; }',
       '  .tm-tg-btn { padding: 7px 9px; font-size: 11.5px; }',
-      '  #tmTourGuideReplayPill { left: 12px; bottom: 72px; }',
       '}'
     ].join('\n');
     document.head.appendChild(style);
@@ -231,26 +213,6 @@
     }
     var autoBtn = document.getElementById('tmTgAutoBtn');
     if (autoBtn) autoBtn.textContent = 'Auto-Play';
-  }
-
-  function removeReplayPill() {
-    if (replayBtnEl && replayBtnEl.parentNode) {
-      replayBtnEl.parentNode.removeChild(replayBtnEl);
-    }
-    replayBtnEl = null;
-  }
-
-  function showReplayPill() {
-    removeReplayPill();
-    var btn = document.createElement('button');
-    btn.id = 'tmTourGuideReplayPill';
-    btn.type = 'button';
-    btn.textContent = 'Replay Guided Demo';
-    btn.addEventListener('click', function () {
-      startGuide(0);
-    });
-    document.body.appendChild(btn);
-    replayBtnEl = btn;
   }
 
   function updatePosition() {
@@ -387,10 +349,6 @@
     spotlightEl = null;
     badgeEl = null;
     tooltipEl = null;
-
-    if (reason === 'skipped' || reason === 'completed') {
-      showReplayPill();
-    }
   }
 
   function onKeyDown(e) {
@@ -419,7 +377,6 @@
     activeSteps = buildSteps();
     if (!activeSteps.length) return;
 
-    removeReplayPill();
     injectStyles();
     closeGuide('reset');
 
@@ -519,10 +476,69 @@
     startGuide(0);
   };
 
+  var demoStartedThisLoad = false;
+  var demoCheckInFlight = false;
+
   function init() {
-    setTimeout(function () {
-      startGuide(0);
-    }, 350);
+    if (isPreviewMode) {
+      setTimeout(function () {
+        if (!demoStartedThisLoad) {
+          demoStartedThisLoad = true;
+          startGuide(0);
+        }
+      }, 350);
+      return;
+    }
+
+    if (demoCheckInFlight || demoStartedThisLoad) return;
+    demoCheckInFlight = true;
+
+    var custToken = '';
+    try {
+      custToken = sessionStorage.getItem('tm_customer_session_token') || '';
+    } catch (_) {}
+
+    var authHeaders = custToken ? { 'Authorization': 'Bearer ' + custToken } : {};
+
+    // Always verify demo eligibility against server database (never localStorage/sessionStorage truth)
+    fetch('/api/customer/demo-status', {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: authHeaders
+    })
+      .then(function (r) {
+        if (!r.ok) return null;
+        return r.json();
+      })
+      .then(function (statusData) {
+        if (!statusData || statusData.eligible !== true || statusData.demoConsumed === true) {
+          demoCheckInFlight = false;
+          return null;
+        }
+        return fetch('/api/customer/demo-consume', {
+          method: 'POST',
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders),
+          body: '{}'
+        }).then(function (cr) {
+          if (!cr.ok) return null;
+          return cr.json();
+        });
+      })
+      .then(function (consumeData) {
+        demoCheckInFlight = false;
+        if (!consumeData || consumeData.consumedNow !== true || demoStartedThisLoad) return;
+        demoStartedThisLoad = true;
+        try { sessionStorage.removeItem('tm_is_new_customer_signup'); } catch (_) {}
+        setTimeout(function () {
+          startGuide(0);
+        }, 350);
+      })
+      .catch(function () {
+        demoCheckInFlight = false;
+      });
   }
 
   if (document.readyState === 'loading') {

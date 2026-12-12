@@ -48,6 +48,7 @@ async function runTests() {
       DISABLE_REMOTE_SYNC: 'true',
       DISABLE_LIVE_NOTIFICATIONS: 'true',
       NODE_ENV: 'test',
+      ALLOW_TEST_OTP: 'true',
       DATABASE_FILE: tmpDbPath
     },
     stdio: 'pipe'
@@ -76,21 +77,42 @@ async function runTests() {
     const reqId = sub.id;
     const reqToken = sub.requestToken;
 
-    // 2. Unbooked request should return 409 for receipt.pdf
-    const unbookedPdfRes = await requestHttp('GET', `/api/bookings/${sub.reference}/receipt.pdf`);
+    // 2. Unauthenticated receipt access must return 401; authenticated unbooked request must return 409
+    const unauthPdfRes = await requestHttp('GET', `/api/bookings/${sub.reference}/receipt.pdf`);
+    assert.strictEqual(unauthPdfRes.status, 401);
+
+    const unbookedPdfRes = await requestHttp('GET', `/api/bookings/${sub.reference}/receipt.pdf?token=${encodeURIComponent(reqToken)}`);
     assert.strictEqual(unbookedPdfRes.status, 409);
 
-    // 3. Vendor accepts request
-    const vendorsRes = await requestHttp('GET', '/api/vendor/requests?vendorId=2f9816f8-f5e9-4f65-bee1-4b378133da81');
+    // 3. Authenticate vendor and accept request
+    const otpRes = await requestHttp('POST', '/api/auth/send-otp', {
+      mode: 'login',
+      role: 'vendor',
+      identifier: 'amanvishwakarma8016@gmail.com',
+      email: 'amanvishwakarma8016@gmail.com'
+    });
+    assert.strictEqual(otpRes.status, 200);
+    const otpBody = JSON.parse(otpRes.text);
+    const verRes = await requestHttp('POST', '/api/auth/verify-otp', {
+      identifier: 'amanvishwakarma8016@gmail.com',
+      otpCode: otpBody.otpCode,
+      role: 'vendor',
+      challengeToken: otpBody.challengeToken
+    });
+    assert.strictEqual(verRes.status, 200);
+    const vendorToken = JSON.parse(verRes.text).sessionToken;
+    const vendorAuthHeaders = { Authorization: `Bearer ${vendorToken}` };
+
+    const vendorsRes = await requestHttp('GET', '/api/vendor/requests?vendorId=2f9816f8-f5e9-4f65-bee1-4b378133da81', null, vendorAuthHeaders);
     const vendors = JSON.parse(vendorsRes.text);
     const rec = vendors.requests.find(r => r.request_id === reqId);
     assert.ok(rec, 'Expected recipient entry for vendor');
 
-    const accRes = await requestHttp('POST', `/api/vendor/recipients/${rec.recipient_id}/accept`, {});
+    const accRes = await requestHttp('POST', `/api/vendor/recipients/${rec.recipient_id}/accept`, {}, vendorAuthHeaders);
     assert.strictEqual(accRes.status, 200);
 
     // 4. Customer holds offer & confirms booking
-    const detailRes = await requestHttp('GET', `/api/requests/${reqId}`);
+    const detailRes = await requestHttp('GET', `/api/requests/${reqId}?token=${encodeURIComponent(reqToken)}`);
     const detail = JSON.parse(detailRes.text);
     const offerId = detail.offers[0].id;
 
@@ -110,6 +132,7 @@ async function runTests() {
 
     const confRes = await requestHttp('POST', '/api/bookings/confirm', {
       holdId: hold.holdId,
+      holdToken: hold.holdToken,
       paymentReference: 'pay_demo_pdf_verify_001',
       remainingPaymentOption: 'hotel_arrival',
       holdSnapshot: hold.holdSnapshot,
@@ -139,7 +162,7 @@ async function runTests() {
     assert.ok(inlinePdfRes.buffer.subarray(0, 8).toString('latin1').startsWith('%PDF-1.4'));
     assert.ok(inlinePdfRes.buffer.toString('latin1').trim().endsWith('%%EOF'));
 
-    const dlPdfRes = await requestHttp('GET', `/api/bookings/${reqId}/receipt.pdf?download=1`);
+    const dlPdfRes = await requestHttp('GET', `/api/bookings/${reqId}/receipt.pdf?download=1&token=${encodeURIComponent(confirmed.bookingToken)}`);
     assert.strictEqual(dlPdfRes.status, 200);
     assert.ok(dlPdfRes.headers['content-disposition'].includes('attachment; filename="TripMozy-Receipt-TM-INV-'));
 

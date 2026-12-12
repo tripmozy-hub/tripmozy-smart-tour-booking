@@ -1345,7 +1345,7 @@
             </div>
             <div class="form-group">
               <label>Tour Duration</label>
-              <input type="text" id="nightsDisplay" class="form-control" value="0 Nights" readonly style="background:var(--bg-paper); font-weight:600; font-family:var(--font-mono); font-size:13px;">
+              <input type="text" id="nightsDisplay" class="form-control" value="" placeholder="Select start &amp; end dates" readonly style="background:var(--bg-paper); font-weight:600; font-family:var(--font-mono); font-size:13px;">
             </div>
           </div>
 
@@ -1358,8 +1358,9 @@
           <div class="grid-3">
             <div class="form-group">
               <label for="numRooms">Rooms Required *</label>
-              <select id="numRooms" class="form-control">
-                <option value="1" selected>1 Room</option>
+              <select id="numRooms" class="form-control" required>
+                <option value="" selected disabled>Select rooms</option>
+                <option value="1">1 Room</option>
                 <option value="2">2 Rooms</option>
                 <option value="3">3 Rooms</option>
                 <option value="4">4 Rooms</option>
@@ -1368,9 +1369,10 @@
             </div>
             <div class="form-group">
               <label for="numAdults">Adult Travelers (12+ yrs) *</label>
-              <select id="numAdults" class="form-control">
+              <select id="numAdults" class="form-control" required>
+                <option value="" selected disabled>Select adults</option>
                 <option value="1">1 Adult</option>
-                <option value="2" selected>2 Adults</option>
+                <option value="2">2 Adults</option>
                 <option value="3">3 Adults</option>
                 <option value="4">4 Adults</option>
                 <option value="5">5 Adults</option>
@@ -1380,7 +1382,8 @@
             <div class="form-group">
               <label for="numChildren">Child Travelers (0-11 yrs)</label>
               <select id="numChildren" class="form-control">
-                <option value="0" selected>0 Children</option>
+                <option value="" selected>Select children (optional)</option>
+                <option value="0">0 Children</option>
                 <option value="1">1 Child</option>
                 <option value="2">2 Children</option>
                 <option value="3">3+ Children</option>
@@ -1442,15 +1445,15 @@
           <label style="margin-bottom: 10px;">Select Must-Have Inclusions:</label>
           <div class="facilities-grid">
             <div>
-              <input type="checkbox" id="fac_wifi" class="facility-checkbox" value="wifi" checked>
+              <input type="checkbox" id="fac_wifi" class="facility-checkbox" value="wifi">
               <label for="fac_wifi" class="facility-label"><span>Wi-Fi in Stays</span><span class="check-mark">&#10003;</span></label>
             </div>
             <div>
-              <input type="checkbox" id="fac_parking" class="facility-checkbox" value="parking" checked>
+              <input type="checkbox" id="fac_parking" class="facility-checkbox" value="parking">
               <label for="fac_parking" class="facility-label"><span>Dedicated Cab &amp; Transfers</span><span class="check-mark">&#10003;</span></label>
             </div>
             <div>
-              <input type="checkbox" id="fac_breakfast" class="facility-checkbox" value="breakfast" checked>
+              <input type="checkbox" id="fac_breakfast" class="facility-checkbox" value="breakfast">
               <label for="fac_breakfast" class="facility-label"><span>Daily Breakfast &amp; Meals</span><span class="check-mark">&#10003;</span></label>
             </div>
             <div>
@@ -1637,7 +1640,7 @@
           </div>
           <div class="circuit-footer">
             <div>
-              <div class="price-block-lbl">Estimated From</div>
+              <div class="price-block-lbl">Per Person</div>
               <div class="price-block-val">&#8377;28,000</div>
             </div>
             <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Srinagar, Jammu and Kashmir', 5, 28000, ['wifi', 'parking', 'breakfast', 'mountain_view'], 'resort')">
@@ -1661,7 +1664,7 @@
             <p class="circuit-desc">Boutique haveli stays, dedicated AC chauffeur sedan, Amer Fort tour, and Lake Pichola twilight cruise.</p>
             <div class="circuit-footer">
               <div>
-                <div class="price-block-lbl">From</div>
+                <div class="price-block-lbl">Per Person</div>
                 <div class="price-block-val">&#8377;36,000</div>
               </div>
               <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Jaipur, Rajasthan', 6, 36000, ['wifi', 'parking', 'breakfast'], 'homestay')">
@@ -1683,7 +1686,7 @@
             <p class="circuit-desc">Private backwaters houseboat, mist-clad tea estate resort, spice trail, and private airport transfers.</p>
             <div class="circuit-footer">
               <div>
-                <div class="price-block-lbl">From</div>
+                <div class="price-block-lbl">Per Person</div>
                 <div class="price-block-val">&#8377;24,000</div>
               </div>
               <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Munnar, Kerala', 4, 24000, ['wifi', 'parking', 'breakfast', 'pool'], 'resort')">
@@ -1705,7 +1708,7 @@
             <p class="circuit-desc">Timber mountain lodge, dedicated alpine excursion cab, valley viewpoints, and daily breakfast included.</p>
             <div class="circuit-footer">
               <div>
-                <div class="price-block-lbl">From</div>
+                <div class="price-block-lbl">Per Person</div>
                 <div class="price-block-val">&#8377;22,000</div>
               </div>
               <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Manali, Himachal Pradesh', 4, 22000, ['wifi', 'parking', 'breakfast', 'mountain_view'], 'hotel')">
@@ -1727,7 +1730,7 @@
             <p class="circuit-desc">Taj Mahal dawn viewing, Mughal &amp; Rajput fort architecture, AC chauffeur sedan, and boutique stays.</p>
             <div class="circuit-footer">
               <div>
-                <div class="price-block-lbl">From</div>
+                <div class="price-block-lbl">Per Person</div>
                 <div class="price-block-val">&#8377;20,000</div>
               </div>
               <button type="button" class="circuit-select-btn" onclick="selectPresetJourney('Jaipur, Rajasthan', 4, 20000, ['wifi', 'parking', 'breakfast'], 'hotel')">
@@ -1810,6 +1813,7 @@
   <script src="/assets/tripmozy-motion.js"></script>
   <script src="/assets/tripmozy-help.js" defer></script>
   <script src="/assets/tripmozy-pwa.js" defer></script>
+  <script src="/assets/tripmozy-pwa-app.js" defer></script>
   <script>
     const checkInInput = document.getElementById('checkInDate');
     const checkOutInput = document.getElementById('checkOutDate');
@@ -1817,20 +1821,18 @@
 
     const today = new Date().toISOString().split('T')[0];
     checkInInput.min = today;
-
-    const defaultIn = new Date();
-    defaultIn.setDate(defaultIn.getDate() + 1);
-    const defaultOut = new Date();
-    defaultOut.setDate(defaultOut.getDate() + 4);
-
-    checkInInput.value = defaultIn.toISOString().split('T')[0];
-    checkOutInput.min = checkInInput.value;
-    checkOutInput.value = defaultOut.toISOString().split('T')[0];
+    checkInInput.value = '';
+    checkOutInput.min = today;
+    checkOutInput.value = '';
 
     function updateNights() {
+      if (!checkInInput.value || !checkOutInput.value) {
+        nightsDisplay.value = '';
+        return;
+      }
       const inDate = new Date(checkInInput.value);
       const outDate = new Date(checkOutInput.value);
-      if (checkInInput.value && checkOutInput.value && outDate > inDate) {
+      if (outDate > inDate) {
         const diffTime = Math.abs(outDate - inDate);
         const nights = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
         const days = nights + 1;
@@ -1942,12 +1944,26 @@
       } catch (_) {}
     }
 
+    function getCustomerToken() {
+      try {
+        return sessionStorage.getItem('tm_customer_session_token') || localStorage.getItem('tm_customer_session_token') || '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function clearCustomerAuthStorage() {
+      ['tm_customer_auth_ok', 'tm_customer_session_token', 'tm_customer_role', 'tm_customer_user'].forEach(k => {
+        try { sessionStorage.removeItem(k); } catch (_) {}
+        try { localStorage.removeItem(k); } catch (_) {}
+      });
+    }
+
     function isCustomerLoggedIn() {
       try {
-        const active = sessionStorage.getItem('tm_customer_auth_ok') === '1';
-        const token = sessionStorage.getItem('tm_customer_session_token');
-        const role = sessionStorage.getItem('tm_customer_role');
-        return Boolean(active && token && role === 'customer');
+        const sActive = sessionStorage.getItem('tm_customer_auth_ok') === '1' && sessionStorage.getItem('tm_customer_role') === 'customer';
+        const lActive = localStorage.getItem('tm_customer_auth_ok') === '1' && localStorage.getItem('tm_customer_role') === 'customer';
+        return Boolean(sActive || lActive);
       } catch (_) {
         return false;
       }
@@ -2035,20 +2051,21 @@
       btn.innerHTML = '<span>Dispatching to Verified Tour Operators...</span>';
 
       try {
-        const rawUser = sessionStorage.getItem('tm_customer_user');
+        const rawUser = sessionStorage.getItem('tm_customer_user') || localStorage.getItem('tm_customer_user');
         if (rawUser) {
           try {
             const u = JSON.parse(rawUser);
             if (u.id) payload.customerId = u.id;
           } catch (_) {}
         }
-        const sessionToken = sessionStorage.getItem('tm_customer_session_token') || '';
+        const sessionToken = getCustomerToken();
         const headers = { 'Content-Type': 'application/json' };
         if (sessionToken) headers['Authorization'] = `Bearer ${sessionToken}`;
 
         const res = await fetch('/api/requests', {
           method: 'POST',
           headers,
+          credentials: 'same-origin',
           body: JSON.stringify(payload)
         });
 
@@ -2147,25 +2164,39 @@
     (async function checkCustomerSession() {
       try {
         let isLoggedIn = isCustomerLoggedIn();
-        const token = sessionStorage.getItem('tm_customer_session_token') || '';
+        const token = getCustomerToken();
 
-        if (isLoggedIn && token) {
-          try {
-            const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': `Bearer ${token}` } });
-            if (meRes.ok) {
-              const meData = await meRes.json();
-              if (!meData || !meData.authenticated || meData.role !== 'customer') {
-                isLoggedIn = false;
-                sessionStorage.removeItem('tm_customer_auth_ok');
-                sessionStorage.removeItem('tm_customer_session_token');
-                sessionStorage.removeItem('tm_customer_role');
-                sessionStorage.removeItem('tm_customer_user');
-              } else if (meData.user) {
-                sessionStorage.setItem('tm_customer_user', JSON.stringify(meData.user));
+        try {
+          const meHeaders = {};
+          if (token) meHeaders['Authorization'] = `Bearer ${token}`;
+          const meRes = await fetch('/api/auth/me', {
+            headers: meHeaders,
+            credentials: 'same-origin',
+            cache: 'no-store'
+          });
+          if (meRes.ok) {
+            const meData = await meRes.json();
+            if (meData && meData.authenticated && meData.role === 'customer') {
+              isLoggedIn = true;
+              sessionStorage.setItem('tm_customer_auth_ok', '1');
+              localStorage.setItem('tm_customer_auth_ok', '1');
+              sessionStorage.setItem('tm_customer_role', 'customer');
+              localStorage.setItem('tm_customer_role', 'customer');
+              if (token) {
+                sessionStorage.setItem('tm_customer_session_token', token);
+                localStorage.setItem('tm_customer_session_token', token);
               }
+              if (meData.user) {
+                const uJson = JSON.stringify(meData.user);
+                sessionStorage.setItem('tm_customer_user', uJson);
+                localStorage.setItem('tm_customer_user', uJson);
+              }
+            } else {
+              isLoggedIn = false;
+              clearCustomerAuthStorage();
             }
-          } catch (_) {}
-        }
+          }
+        } catch (_) {}
 
         const btn = document.getElementById('submitBtn');
         const authHint = document.getElementById('authSubmitHint');
@@ -2174,7 +2205,7 @@
 
         if (isLoggedIn) {
           let u = {};
-          const raw = sessionStorage.getItem('tm_customer_user');
+          const raw = sessionStorage.getItem('tm_customer_user') || localStorage.getItem('tm_customer_user');
           if (raw) {
             try { u = JSON.parse(raw); } catch (_) {}
           }
@@ -2266,14 +2297,9 @@
     })();
 
     function signOutCustomer() {
-      try {
-        sessionStorage.removeItem('tm_customer_auth_ok');
-        sessionStorage.removeItem('tm_customer_session_token');
-        sessionStorage.removeItem('tm_customer_role');
-        sessionStorage.removeItem('tm_customer_user');
-      } catch (_) {}
+      clearCustomerAuthStorage();
       clearStaleGuestCustomerState();
-      fetch('/api/auth/logout', { method: 'POST' }).finally(() => {
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => {
         window.location.reload();
       });
     }

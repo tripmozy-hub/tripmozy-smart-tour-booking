@@ -179,6 +179,9 @@ class AdminService {
         destination: req.destination,
         locality: req.destination_locality || 'All Circuits',
         destinationLocality: req.destination_locality || 'All Circuits',
+        pickupAddress: req.pickup_address || null,
+        bookingSlot: req.booking_slot || null,
+        serviceCategory: req.service_category || 'tour',
         check_in_date: req.check_in_date,
         checkInDate: req.check_in_date,
         check_out_date: req.check_out_date,
@@ -282,6 +285,7 @@ class AdminService {
       FROM vendor_accounts v
       JOIN user_profiles u ON v.user_id = u.id
       LEFT JOIN properties p ON p.vendor_id = v.id AND p.status = 'active'
+      WHERE COALESCE(v.account_scope, 'all') != 'cab_only'
       ORDER BY v.created_at DESC
     `);
 
@@ -448,38 +452,55 @@ class AdminService {
 
     return cards.map(c => ({
       ...c,
+      serviceScope: c.service_scope || 'tour',
+      category: c.category || 'Heritage',
+      startDate: c.start_date || '',
+      endDate: c.end_date || '',
+      discountPercent: Number(c.discount_percent || 0),
+      discountedRateINR: Number(c.discounted_rate_inr || c.starting_price_inr || 0),
       highlights: JSON.parse(c.highlights_json || '[]'),
       inclusions: JSON.parse(c.inclusions_json || '[]')
     }));
   }
 
-  // Featured Tours: Add a new card
+  // Featured Tours / Admin Tours Catalog: Add a new tour package with photo, dates, rate & discount
   addFeaturedTour(payload = {}) {
     const actorContext = payload.actorContext;
     this.assertAdmin(actorContext);
     const id = this.db.uuid();
     const title = payload.title || 'Exclusive Tour Circuit';
     const destination = payload.destination || payload.location || payload.city || 'India';
-    const nightsNum = parseInt(payload.nights) || 5;
-    const daysNum = parseInt(payload.days) || (nightsNum + 1);
+    const nightsNum = parseInt(payload.nights, 10) || 5;
+    const daysNum = parseInt(payload.days, 10) || (nightsNum + 1);
     const durationStr = payload.duration || `${daysNum} Days / ${nightsNum} Nights`;
 
-    let rawPrice = payload.startingPriceINR || payload.starting_price_inr || payload.price || 35000;
+    let rawPrice = payload.rateINR || payload.startingPriceINR || payload.starting_price_inr || payload.price || 35000;
     if (typeof rawPrice === 'string') {
       rawPrice = parseInt(rawPrice.replace(/[^\d]/g, ''), 10) || 35000;
     }
     const priceNum = rawPrice;
-    const badge = payload.badge || 'Featured';
+    const discountPct = Math.max(0, Math.min(90, parseInt(payload.discountPercent || payload.discount_percent || 0, 10) || 0));
+    const discountedRateINR = discountPct > 0 ? Math.round(priceNum * (1 - discountPct / 100)) : priceNum;
+    const badge = payload.badge || (discountPct > 0 ? `${discountPct}% OFF` : 'Featured');
     const imageUrl = payload.imageUrl || payload.image || '';
     const overview = payload.overview || '';
-    const highlights = payload.highlights || [];
-    const inclusions = payload.inclusions || [];
+    const category = payload.category || 'Heritage';
+    const serviceScope = payload.serviceScope || 'tour';
+    const startDate = payload.startDate || null;
+    const endDate = payload.endDate || null;
+    const toList = (val) => Array.isArray(val)
+      ? val
+      : (val ? String(val).split(/[,\n]/).map(s => s.trim()).filter(Boolean) : []);
+    const highlights = toList(payload.highlights);
+    const inclusions = toList(payload.inclusions);
 
     this.db.execute(`
       INSERT INTO featured_tour_cards (
         id, title, destination, duration, nights, days, starting_price_inr,
-        badge, image_url, overview, highlights_json, inclusions_json, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        badge, image_url, overview, highlights_json, inclusions_json,
+        service_scope, category, start_date, end_date, discount_percent, discounted_rate_inr,
+        is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
     `, [
       id,
       title,
@@ -491,18 +512,363 @@ class AdminService {
       badge,
       imageUrl,
       overview,
-      JSON.stringify(Array.isArray(highlights) ? highlights : (highlights ? [highlights] : [])),
-      JSON.stringify(Array.isArray(inclusions) ? inclusions : (inclusions ? [inclusions] : []))
+      JSON.stringify(highlights),
+      JSON.stringify(inclusions),
+      serviceScope,
+      category,
+      startDate,
+      endDate,
+      discountPct,
+      discountedRateINR
     ]);
 
-    return { id, title, destination, duration: durationStr, starting_price_inr: priceNum };
+    this.db.logAudit({
+      actorId: actorContext.user?.id,
+      actorRole: 'admin',
+      action: 'tours.added',
+      entityType: 'featured_tour_card',
+      entityId: id,
+      afterState: { title, destination, rateINR: priceNum, discountPercent: discountPct, discountedRateINR }
+    });
+
+    return {
+      id,
+      title,
+      destination,
+      duration: durationStr,
+      starting_price_inr: priceNum,
+      discountPercent: discountPct,
+      discountedRateINR,
+      badge,
+      category,
+      startDate,
+      endDate,
+      image_url: imageUrl,
+      highlights,
+      inclusions
+    };
+  }
+
+  // Featured Tours / Admin Tours Catalog: Edit existing tour package (rate per person, image, caption/overview, dates, discount)
+  updateFeaturedTour({ id, actorContext, ...payload } = {}) {
+    this.assertAdmin(actorContext);
+    const existing = this.db.queryOne('SELECT * FROM featured_tour_cards WHERE id = ?', [id]);
+    if (!existing) {
+      throw new Error('Tour package not found');
+    }
+
+    const title = payload.title !== undefined && String(payload.title).trim()
+      ? String(payload.title).trim()
+      : existing.title;
+    const destination = (payload.destination || payload.location || payload.city) !== undefined && String(payload.destination || payload.location || payload.city).trim()
+      ? String(payload.destination || payload.location || payload.city).trim()
+      : existing.destination;
+
+    const nightsNum = payload.nights !== undefined && String(payload.nights).trim() !== ''
+      ? Math.max(1, parseInt(payload.nights, 10) || existing.nights || 5)
+      : Number(existing.nights || 5);
+    const daysNum = payload.days !== undefined && String(payload.days).trim() !== ''
+      ? Math.max(nightsNum, parseInt(payload.days, 10) || (nightsNum + 1))
+      : (payload.nights !== undefined ? nightsNum + 1 : Number(existing.days || nightsNum + 1));
+    const durationStr = payload.duration || `${daysNum} Days / ${nightsNum} Nights`;
+
+    let priceNum = Number(existing.starting_price_inr || 35000);
+    const rawRate = payload.rateINR ?? payload.startingPriceINR ?? payload.starting_price_inr ?? payload.price;
+    if (rawRate !== undefined && String(rawRate).trim() !== '') {
+      const parsed = typeof rawRate === 'string'
+        ? parseInt(rawRate.replace(/[^\d]/g, ''), 10)
+        : parseInt(rawRate, 10);
+      if (Number.isFinite(parsed) && parsed > 0) priceNum = parsed;
+    }
+
+    const rawDisc = payload.discountPercent ?? payload.discount_percent;
+    const discountPct = rawDisc !== undefined && String(rawDisc).trim() !== ''
+      ? Math.max(0, Math.min(90, parseInt(rawDisc, 10) || 0))
+      : Number(existing.discount_percent || 0);
+    const discountedRateINR = discountPct > 0 ? Math.round(priceNum * (1 - discountPct / 100)) : priceNum;
+
+    const badge = payload.badge !== undefined
+      ? String(payload.badge).trim()
+      : (discountPct > 0 ? `${discountPct}% OFF` : (existing.badge && !String(existing.badge).includes('% OFF') ? existing.badge : 'Featured'));
+
+    const imageUrl = (payload.imageUrl !== undefined || payload.image !== undefined || payload.image_url !== undefined)
+      ? String(payload.imageUrl ?? payload.image ?? payload.image_url ?? '').trim() || existing.image_url
+      : existing.image_url;
+    const overview = payload.overview !== undefined ? String(payload.overview).trim() : (existing.overview || '');
+    const category = payload.category !== undefined && String(payload.category).trim()
+      ? String(payload.category).trim()
+      : (existing.category || 'Heritage');
+    const startDate = payload.startDate !== undefined ? (String(payload.startDate).trim() || null) : existing.start_date;
+    const endDate = payload.endDate !== undefined ? (String(payload.endDate).trim() || null) : existing.end_date;
+
+    const toList = (val, fallbackJson) => {
+      if (val === undefined) {
+        try { return JSON.parse(fallbackJson || '[]'); } catch (_) { return []; }
+      }
+      return Array.isArray(val)
+        ? val.map(s => String(s).trim()).filter(Boolean)
+        : String(val || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+    };
+    const highlights = toList(payload.highlights, existing.highlights_json);
+    const inclusions = toList(payload.inclusions, existing.inclusions_json);
+
+    this.db.execute(`
+      UPDATE featured_tour_cards
+      SET title = ?,
+          destination = ?,
+          duration = ?,
+          nights = ?,
+          days = ?,
+          starting_price_inr = ?,
+          badge = ?,
+          image_url = ?,
+          overview = ?,
+          highlights_json = ?,
+          inclusions_json = ?,
+          category = ?,
+          start_date = ?,
+          end_date = ?,
+          discount_percent = ?,
+          discounted_rate_inr = ?,
+          updated_at = datetime('now')
+      WHERE id = ?
+    `, [
+      title, destination, durationStr, nightsNum, daysNum, priceNum,
+      badge, imageUrl, overview, JSON.stringify(highlights), JSON.stringify(inclusions),
+      category, startDate, endDate, discountPct, discountedRateINR, id
+    ]);
+
+    this.db.logAudit({
+      actorId: actorContext.user?.id,
+      actorRole: 'admin',
+      action: 'tours.updated',
+      entityType: 'featured_tour_card',
+      entityId: id,
+      beforeState: {
+        title: existing.title,
+        rateINR: existing.starting_price_inr,
+        discountPercent: existing.discount_percent,
+        image_url: existing.image_url,
+        overview: existing.overview
+      },
+      afterState: { title, destination, rateINR: priceNum, discountPercent: discountPct, discountedRateINR, image_url: imageUrl, overview }
+    });
+
+    const updated = this.db.queryOne('SELECT * FROM featured_tour_cards WHERE id = ?', [id]);
+    return {
+      ...updated,
+      serviceScope: updated.service_scope || 'tour',
+      category: updated.category || 'Heritage',
+      startDate: updated.start_date || '',
+      endDate: updated.end_date || '',
+      discountPercent: Number(updated.discount_percent || 0),
+      discountedRateINR: Number(updated.discounted_rate_inr || updated.starting_price_inr || 0),
+      highlights,
+      inclusions
+    };
   }
 
   // Featured Tours: Remove card
   removeFeaturedTour({ id, actorContext }) {
     this.assertAdmin(actorContext);
     this.db.execute('DELETE FROM featured_tour_cards WHERE id = ?', [id]);
+    this.db.logAudit({
+      actorId: actorContext.user?.id,
+      actorRole: 'admin',
+      action: 'tours.removed',
+      entityType: 'featured_tour_card',
+      entityId: id
+    });
     return { success: true, id, removed: true };
+  }
+
+  // Unified Customer Directory across Tour, Cab, Travel & Vacation
+  getCustomersSummary(actorContext) {
+    this.assertAdmin(actorContext);
+    const profiles = this.db.query(`
+      SELECT id, email, phone, display_name, role, status, created_at
+      FROM user_profiles
+      WHERE role = 'customer'
+      ORDER BY created_at DESC
+      LIMIT 250
+    `);
+
+    const tourCounts = this.db.query('SELECT customer_id, COUNT(*) as cnt FROM hotel_booking_requests GROUP BY customer_id');
+    const cabCounts = this.db.query('SELECT customer_id, COUNT(*) as cnt, COALESCE(SUM(estimated_fare_inr), 0) as spend FROM cab_rides GROUP BY customer_id');
+    const travelCounts = this.db.query('SELECT customer_id, COUNT(*) as cnt FROM travel_bookings GROUP BY customer_id');
+    const bookSpend = this.db.query("SELECT customer_id, COUNT(*) as cnt, COALESCE(SUM(total_amount_paise), 0) as paise FROM bookings WHERE status = 'confirmed' GROUP BY customer_id");
+
+    const tMap = new Map(tourCounts.map(r => [r.customer_id, r.cnt]));
+    const cMap = new Map(cabCounts.map(r => [r.customer_id, r]));
+    const trMap = new Map(travelCounts.map(r => [r.customer_id, r.cnt]));
+    const bMap = new Map(bookSpend.map(r => [r.customer_id, r]));
+
+    return profiles.map(u => {
+      const c = cMap.get(u.id) || {};
+      const b = bMap.get(u.id) || {};
+      return {
+        id: u.id,
+        displayName: u.display_name || 'Traveler',
+        email: u.email || '',
+        phone: u.phone || '',
+        status: u.status,
+        tourCount: tMap.get(u.id) || 0,
+        cabCount: c.cnt || 0,
+        travelCount: trMap.get(u.id) || 0,
+        confirmedBookingsCount: b.cnt || 0,
+        totalSpendINR: Math.round(((b.paise || 0) / 100) + (c.spend || 0)),
+        createdAt: u.created_at
+      };
+    });
+  }
+
+  // Payments & Escrow Ledger
+  getPaymentsLedger(actorContext) {
+    this.assertAdmin(actorContext);
+    const tourBookings = this.db.query(`
+      SELECT b.id, b.booking_reference, b.total_amount_paise, pay.provider_payment_id as payment_reference,
+             b.status, b.confirmed_at, b.created_at, b.terms_snapshot,
+             req.guest_name, req.guest_phone, req.destination, req.service_category,
+             COALESCE(v.business_name, p.name) as vendor_name
+      FROM bookings b
+      LEFT JOIN hotel_booking_requests req ON b.request_id = req.id
+      LEFT JOIN properties p ON b.property_id = p.id
+      LEFT JOIN vendor_accounts v ON p.vendor_id = v.id
+      LEFT JOIN payments pay ON pay.booking_id = b.id
+      ORDER BY b.created_at DESC
+      LIMIT 150
+    `);
+
+    const tourPayments = tourBookings.map(b => {
+      let terms = {};
+      try { terms = JSON.parse(b.terms_snapshot || '{}'); } catch (_) {}
+      const totalINR = Math.round((b.total_amount_paise || 0) / 100);
+      const advancePaidINR = terms.advancePaidINR || Math.round(totalINR * 0.315);
+      return {
+        id: b.id,
+        reference: b.booking_reference,
+        category: b.service_category === 'vacation' ? 'Vacation Escape' : 'Tour Package',
+        customerName: b.guest_name || 'Traveler',
+        customerPhone: b.guest_phone || '',
+        partnerName: b.vendor_name || 'Verified Partner',
+        destination: b.destination || 'India',
+        totalINR,
+        paidINR: advancePaidINR,
+        paymentReference: b.payment_reference || 'escrow_settled',
+        status: b.status,
+        createdAt: b.confirmed_at || b.created_at
+      };
+    });
+
+    const completedCabs = this.db.query(`
+      SELECT id, ride_reference, customer_name, customer_phone, driver_name,
+             pickup_address, destination_address, distance_km, estimated_fare_inr, status, completed_at, created_at
+      FROM cab_rides
+      WHERE status = 'completed'
+      ORDER BY created_at DESC
+      LIMIT 100
+    `).map(r => ({
+      id: r.id,
+      reference: r.ride_reference,
+      category: 'Cab Ride',
+      customerName: r.customer_name,
+      customerPhone: r.customer_phone,
+      partnerName: r.driver_name || 'Assigned Driver',
+      destination: `${r.pickup_address} -> ${r.destination_address} (${r.distance_km} km)`,
+      totalINR: r.estimated_fare_inr,
+      paidINR: r.estimated_fare_inr,
+      paymentReference: 'cab_completed_fare',
+      status: 'settled',
+      createdAt: r.completed_at || r.created_at
+    }));
+
+    return [...tourPayments, ...completedCabs].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+
+  // System Settings (Driver Cancellation Limit, Cab Rate, Dispatch Settings)
+  getSystemSettings(actorContext) {
+    this.assertAdmin(actorContext);
+    const rows = this.db.query('SELECT key, value, description, updated_at FROM system_settings ORDER BY key ASC');
+    return rows.map(r => {
+      let val = r.value;
+      try { val = JSON.parse(r.value); } catch (_) {}
+      return { key: r.key, value: val, description: r.description, updatedAt: r.updated_at };
+    });
+  }
+
+  updateSystemSetting({ key, value, actorContext }) {
+    this.assertAdmin(actorContext);
+    const cleanKey = String(key || '').trim();
+    const allowedKeys = new Set([
+      'driver_cancellation_limit',
+      'cab_rate_per_km_inr',
+      'dispatch.first_batch_size',
+      'dispatch.max_properties_contacted',
+      'dispatch.vendor_response_deadline_hours',
+      'booking.inventory_hold_minutes',
+      'policy.default_commission_bps'
+    ]);
+    if (!allowedKeys.has(cleanKey)) {
+      throw new Error(`Setting "${cleanKey}" is not configurable`);
+    }
+    const numVal = Number(value);
+    if (!Number.isFinite(numVal) || numVal <= 0) {
+      throw new Error(`Setting "${cleanKey}" must be a positive number`);
+    }
+    const cleanStr = String(Math.floor(numVal));
+    this.db.execute(`
+      INSERT INTO system_settings (key, value, description, updated_at)
+      VALUES (?, ?, ?, datetime('now'))
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+    `, [cleanKey, JSON.stringify(cleanStr), `Updated by admin`]);
+
+    this.db.logAudit({
+      actorId: actorContext.user?.id,
+      actorRole: 'admin',
+      action: 'settings.update',
+      entityType: 'system_setting',
+      entityId: cleanKey,
+      afterState: { key: cleanKey, value: cleanStr }
+    });
+
+    return { key: cleanKey, value: cleanStr };
+  }
+
+  // Unified Executive Overview & Reports
+  getUnifiedOverview(actorContext) {
+    this.assertAdmin(actorContext);
+    const baseMetrics = this.getOperationalMetrics(actorContext);
+    const cabTotal = this.db.queryOne('SELECT COUNT(*) as c FROM cab_rides').c;
+    const cabActive = this.db.queryOne("SELECT COUNT(*) as c FROM cab_rides WHERE status IN ('requested', 'accepted', 'navigating_to_pickup', 'arrived_at_pickup', 'in_progress', 'navigating_to_destination')").c;
+    const cabCompleted = this.db.queryOne("SELECT COUNT(*) as c FROM cab_rides WHERE status = 'completed'").c;
+    const cabCancelled = this.db.queryOne("SELECT COUNT(*) as c FROM cab_rides WHERE status LIKE 'cancelled%'").c;
+    const cabRevenueINR = this.db.queryOne("SELECT COALESCE(SUM(estimated_fare_inr), 0) as s FROM cab_rides WHERE status = 'completed'").s;
+
+    const travelTotal = this.db.queryOne('SELECT COUNT(*) as c FROM travel_bookings').c;
+    const travelActive = this.db.queryOne("SELECT COUNT(*) as c FROM travel_bookings WHERE status IN ('requested', 'assigned', 'confirmed', 'in_progress')").c;
+    const vacReqTotal = this.db.queryOne("SELECT COUNT(*) as c FROM hotel_booking_requests WHERE service_category = 'vacation'").c;
+    let vacPkgTotal = 0;
+    try { vacPkgTotal = this.db.queryOne('SELECT COUNT(*) as c FROM vacation_bookings').c; } catch (_) {}
+    const vacationTotal = vacReqTotal + vacPkgTotal;
+
+    const driversOnline = this.db.queryOne("SELECT COUNT(*) as c FROM vendor_accounts WHERE LOWER(TRIM(status)) = 'active' AND COALESCE(is_driver_online, 1) = 1").c;
+    const driversBlockedCancel = this.db.queryOne("SELECT COUNT(*) as c FROM vendor_accounts WHERE COALESCE(driver_cancel_blocked, 0) = 1").c;
+    const customersCount = this.db.queryOne("SELECT COUNT(*) as c FROM user_profiles WHERE role = 'customer'").c;
+
+    return {
+      ...baseMetrics,
+      cabTotal,
+      cabActive,
+      cabCompleted,
+      cabCancelled,
+      cabRevenueINR,
+      travelTotal,
+      travelActive,
+      vacationTotal,
+      driversOnline,
+      driversBlockedCancel,
+      customersCount
+    };
   }
 }
 

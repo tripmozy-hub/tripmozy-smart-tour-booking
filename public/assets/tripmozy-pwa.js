@@ -6,11 +6,18 @@
 
   var INSTALLED_KEY = 'tm_pwa_installed_v2';
   var LEGACY_INSTALLED_KEY = 'tm_pwa_installed_v1';
+  var PROMPT_SHOWN_KEY = 'tm_pwa_prompt_shown_v1';
+  var INSTALLED_COOKIE = 'tm_pwa_installed';
+  var PROMPT_SHOWN_COOKIE = 'tm_pwa_prompt_shown';
   var LEGACY_SESSION_DISMISS_KEY = 'tm_pwa_dismissed_session';
   var LEGACY_DISMISS_KEY = 'tm_pwa_dismissed_until';
   var KNOWN_VERSION_KEY = 'tm_pwa_known_ver_v1';
   var RELOADED_VER_KEY = 'tm_pwa_reloaded_for_ver';
   var RUNNING_VER_KEY = 'tm_pwa_running_ver';
+  var WELCOME_PLAYED_SESSION_KEY = 'tm_pwa_welcome_played_v1';
+  var WELCOME_VIDEO_URL = '/assets/pwa-welcome.mp4';
+  var WELCOME_ASSET_URL = '/assets/pwa-welcome.gif';
+  var WELCOME_DURATION_MS = 5200;
   var SHOW_DELAY_MS = 650;
   var MIN_UPDATE_CHECK_MS = 15000;
   var PERIODIC_UPDATE_CHECK_MS = 120000;
@@ -48,12 +55,57 @@
   var lastUpdateCheckAt = 0;
   var reloadScheduled = false;
 
-  // Clean up legacy sticky dismiss/install flags so non-downloaded visitors always get prompted
-  try {
-    window.localStorage.removeItem(LEGACY_DISMISS_KEY);
-    window.localStorage.removeItem(LEGACY_INSTALLED_KEY);
-    window.sessionStorage.removeItem(LEGACY_SESSION_DISMISS_KEY);
-  } catch (_) {}
+  function getCookieValue(name) {
+    try {
+      var cookies = String(document.cookie || '').split(';');
+      for (var i = 0; i < cookies.length; i++) {
+        var part = cookies[i].trim();
+        if (part.indexOf(name + '=') === 0) {
+          return decodeURIComponent(part.slice(name.length + 1));
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function setPersistentCookie(name, value) {
+    try {
+      var secure = (window.location && window.location.protocol === 'https:') ? '; Secure' : '';
+      document.cookie = name + '=' + encodeURIComponent(String(value)) + '; path=/; max-age=315360000; SameSite=Lax' + secure;
+    } catch (_) {}
+  }
+
+  var PROMPT_DISMISSED_KEY = 'tm_pwa_prompt_dismissed_v2';
+  var PROMPT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+  function isPublicWebsitePage() {
+    try {
+      if (isStandaloneApp()) return false;
+      var search = String((window.location && window.location.search) || '');
+      if (/[?&](?:pwa-app|pwa)=1(?:&|$)/i.test(search)) return false;
+      var path = (window.location && window.location.pathname) ? String(window.location.pathname).toLowerCase() : '/';
+      if (/^\/(admin|captain-dashboard|partner-dashboard|vendor-login|track)(\/|\.html)?$/.test(path)) {
+        return false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function hasSeenInstallPrompt() {
+    try {
+      var ts = Number(window.localStorage.getItem(PROMPT_DISMISSED_KEY) || 0);
+      if (ts && (Date.now() - ts) < PROMPT_COOLDOWN_MS) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function markInstallPromptShown() {
+    try {
+      window.localStorage.setItem(PROMPT_DISMISSED_KEY, String(Date.now()));
+    } catch (_) {}
+  }
 
   try {
     currentRunningVersion = window.sessionStorage.getItem(RUNNING_VER_KEY) || null;
@@ -79,11 +131,26 @@
   function isInstalledOnDevice() {
     if (isStandaloneApp()) {
       try { window.localStorage.setItem(INSTALLED_KEY, '1'); } catch (_) {}
+      setPersistentCookie(INSTALLED_COOKIE, '1');
+      markInstallPromptShown();
       return true;
     }
     try {
-      if (window.localStorage.getItem(INSTALLED_KEY) === '1') return true;
+      if (
+        window.localStorage.getItem(INSTALLED_KEY) === '1' ||
+        window.localStorage.getItem(LEGACY_INSTALLED_KEY) === '1'
+      ) {
+        try { window.localStorage.setItem(INSTALLED_KEY, '1'); } catch (_) {}
+        if (getCookieValue(INSTALLED_COOKIE) !== '1') {
+          setPersistentCookie(INSTALLED_COOKIE, '1');
+        }
+        return true;
+      }
     } catch (_) {}
+    if (getCookieValue(INSTALLED_COOKIE) === '1') {
+      try { window.localStorage.setItem(INSTALLED_KEY, '1'); } catch (_) {}
+      return true;
+    }
     return false;
   }
 
@@ -100,6 +167,8 @@
     try {
       window.localStorage.setItem(INSTALLED_KEY, '1');
     } catch (_) {}
+    setPersistentCookie(INSTALLED_COOKIE, '1');
+    markInstallPromptShown();
     var baseline = knownVer || currentRunningVersion;
     if (baseline) {
       ensureKnownVersionBaseline(baseline);
@@ -358,9 +427,14 @@
     if (isStandaloneApp()) return;
     e.preventDefault();
     deferredPrompt = e;
-    clearInstalledMark();
     syncButtonCopy();
-    if (!dismissedInPageView && document.body) {
+    if (
+      isPublicWebsitePage() &&
+      !dismissedInPageView &&
+      !isInstalledOnDevice() &&
+      !hasSeenInstallPrompt() &&
+      document.body
+    ) {
       renderPopup();
       showPopup();
     }
@@ -370,6 +444,8 @@
     deferredPrompt = null;
     markInstalled(currentRunningVersion);
     hidePopup();
+    var fab = document.getElementById('tmPwaFab');
+    if (fab) fab.style.display = 'none';
   });
 
   function injectStyles() {
@@ -377,11 +453,34 @@
     var style = document.createElement('style');
     style.id = 'tmPwaStyles';
     style.textContent = [
+      '#tmPwaFab {',
+      '  position: fixed;',
+      '  left: 16px;',
+      '  bottom: calc(18px + env(safe-area-inset-bottom, 0px));',
+      '  z-index: 9500;',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  gap: 8px;',
+      '  padding: 10px 16px;',
+      '  background: linear-gradient(135deg, #0D1B2A 0%, #1B365D 100%);',
+      '  color: #F7F5F0;',
+      '  border: 1px solid rgba(212, 168, 83, 0.55);',
+      '  border-radius: 999px;',
+      '  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
+      '  font-size: 13px;',
+      '  font-weight: 700;',
+      '  letter-spacing: 0.01em;',
+      '  cursor: pointer;',
+      '  box-shadow: 0 10px 26px rgba(13, 27, 42, 0.28);',
+      '  transition: transform 0.16s ease, box-shadow 0.16s ease;',
+      '}',
+      '#tmPwaFab:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(13, 27, 42, 0.36); }',
+      '#tmPwaFab svg { color: #F59E0B; flex-shrink: 0; }',
       '#tmPwaRoot {',
       '  position: fixed;',
-      '  left: 22px;',
-      '  bottom: calc(20px + env(safe-area-inset-bottom, 0px));',
-      '  z-index: 845;',
+      '  left: 12px;',
+      '  bottom: calc(16px + env(safe-area-inset-bottom, 0px));',
+      '  z-index: 9550;',
       '  width: min(352px, calc(100vw - 24px));',
       '  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
       '  color: #14171C;',
@@ -631,16 +730,46 @@
   function hidePopup() {
     if (!popupRoot) return;
     popupRoot.classList.remove('is-visible');
+    var fab = document.getElementById('tmPwaFab');
+    if (fab && isPublicWebsitePage()) {
+      fab.style.display = 'inline-flex';
+    }
   }
 
-  function showPopup() {
+  function showPopup(forceManual) {
     if (!document.body || isStandaloneApp()) return;
+    if (!forceManual) {
+      if (!isPublicWebsitePage() || isInstalledOnDevice() || hasSeenInstallPrompt()) return;
+    }
     if (!popupRoot) renderPopup();
     if (!popupRoot) return;
     if (document.getElementById('tmHelpRoot')) {
       document.body.classList.add('tm-has-help');
     }
     popupRoot.classList.add('is-visible');
+    var fab = document.getElementById('tmPwaFab');
+    if (fab) fab.style.display = 'none';
+    if (!forceManual) {
+      markInstallPromptShown();
+    }
+  }
+
+  function renderDownloadAppFab() {
+    if (!document.body || !isPublicWebsitePage()) return;
+    if (document.getElementById('tmPwaFab')) return;
+    injectStyles();
+    var fab = document.createElement('button');
+    fab.type = 'button';
+    fab.id = 'tmPwaFab';
+    fab.setAttribute('aria-label', 'Download TripMozy App');
+    fab.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>Download App</span>';
+    fab.addEventListener('click', function () {
+      window.tmShowInstallPopup();
+    });
+    document.body.appendChild(fab);
+    if (popupRoot && popupRoot.classList.contains('is-visible')) {
+      fab.style.display = 'none';
+    }
   }
 
   function renderPopup() {
@@ -701,6 +830,7 @@
 
     var dismissHandler = function () {
       dismissedInPageView = true;
+      markInstallPromptShown();
       hidePopup();
     };
 
@@ -720,6 +850,7 @@
                   markInstalled(currentRunningVersion);
                 } else {
                   dismissedInPageView = true;
+                  markInstallPromptShown();
                 }
                 hidePopup();
               })
@@ -743,18 +874,20 @@
   }
 
   function checkInstalledAndShow() {
-    if (dismissedInPageView || isInstalledOnDevice()) return;
+    if (!isPublicWebsitePage() || dismissedInPageView || isInstalledOnDevice() || hasSeenInstallPrompt()) return;
     if (navigator.getInstalledRelatedApps) {
       try {
         navigator.getInstalledRelatedApps().then(function (apps) {
-          if (Array.isArray(apps) && apps.length > 0 && !deferredPrompt) {
+          if (Array.isArray(apps) && apps.length > 0) {
             markInstalled(currentRunningVersion);
             hidePopup();
             return;
           }
+          if (!isPublicWebsitePage() || dismissedInPageView || isInstalledOnDevice() || hasSeenInstallPrompt()) return;
           renderPopup();
           showPopup();
         }).catch(function () {
+          if (!isPublicWebsitePage() || dismissedInPageView || isInstalledOnDevice() || hasSeenInstallPrompt()) return;
           renderPopup();
           showPopup();
         });
@@ -766,14 +899,125 @@
   }
 
   function schedulePopup() {
-    if (dismissedInPageView || isInstalledOnDevice()) return;
+    renderDownloadAppFab();
+    if (!isPublicWebsitePage() || dismissedInPageView || isInstalledOnDevice() || hasSeenInstallPrompt()) return;
     setTimeout(checkInstalledAndShow, SHOW_DELAY_MS);
+  }
+
+  function isWelcomePreviewRequested() {
+    try {
+      return /[?&]pwa-welcome=1(?:&|$)/.test(String(window.location && window.location.search ? window.location.search : ''));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function hasPlayedWelcomeThisSession() {
+    try {
+      return window.sessionStorage.getItem(WELCOME_PLAYED_SESSION_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function showPwaWelcomePage(forcePreview) {
+    if (!document.body) return;
+    if (document.getElementById('tmPwaWelcome')) return;
+    if (!forcePreview) {
+      if (!isStandaloneApp() || hasPlayedWelcomeThisSession()) return;
+      try { window.sessionStorage.setItem(WELCOME_PLAYED_SESSION_KEY, '1'); } catch (_) {}
+    }
+
+    if (!document.getElementById('tmPwaWelcomeStyle')) {
+      var ws = document.createElement('style');
+      ws.id = 'tmPwaWelcomeStyle';
+      ws.textContent = [
+        '#tmPwaWelcome{position:fixed;inset:0;z-index:2147483647;background:#000000;display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:1;transition:opacity .42s ease;}',
+        '#tmPwaWelcome.is-leaving{opacity:0;pointer-events:none;}',
+        '#tmPwaWelcomeVideo,#tmPwaWelcomeMedia{width:min(100vw,calc(100vh * 9 / 16));height:min(100vh,calc(100vw * 16 / 9));max-width:440px;max-height:782px;object-fit:contain;display:block;pointer-events:none;user-select:none;-webkit-user-select:none;}',
+        '#tmPwaWelcomeSkip{position:fixed;top:max(16px,env(safe-area-inset-top));right:16px;z-index:2;border:1px solid rgba(158,107,48,.45);background:rgba(20,23,28,.72);color:#F7F5F0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:12px;font-weight:600;letter-spacing:.04em;padding:7px 14px;border-radius:999px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}',
+        '#tmPwaWelcomeSkip:hover{background:rgba(20,23,28,.9);}'
+      ].join('');
+      (document.head || document.documentElement).appendChild(ws);
+    }
+
+    var overlay = document.createElement('div');
+    overlay.id = 'tmPwaWelcome';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-label', 'Welcome to TripMozy');
+    overlay.innerHTML = [
+      '<video id="tmPwaWelcomeVideo" src="' + WELCOME_VIDEO_URL + '" poster="' + WELCOME_ASSET_URL + '" autoplay muted playsinline preload="auto" aria-label="Welcome to TripMozy"></video>',
+      '<button type="button" id="tmPwaWelcomeSkip">Skip</button>'
+    ].join('');
+
+    document.body.appendChild(overlay);
+
+    var closed = false;
+    var playTimer = null;
+    var hardTimer = null;
+    var closeWelcome = function () {
+      if (closed) return;
+      closed = true;
+      if (playTimer) clearTimeout(playTimer);
+      if (hardTimer) clearTimeout(hardTimer);
+      overlay.classList.add('is-leaving');
+      setTimeout(function () {
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      }, 440);
+    };
+
+    var skipBtn = document.getElementById('tmPwaWelcomeSkip');
+    if (skipBtn) {
+      skipBtn.addEventListener('click', closeWelcome);
+    }
+
+    var vid = document.getElementById('tmPwaWelcomeVideo');
+    var startCountdown = function () {
+      if (playTimer || closed) return;
+      playTimer = setTimeout(closeWelcome, WELCOME_DURATION_MS);
+    };
+
+    if (vid) {
+      vid.muted = true;
+      vid.addEventListener('ended', closeWelcome, { once: true });
+      vid.addEventListener('loadeddata', startCountdown, { once: true });
+      vid.addEventListener('error', function () {
+        if (closed) return;
+        vid.outerHTML = '<img id="tmPwaWelcomeMedia" src="' + WELCOME_ASSET_URL + '" alt="Welcome to TripMozy">';
+        setTimeout(closeWelcome, 3000);
+      }, { once: true });
+      try {
+        var playProm = vid.play();
+        if (playProm && typeof playProm.catch === 'function') {
+          playProm.catch(function () { startCountdown(); });
+        }
+      } catch (_) {
+        startCountdown();
+      }
+      if (vid.readyState >= 2) startCountdown();
+    } else {
+      startCountdown();
+    }
+
+    hardTimer = setTimeout(closeWelcome, WELCOME_DURATION_MS + 2400);
+  }
+
+  function initWelcomeOnReady() {
+    if (isWelcomePreviewRequested()) {
+      showPwaWelcomePage(true);
+      return;
+    }
+    showPwaWelcomePage(false);
   }
 
   window.tmShowInstallPopup = function () {
     dismissedInPageView = false;
     renderPopup();
-    showPopup();
+    showPopup(true);
+  };
+
+  window.tmPlayPwaWelcome = function () {
+    showPwaWelcomePage(true);
   };
 
   window.tmCheckForAppUpdate = function () {
@@ -783,9 +1027,20 @@
   registerServiceWorker();
   checkForAppUpdate(true);
 
+  if (!window.TripMozyAnalytics && !document.querySelector('script[src*="tripmozy-analytics.js"]')) {
+    var anScript = document.createElement('script');
+    anScript.src = '/assets/tripmozy-analytics.js';
+    anScript.defer = true;
+    document.head.appendChild(anScript);
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', schedulePopup, { once: true });
+    document.addEventListener('DOMContentLoaded', function () {
+      initWelcomeOnReady();
+      schedulePopup();
+    }, { once: true });
   } else {
+    initWelcomeOnReady();
     schedulePopup();
   }
 })();

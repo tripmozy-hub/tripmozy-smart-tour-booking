@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Cab Service | TripMozy — Private Chauffeur &amp; Live Fare Dispatch</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0B2239">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --navy: #0B2239;
+      --navy-mid: #14395B;
+      --bg: #F3F5F9;
+      --surface: #FFFFFF;
+      --surface-soft: #F8FAFC;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --amber: #F59E0B;
+      --orange: #EA580C;
+      --gold: #9E6B30;
+      --emerald: #10B981;
+      --emerald-deep: #047857;
+      --emerald-soft: #ECFDF5;
+      --danger: #B91C1C;
+      --danger-soft: #FEF2F2;
+      --shadow: 0 12px 30px rgba(11, 34, 57, 0.09);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding-bottom: 78px;
+    }
+
+    /* TOP NAVIGATION BAR */
+    .topbar {
+      background: linear-gradient(135deg, var(--navy) 0%, #102D4B 100%);
+      color: #FFFFFF;
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 1200;
+      box-shadow: 0 4px 20px rgba(11, 34, 57, 0.24);
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .back-home-btn {
+      width: 34px; height: 34px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.18);
+      display: grid; place-items: center;
+      text-decoration: none;
+      font-size: 16px; font-weight: 700;
+      flex-shrink: 0;
+    }
+    .brand-link { text-decoration: none; color: #FFFFFF; display: flex; flex-direction: column; min-width: 0; }
+    .brand-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700; line-height: 1; }
+    .brand-title span { color: var(--amber); font-style: italic; }
+    .brand-sub { font-size: 10px; color: rgba(255,255,255,0.75); letter-spacing: 0.03em; margin-top: 2px; }
+
+    .rate-pill {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #FDE68A;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .top-nav-tabs { display: flex; align-items: center; gap: 6px; }
+    .top-tab-btn {
+      background: rgba(255,255,255,0.1);
+      color: #F8FAFC;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .top-tab-btn.is-active { background: var(--amber); color: var(--navy); border-color: var(--amber); }
+    @media (max-width: 720px) {
+      .top-nav-tabs { display: none; }
+    }
+
+    /* MAIN SPLIT SHELL */
+    .cab-shell {
+      max-width: 1220px;
+      margin: 16px auto 0;
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .cab-shell {
+        grid-template-columns: 1fr;
+        margin-top: 10px;
+        gap: 14px;
+      }
+    }
+
+    .left-drawer {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .cab-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .cab-view { display: none; animation: fadeInUp 0.2s ease; }
+    .cab-view.is-active { display: block; }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* CAB HERO BANNER */
+    .cab-hero {
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--navy) 0%, #19426B 100%);
+      color: #FFFFFF;
+      padding: 18px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 24px rgba(11, 34, 57, 0.2);
+    }
+    .cab-hero-copy { position: relative; z-index: 2; max-width: 62%; }
+    .cab-hero-kicker {
+      display: inline-block;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #FCD34D;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .cab-hero-h1 {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+    .cab-hero-sub { font-size: 12px; color: rgba(255,255,255,0.85); }
+    .cab-hero-rate {
+      margin-top: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, var(--amber) 0%, var(--orange) 100%);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35);
+    }
+    .cab-hero-img {
+      width: 118px;
+      height: 88px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 2px solid rgba(255,255,255,0.22);
+      flex-shrink: 0;
+    }
+
+    /* STATUS ALERT */
+    .status-banner {
+      display: none;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .status-banner.is-visible { display: block; }
+    .status-banner.is-error { background: var(--danger-soft); color: var(--danger); border: 1px solid #FECACA; }
+    .status-banner.is-ok { background: var(--emerald-soft); color: var(--emerald-deep); border: 1px solid #A7F3D0; }
+
+    /* OLA-STYLE INPUT STACK WITH SWAP BUTTON */
+    .route-inputs-box {
+      position: relative;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .route-field { position: relative; padding: 6px 38px 6px 26px; }
+    .route-field + .route-field {
+      border-top: 1px dashed #CBD5E1;
+      margin-top: 4px;
+      padding-top: 10px;
+    }
+    .route-dot {
+      position: absolute;
+      left: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .route-dot.pickup { background: var(--emerald); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18); }
+    .route-dot.dest { background: #EF4444; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.18); }
+    .route-lbl { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .cab-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      font-family: inherit;
+      outline: none;
+      padding: 3px 0;
+    }
+    .cab-input::placeholder { color: #94A3B8; font-weight: 500; }
+
+    .swap-btn {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+      color: var(--navy);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      font-weight: 800;
+      z-index: 4;
+      transition: transform 0.2s ease;
+    }
+    .swap-btn:hover { transform: translateY(-50%) rotate(180deg); }
+
+    .ac-list {
+      position: absolute;
+      left: 0; right: 0; top: 100%;
+      margin-top: 6px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+      z-index: 1500;
+      max-height: 220px;
+      overflow-y: auto;
+      display: none;
+    }
+    .ac-list.is-open { display: block; }
+    .ac-item {
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--ink);
+      cursor: pointer;
+      border-bottom: 1px solid #F1F5F9;
+    }
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:hover { background: #F8FAFC; }
+
+    /* QUICK ACTION TILES (Current Location / Select Map / Recent Places / My Rides) */
+    .qa-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 14px 0 6px;
+    }
+    .qa-tile {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      color: var(--navy);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .qa-tile:hover, .qa-tile.is-active {
+      background: #EEF4FA;
+      border-color: var(--navy-mid);
+    }
+    .qa-icon {
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      display: grid; place-items: center;
+      color: var(--navy);
+    }
+    .qa-tile-label { font-size: 10.5px; font-weight: 700; text-align: center; line-height: 1.2; }
+
+    /* BUTTONS */
+    .btn-navy {
+      width: 100%;
+      background: linear-gradient(135deg, var(--navy) 0%, #153D63 100%);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 14.5px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 18px rgba(11, 34, 57, 0.22);
+    }
+    .btn-navy:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-amber {
+      width: 100%;
+      background: linear-gradient(135deg, var(--amber) 0%, var(--orange) 100%);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.28);
+    }
+    .btn-amber:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-outline {
+      width: 100%;
+      background: #FFFFFF;
+      color: var(--navy);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+
+    .btn-danger-outline {
+      width: 100%;
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #FECACA;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    /* RECENT DESTINATIONS */
+    .recent-wrap { margin-top: 14px; }
+    .sec-mini-title { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+    .recent-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      margin-bottom: 7px;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      font-family: inherit;
+    }
+    .recent-item:hover { background: #EEF2F7; }
+
+    /* ROUTE & FARE PREVIEW SCREEN */
+    .view-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .back-circle {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--navy);
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .view-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700; color: var(--navy); line-height: 1.1; }
+
+    .metrics-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .metric-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .metric-lbl { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .metric-val { font-size: 20px; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
+    .metric-sub { font-size: 11px; color: var(--muted); }
+
+    .vehicle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .veh-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 11px;
+      cursor: pointer;
+      background: var(--surface-soft);
+      transition: all 0.15s;
+    }
+    .veh-card.is-selected {
+      border-color: var(--navy);
+      background: #FFFFFF;
+      box-shadow: 0 6px 14px rgba(11, 34, 57, 0.1);
+    }
+    .veh-name { font-size: 13px; font-weight: 800; color: var(--navy); }
+    .veh-sub { font-size: 11px; color: var(--muted); }
+
+    .passenger-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    @media (max-width: 520px) { .passenger-grid { grid-template-columns: 1fr; } }
+    .solid-input-wrap label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
+    .solid-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-family: inherit;
+      background: var(--surface-soft);
+      color: var(--ink);
+    }
+    .solid-input:focus { outline: none; border-color: var(--navy); background: #FFFFFF; }
+
+    /* REQUEST SENT / DRIVER MATCHING PULSE */
+    .pulse-check {
+      width: 62px; height: 62px;
+      border-radius: 50%;
+      background: var(--emerald);
+      color: #FFFFFF;
+      display: grid; place-items: center;
+      margin: 4px auto 12px;
+      font-size: 30px;
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5);
+      animation: pulseRing 1.8s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+      70% { box-shadow: 0 0 0 16px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .countdown-pill {
+      background: #FEF3C7;
+      border: 1px solid #FDE68A;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      margin: 12px 0;
+    }
+    .countdown-time { font-size: 22px; font-weight: 800; color: #B45309; font-variant-numeric: tabular-nums; }
+
+    /* DRIVER ACCEPTED & LIVE TRACKING TIMELINE */
+    .driver-hero-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .drv-avatar {
+      width: 50px; height: 50px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--navy) 0%, #1F517D 100%);
+      color: #FFFFFF;
+      display: grid; place-items: center;
+      font-size: 20px; font-weight: 800;
+      flex-shrink: 0;
+    }
+    .drv-actions { display: flex; gap: 8px; }
+    .drv-icon-btn {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      color: var(--navy);
+      display: grid; place-items: center;
+      text-decoration: none;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .step-track {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      margin: 14px 0;
+    }
+    .step-node { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; }
+    .step-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #CBD5E1;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 0 0 1px #CBD5E1;
+    }
+    .step-node.is-done .step-dot { background: var(--emerald); box-shadow: 0 0 0 2px rgba(16,185,129,0.28); }
+    .step-node.is-current .step-dot { background: var(--navy); box-shadow: 0 0 0 4px rgba(11,34,57,0.22); }
+    .step-lbl { font-size: 9.5px; font-weight: 700; color: var(--muted); line-height: 1.15; }
+    .step-node.is-done .step-lbl, .step-node.is-current .step-lbl { color: var(--navy); }
+
+    /* RATING STARS */
+    .star-row { display: flex; justify-content: center; gap: 8px; margin: 10px 0; }
+    .star-btn {
+      background: none; border: none; font-size: 30px; cursor: pointer;
+      color: #CBD5E1; transition: transform 0.12s, color 0.12s;
+    }
+    .star-btn.is-lit { color: var(--amber); transform: scale(1.08); }
+
+    /* MY RIDES TABS & CARDS */
+    .rides-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .ride-tab {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: center;
+      flex: 0 1 auto;
+      font-family: inherit;
+    }
+    .ride-tab.is-active { background: var(--navy); color: #FFFFFF; border-color: var(--navy); }
+    .ride-hist-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+    .ride-status-pill {
+      font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--emerald-soft); color: var(--emerald-deep);
+    }
+    .ride-status-pill.is-cancel { background: var(--danger-soft); color: var(--danger); }
+    .ride-status-pill.is-ongoing { background: #FEF3C7; color: #B45309; }
+
+    /* RIGHT LIVE MAP PANEL */
+    .map-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      box-shadow: var(--shadow);
+      position: sticky;
+      top: 74px;
+    }
+    .map-mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .map-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--navy);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .chip-btn.is-active { background: var(--navy); color: #FFFFFF; border-color: var(--navy); }
+
+    #cabMap {
+      width: 100%;
+      height: 540px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #E2E8F0;
+      z-index: 1;
+    }
+    @media (max-width: 960px) {
+      .map-panel { position: static; }
+      #cabMap { height: 285px; }
+    }
+
+    /* INFO & FAQ ACCORDIONS */
+    .faq-item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      margin-bottom: 10px;
+      background: var(--surface-soft);
+    }
+    .faq-item summary { font-weight: 800; font-size: 13.5px; color: var(--navy); cursor: pointer; }
+    .faq-item p { font-size: 12.5px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+
+    /* MOBILE BOTTOM NAVIGATION */
+    .mobile-nav {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 1300;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: none;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 7px 4px calc(9px + env(safe-area-inset-bottom));
+    }
+    @media (max-width: 960px) { .mobile-nav { display: grid; } }
+    .mob-nav-btn {
+      background: none; border: none;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 10.5px; font-weight: 700; color: var(--muted);
+      cursor: pointer; font-family: inherit; text-decoration: none;
+    }
+    .mob-nav-btn.is-active { color: var(--orange); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <a href="/" class="back-home-btn" id="cabHomeLink" aria-label="Back to TripMozy Home">&larr;</a>
+      <a href="/" class="brand-link" id="cabBrandLink">
+        <div class="brand-title">Trip<span>Mozy</span> Cab</div>
+        <div class="brand-sub">Verified Chauffeur Dispatch</div>
+      </a>
+    </div>
+
+    <div class="rate-pill" id="cabRatePill">Flat ₹20 / Road Km</div>
+
+    <nav class="top-nav-tabs" aria-label="Cab Navigation">
+      <button type="button" class="top-tab-btn is-active" data-cab-nav="book">Book Cab</button>
+      <button type="button" class="top-tab-btn" data-cab-nav="rides">My Rides</button>
+      <button type="button" class="top-tab-btn" data-cab-nav="info">Cab Info &amp; FAQ</button>
+      <a href="/?pwa-app=1#my-trips" class="top-tab-btn" id="cabMyTripsLink" style="text-decoration:none;">My Trips</a>
+    </nav>
+  </header>
+
+  <main class="cab-shell">
+    <!-- LEFT INTERACTIVE BOOKING & TRACKING DRAWER -->
+    <div class="left-drawer">
+      <div class="cab-card">
+        <div id="cabAlert" class="status-banner"></div>
+
+        <!-- SCREEN 1: CAB SERVICE HOMEPAGE -->
+        <section class="cab-view is-active" id="viewHome">
+          <div class="cab-hero">
+            <div class="cab-hero-copy">
+              <span class="cab-hero-kicker">TripMozy Instant Cab</span>
+              <h1 class="cab-hero-h1">Cab Service</h1>
+              <p class="cab-hero-sub">Ride Smart. Travel Better.</p>
+              <div class="cab-hero-rate" id="heroRateBadge">&#8377;20 per KM</div>
+            </div>
+            <img class="cab-hero-img" src="/images/service-cab.jpg" alt="TripMozy Cab">
+          </div>
+
+          <div class="route-inputs-box">
+            <div class="route-field">
+              <span class="route-dot pickup"></span>
+              <label class="route-lbl" for="pickupInput">Pickup Location</label>
+              <input type="text" id="pickupInput" class="cab-input" placeholder="Enter pickup location" autocomplete="off">
+              <div class="ac-list" id="pickupAc"></div>
+            </div>
+            <button type="button" class="swap-btn" id="swapLocBtn" title="Swap Pickup and Destination" aria-label="Swap Pickup and Destination">&#8645;</button>
+            <div class="route-field">
+              <span class="route-dot dest"></span>
+              <label class="route-lbl" for="destInput">Destination</label>
+              <input type="text" id="destInput" class="cab-input" placeholder="Enter destination" autocomplete="off">
+              <div class="ac-list" id="destAc"></div>
+            </div>
+          </div>
+
+          <button type="button" class="btn-navy" id="calcRouteBtn">Search Ride &rarr;</button>
+
+          <div class="qa-grid">
+            <button type="button" class="qa-tile" id="useCurrentLocBtn">
+              <span class="qa-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+              </span>
+              <span class="qa-tile-label">Current Location</span>
+            </button>
+            <button type="button" class="qa-tile" id="qaSelectMapBtn">
+              <span class="qa-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              </span>
+              <span class="qa-tile-label">Select on Map</span>
+            </button>
+            <button type="button" class="qa-tile" id="qaRecentBtn">
+              <span class="qa-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+              </span>
+              <span class="qa-tile-label">Recent Places</span>
+            </button>
+            <button type="button" class="qa-tile" id="qaMyRidesBtn">
+              <span class="qa-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M5 11l2-5h10l2 5"/></svg>
+              </span>
+              <span class="qa-tile-label">My Rides</span>
+            </button>
+          </div>
+
+          <div class="recent-wrap" id="recentPlacesSection">
+            <div class="sec-mini-title">Recent Destinations</div>
+            <div id="recentPlacesList" style="font-size:12.5px;color:var(--muted);">No recent cab destinations saved yet. Search a location or tap the map to start.</div>
+          </div>
+        </section>
+
+        <!-- SCREEN 2: ROUTE & FARE UI (BOOK CAB) -->
+        <section class="cab-view" id="viewRoute">
+          <div class="view-bar">
+            <button type="button" class="back-circle" id="backFromRouteBtn" aria-label="Back to Cab Search">&larr;</button>
+            <div>
+              <div class="view-title">Book Cab</div>
+              <div style="font-size:11.5px;color:var(--muted);" id="routeSubtitleFormula">Real road distance calculation</div>
+            </div>
+          </div>
+
+          <div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px;font-size:13px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding-bottom:8px;border-bottom:1px dashed #CBD5E1;">
+              <div><span style="color:var(--emerald-deep);font-weight:800;">●</span> <strong>Pickup:</strong> <span id="sumPickupAddr">—</span></div>
+              <button type="button" id="editRoutePickupBtn" style="background:none;border:none;color:var(--navy);cursor:pointer;font-weight:700;font-size:12px;">Edit</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding-top:8px;">
+              <div><span style="color:#EF4444;font-weight:800;">●</span> <strong>Destination:</strong> <span id="sumDestAddr">—</span></div>
+              <button type="button" id="editRouteDestBtn" style="background:none;border:none;color:var(--navy);cursor:pointer;font-weight:700;font-size:12px;">Edit</button>
+            </div>
+          </div>
+
+          <div class="metrics-2">
+            <div class="metric-box">
+              <span class="metric-lbl">Actual Road Distance</span>
+              <span class="metric-val" id="dispDistance">— km</span>
+              <span class="metric-sub" id="dispDuration">Est. — min drive</span>
+            </div>
+            <div class="metric-box" style="background:#FFFBEB;border-color:#FDE68A;">
+              <span class="metric-lbl" style="color:#92400E;">Estimated Fare</span>
+              <span class="metric-val" style="color:#B45309;" id="dispFare">₹0</span>
+              <span class="metric-sub" id="dispFormula" style="color:#92400E;font-weight:700;">Road km × ₹20</span>
+            </div>
+          </div>
+
+          <div class="sec-mini-title" style="margin-top:8px;">Select Vehicle Category</div>
+          <div class="vehicle-grid" id="vehicleGrid">
+            <div class="veh-card is-selected" data-vehicle="Standard Cab">
+              <div class="veh-name">Mini / Standard</div>
+              <div class="veh-sub" data-veh-rate>₹20/km · Up to 4 guests</div>
+            </div>
+            <div class="veh-card" data-vehicle="AC Sedan">
+              <div class="veh-name">AC Sedan</div>
+              <div class="veh-sub" data-veh-rate>₹20/km · Dzire / Etios</div>
+            </div>
+            <div class="veh-card" data-vehicle="AC SUV">
+              <div class="veh-name">AC SUV</div>
+              <div class="veh-sub" data-veh-rate>₹20/km · Crysta / Ertiga</div>
+            </div>
+            <div class="veh-card" data-vehicle="Hill Specialist Cab">
+              <div class="veh-name">Hill Specialist</div>
+              <div class="veh-sub" data-veh-rate>₹20/km · Mountain driver</div>
+            </div>
+          </div>
+
+          <div class="passenger-grid">
+            <div class="solid-input-wrap">
+              <label for="custNameInput">Passenger Name *</label>
+              <input type="text" id="custNameInput" class="solid-input" placeholder="Your full name">
+            </div>
+            <div class="solid-input-wrap">
+              <label for="custPhoneInput">Mobile Number *</label>
+              <input type="tel" id="custPhoneInput" class="solid-input" placeholder="10-digit WhatsApp mobile">
+            </div>
+          </div>
+
+          <button type="button" class="btn-amber" id="bookRideBtn" disabled>Book Ride &rarr;</button>
+        </section>
+
+        <!-- SCREEN 3: BOOKING REQUEST SENT (WAITING FOR DRIVER ACCEPTANCE) -->
+        <section class="cab-view" id="viewRequested">
+          <div class="pulse-check">&#10003;</div>
+          <h2 style="text-align:center;font-family:'Cormorant Garamond',serif;font-size:26px;color:var(--navy);">Ride Request Sent!</h2>
+          <p style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:14px;">Waiting for online TripMozy drivers to accept...</p>
+
+          <div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:14px;padding:13px;font-size:13px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+              <span style="color:var(--muted);font-weight:600;">Ride ID</span>
+              <strong id="reqRideId" style="color:var(--navy);">TM-CAB-XXXX</strong>
+            </div>
+            <div style="margin-bottom:8px;">
+              <div style="font-size:11px;color:var(--muted);font-weight:700;">PICKUP</div>
+              <div id="reqPickup" style="font-weight:700;">—</div>
+            </div>
+            <div style="margin-bottom:8px;">
+              <div style="font-size:11px;color:var(--muted);font-weight:700;">DESTINATION</div>
+              <div id="reqDest" style="font-weight:700;">—</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px dashed #CBD5E1;">
+              <span id="reqDistLbl">— km</span>
+              <strong style="font-size:16px;color:var(--emerald-deep);" id="reqFareLbl">₹0</strong>
+            </div>
+          </div>
+
+          <div class="countdown-pill">
+            <div style="font-size:11.5px;color:#92400E;font-weight:700;">Request window countdown</div>
+            <div class="countdown-time" id="reqCountdown">05:00</div>
+          </div>
+
+          <div id="reqAuthHint" style="display:none;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:10px;font-size:12px;color:var(--danger);margin-bottom:10px;">
+            Sign in inside TripMozy App to receive live driver updates on your account. <a href="/?pwa-app=1" style="font-weight:800;color:var(--navy);">Sign In &rarr;</a>
+          </div>
+
+          <div style="display:grid;gap:8px;">
+            <button type="button" class="btn-outline" id="reqFocusMapBtn">View Live Map</button>
+            <button type="button" class="btn-danger-outline" id="reqCancelBtn">Cancel Ride Request</button>
+          </div>
+        </section>
+
+        <!-- SCREEN 4 & 5: DRIVER ACCEPTED & LIVE RIDE TRACKING -->
+        <section class="cab-view" id="viewTracking">
+          <div class="view-bar">
+            <button type="button" class="back-circle" id="backFromTrackingBtn" aria-label="View My Rides">&larr;</button>
+            <div>
+              <div class="view-title" id="trkHeadline">Live Ride Tracking</div>
+              <div style="font-size:11.5px;color:var(--muted);" id="trkRefBadge">Ride ID: TM-CAB-XXXX</div>
+            </div>
+          </div>
+
+          <div style="background:linear-gradient(135deg,var(--navy),#17456E);color:#fff;border-radius:14px;padding:12px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div style="font-size:11px;color:#FCD34D;font-weight:800;text-transform:uppercase;" id="trkLiveBannerTitle">Driver Accepted</div>
+              <div style="font-size:13.5px;font-weight:700;" id="trkLiveEtaTxt">Driver details confirmed · Real-time status synced</div>
+            </div>
+            <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,0.16);padding:5px 10px;border-radius:999px;" id="trkRideFareTag">₹0</span>
+          </div>
+
+          <div class="driver-hero-card">
+            <div style="display:flex;align-items:center;gap:11px;min-width:0;">
+              <div class="drv-avatar" id="trkDrvInitial">D</div>
+              <div style="min-width:0;">
+                <div style="font-size:15px;font-weight:800;color:var(--navy);" id="trkDrvName">Assigned Driver</div>
+                <div style="font-size:12px;color:#B45309;font-weight:700;" id="trkDrvRating">&#9733; 4.8</div>
+                <div style="font-size:12px;color:var(--muted);" id="trkDrvVehicle">Verified Cab</div>
+              </div>
+            </div>
+            <div class="drv-actions">
+              <a href="#" class="drv-icon-btn" id="trkCallBtn" title="Call Driver" aria-label="Call Driver">&#128222;</a>
+              <a href="#" class="drv-icon-btn" id="trkMsgBtn" target="_blank" rel="noopener" title="Message Driver" aria-label="Message Driver">&#128172;</a>
+            </div>
+          </div>
+
+          <div class="step-track" id="trkStepTrack">
+            <div class="step-node" data-step="accepted"><span class="step-dot"></span><span class="step-lbl">Driver Accepted</span></div>
+            <div class="step-node" data-step="navigating_to_pickup"><span class="step-dot"></span><span class="step-lbl">Going to Pickup</span></div>
+            <div class="step-node" data-step="arrived_at_pickup"><span class="step-dot"></span><span class="step-lbl">Driver Arrived</span></div>
+            <div class="step-node" data-step="in_progress"><span class="step-dot"></span><span class="step-lbl">Ride Started</span></div>
+            <div class="step-node" data-step="navigating_to_destination"><span class="step-dot"></span><span class="step-lbl">Reaching Dest.</span></div>
+            <div class="step-node" data-step="completed"><span class="step-dot"></span><span class="step-lbl">Ride Completed</span></div>
+          </div>
+
+          <div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:12px;padding:11px;font-size:12.5px;margin-bottom:12px;">
+            <div><strong>Route:</strong> <span id="trkRouteSummary">—</span></div>
+            <div style="color:var(--muted);margin-top:3px;" id="trkTelemetryMeta">Checking live driver GPS...</div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" class="btn-outline" id="trkShareBtn">Share Ride</button>
+            <button type="button" class="btn-danger-outline" id="trkCancelBtn">Cancel Ride</button>
+          </div>
+        </section>
+
+        <!-- SCREEN 6: RIDE COMPLETION & RECEIPT -->
+        <section class="cab-view" id="viewCompleted">
+          <div style="width:62px;height:62px;border-radius:50%;background:var(--emerald);color:#fff;display:grid;place-items:center;margin:4px auto 12px;font-size:30px;">&#10003;</div>
+          <h2 style="text-align:center;font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--navy);">Ride Completed!</h2>
+          <p style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:14px;">Thank you for traveling with TripMozy.</p>
+
+          <div style="background:var(--surface-soft);border:1.5px solid var(--border);border-radius:16px;padding:16px;text-align:center;margin-bottom:14px;">
+            <div style="font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;">Total Fare Paid</div>
+            <div style="font-size:34px;font-weight:800;color:var(--navy);line-height:1.15;margin:4px 0;" id="compTotalFare">₹0</div>
+            <div style="font-size:12px;color:var(--muted);font-weight:700;" id="compRideMeta">Ride ID: TM-CAB-XXXX · — km</div>
+          </div>
+
+          <button type="button" class="btn-outline" id="toggleReceiptBtn" style="margin-bottom:10px;">View Receipt</button>
+          <div id="receiptBox" style="display:none;background:#FFFBEB;border:1px dashed #D97706;border-radius:14px;padding:14px;font-size:12.5px;margin-bottom:14px;">
+            <div style="font-weight:800;color:var(--navy);margin-bottom:8px;">TripMozy Official Cab Receipt</div>
+            <div id="receiptBody" style="display:grid;gap:5px;"></div>
+          </div>
+
+          <div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:800;text-align:center;color:var(--navy);">Rate Your Driver (<span id="compDrvName">Driver</span>)</div>
+            <div class="star-row" id="compStarRow">
+              <button type="button" class="star-btn" data-star="1">&#9733;</button>
+              <button type="button" class="star-btn" data-star="2">&#9733;</button>
+              <button type="button" class="star-btn" data-star="3">&#9733;</button>
+              <button type="button" class="star-btn" data-star="4">&#9733;</button>
+              <button type="button" class="star-btn" data-star="5">&#9733;</button>
+            </div>
+            <textarea id="compFeedbackInput" class="solid-input" rows="2" placeholder="Optional feedback on ride safety &amp; punctuality..."></textarea>
+            <button type="button" class="btn-navy" id="submitRatingBtn" style="margin-top:8px;padding:10px;">Submit Rating</button>
+            <div id="ratingSavedMsg" style="display:none;text-align:center;font-size:12px;color:var(--emerald-deep);font-weight:700;margin-top:6px;">Rating saved! Thank you.</div>
+          </div>
+
+          <button type="button" class="btn-amber" id="compBackHomeBtn">Back to Home</button>
+        </section>
+
+        <!-- SCREEN 7: MY RIDES (CAB RIDE HISTORY) -->
+        <section class="cab-view" id="viewMyRides">
+          <div class="view-bar">
+            <button type="button" class="back-circle" id="backFromRidesBtn" aria-label="Back to Cab Home">&larr;</button>
+            <div>
+              <div class="view-title">My Rides</div>
+              <div style="font-size:11.5px;color:var(--muted);">Real-time Cab booking records</div>
+            </div>
+          </div>
+
+          <div class="rides-tabs" id="myRidesTabs">
+            <button type="button" class="ride-tab is-active" data-ride-filter="all">All</button>
+            <button type="button" class="ride-tab" data-ride-filter="ongoing">Ongoing</button>
+            <button type="button" class="ride-tab" data-ride-filter="completed">Completed</button>
+            <button type="button" class="ride-tab" data-ride-filter="cancelled">Cancelled</button>
+          </div>
+
+          <div id="myRidesList" style="font-size:13px;color:var(--muted);text-align:center;padding:16px 6px;">Loading your Cab rides...</div>
+        </section>
+
+        <!-- SCREEN 8: CAB SERVICE INFORMATION (PRICING / FAQS / SAFETY / SUPPORT) -->
+        <section class="cab-view" id="viewInfo">
+          <div class="view-bar">
+            <button type="button" class="back-circle" id="backFromInfoBtn" aria-label="Back to Cab Home">&larr;</button>
+            <div>
+              <div class="view-title">Cab Service Info</div>
+              <div style="font-size:11.5px;color:var(--muted);">Transparent pricing, safety &amp; 24/7 support</div>
+            </div>
+          </div>
+
+          <div class="cab-hero" style="margin-bottom:14px;">
+            <div class="cab-hero-copy">
+              <div class="cab-hero-h1" style="font-size:23px;">Ride with TripMozy</div>
+              <p class="cab-hero-sub">Safe · Reliable · Transparent Road Billing</p>
+              <div class="cab-hero-rate" id="infoRateBadge">&#8377;20 per KM</div>
+            </div>
+            <img class="cab-hero-img" src="/images/service-cab.jpg" alt="TripMozy Verified Fleet">
+          </div>
+
+          <details class="faq-item" open>
+            <summary>Pricing &amp; Road Distance Calculation</summary>
+            <p id="infoPricingCopy">Fares are calculated using real road distance (OSRM / Geoapify routing) multiplied by our configured flat rate (currently ₹20 per kilometer). Zero surge guesses and zero straight-line estimates.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Safety &amp; Verified Chauffeurs</summary>
+            <p>Every driver is onboarded through TripMozy Master Admin Console with license &amp; vehicle verification. Drivers face a strict 3-cancellation limit enforced server-side to protect customer reliability.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Cancellation Policy &amp; Refunds</summary>
+            <p>Customers may cancel pending, accepted, or arriving rides free of charge before pickup begins. Once a trip starts, contact Support for emergency route assistance or disputes.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How Driver Matching Works</summary>
+            <p>When you tap Book Ride, your request broadcasts instantly to all eligible online TripMozy Captains. First acceptance wins atomically on the server to prevent duplicate driver dispatch.</p>
+          </details>
+
+          <div style="background:var(--navy);color:#fff;border-radius:16px;padding:16px;text-align:center;margin-top:12px;">
+            <div style="font-size:14px;font-weight:800;">Need Urgent Cab Assistance?</div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.8);margin:4px 0 12px;">24/7 Dispatch Desk · +91 98765 43210</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <a href="tel:+919876543210" class="btn-amber" style="padding:10px;font-size:13px;text-decoration:none;">Call Support</a>
+              <a href="/booking" class="btn-outline" style="padding:10px;font-size:13px;">Help Center</a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- RIGHT INTERACTIVE LIVE MAP PANEL -->
+    <section class="map-panel" id="mapPanelWrap">
+      <div class="map-mode-bar">
+        <div class="map-chips">
+          <button type="button" class="chip-btn is-active" id="modePickupBtn">Tap map: Pickup</button>
+          <button type="button" class="chip-btn" id="modeDestBtn">Tap map: Destination</button>
+        </div>
+        <span id="coordReadout" style="font-size:11.5px;font-weight:700;color:var(--muted);">Ready · India Map</span>
+      </div>
+      <div id="cabMap"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--muted);flex-wrap:wrap;">
+        <span>Interactive OpenStreetMap route preview · Tap anywhere on map to set pin</span>
+        <span id="mapDistanceBadge" style="display:none;background:var(--navy);color:#fff;padding:3px 10px;border-radius:999px;font-weight:800;font-size:11.5px;"></span>
+      </div>
+    </section>
+  </main>
+
+  <!-- MOBILE / PWA BOTTOM TAB BAR -->
+  <nav class="mobile-nav" aria-label="Mobile Cab Navigation">
+    <a href="/" class="mob-nav-btn" id="mobHomeLink">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span>Home</span>
+    </a>
+    <button type="button" class="mob-nav-btn is-active" data-cab-nav="book">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M5 11l2-5h10l2 5"/></svg>
+      <span>Cab</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-cab-nav="rides">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+      <span>My Rides</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-cab-nav="info">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span>Cab Info</span>
+    </button>
+  </nav>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function () {
+      var qs = new URLSearchParams(window.location.search);
+      var isPwa = qs.get('pwa') === '1' || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      if (isPwa) {
+        var homeHref = '/?pwa-app=1';
+        document.getElementById('cabHomeLink').href = homeHref;
+        document.getElementById('cabBrandLink').href = homeHref;
+        document.getElementById('mobHomeLink').href = homeHref;
+        document.getElementById('cabMyTripsLink').href = '/?pwa-app=1#my-trips';
+      }
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function getCustomerAuthHeaders(extra) {
+        var headers = Object.assign({}, extra || {});
+        try {
+          var tok = window.sessionStorage.getItem('tm_customer_session_token') || window.localStorage.getItem('tm_customer_session_token');
+          if (tok) headers['Authorization'] = 'Bearer ' + tok;
+        } catch (_) {}
+        return headers;
+      }
+
+      var state = {
+        ratePerKmINR: 20,
+        mapMode: 'pickup',
+        pickup: null,
+        destination: null,
+        route: null,
+        vehicleType: 'Standard Cab',
+        activeRideId: qs.get('rideId') || null,
+        activeRide: null,
+        pollTimer: null,
+        countdownTimer: null,
+        myRidesFilter: 'all',
+        myRidesCache: [],
+        selectedStars: 5
+      };
+
+      var alertEl = document.getElementById('cabAlert');
+      function showAlert(msg, isError) {
+        alertEl.textContent = msg;
+        alertEl.className = 'status-banner is-visible ' + (isError ? 'is-error' : 'is-ok');
+      }
+      function clearAlert() {
+        alertEl.className = 'status-banner';
+        alertEl.textContent = '';
+      }
+
+      function setView(viewId) {
+        clearAlert();
+        document.querySelectorAll('.cab-view').forEach(function (v) {
+          v.classList.toggle('is-active', v.id === viewId);
+        });
+        var navGroup = (viewId === 'viewMyRides') ? 'rides' : (viewId === 'viewInfo' ? 'info' : 'book');
+        document.querySelectorAll('[data-cab-nav]').forEach(function (btn) {
+          btn.classList.toggle('is-active', btn.getAttribute('data-cab-nav') === navGroup);
+        });
+        if (map) { setTimeout(function () { map.invalidateSize(); }, 120); }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      document.querySelectorAll('[data-cab-nav]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var t = btn.getAttribute('data-cab-nav');
+          if (t === 'rides') { setView('viewMyRides'); loadMyRides(); }
+          else if (t === 'info') { setView('viewInfo'); }
+          else {
+            if (state.activeRide && ['requested'].includes(state.activeRide.status)) setView('viewRequested');
+            else if (state.activeRide && ['accepted','navigating_to_pickup','arrived_at_pickup','in_progress','navigating_to_destination'].includes(state.activeRide.status)) setView('viewTracking');
+            else if (state.route && document.getElementById('viewRoute').classList.contains('is-active')) setView('viewRoute');
+            else setView('viewHome');
+          }
+        });
+      });
+
+      // LEAFLET INTERACTIVE MAP
+      var map = null;
+      var pickupMarker = null;
+      var destMarker = null;
+      var driverMarker = null;
+      var routeLayer = null;
+
+      if (typeof L !== 'undefined') {
+        map = L.map('cabMap').setView([22.5726, 88.3639], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19
+        }).addTo(map);
+
+        map.on('click', async function (ev) {
+          var lat = ev.latlng.lat;
+          var lng = ev.latlng.lng;
+          var label = lat.toFixed(5) + ', ' + lng.toFixed(5);
+          try {
+            var res = await fetch('/api/cab/reverse-geocode?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng));
+            if (res.ok) {
+              var d = await res.json();
+              if (d.result && d.result.label) label = d.result.label;
+            }
+          } catch (_) {}
+
+          if (state.mapMode === 'pickup') {
+            setPickup({ label: label, lat: lat, lng: lng });
+            setMapMode('dest');
+          } else {
+            setDestination({ label: label, lat: lat, lng: lng });
+          }
+          if (state.pickup && state.destination) {
+            calculateRoute();
+          }
+        });
+      }
+
+      function syncMapMarkers() {
+        if (!map || typeof L === 'undefined') return;
+        if (state.pickup) {
+          if (pickupMarker) map.removeLayer(pickupMarker);
+          pickupMarker = L.circleMarker([state.pickup.lat, state.pickup.lng], {
+            radius: 10, color: '#047857', fillColor: '#10B981', fillOpacity: 0.95, weight: 3
+          }).addTo(map).bindPopup('Pickup: ' + esc(state.pickup.label));
+        }
+        if (state.destination) {
+          if (destMarker) map.removeLayer(destMarker);
+          destMarker = L.circleMarker([state.destination.lat, state.destination.lng], {
+            radius: 10, color: '#B91C1C', fillColor: '#EF4444', fillOpacity: 0.95, weight: 3
+          }).addTo(map).bindPopup('Destination: ' + esc(state.destination.label));
+        }
+        if (state.pickup && !state.destination) {
+          map.setView([state.pickup.lat, state.pickup.lng], 13);
+        }
+      }
+
+      function syncDriverMarker(ride) {
+        if (!map || typeof L === 'undefined') return;
+        if (driverMarker) { map.removeLayer(driverMarker); driverMarker = null; }
+        if (ride && typeof ride.driverLat === 'number' && typeof ride.driverLng === 'number') {
+          driverMarker = L.circleMarker([ride.driverLat, ride.driverLng], {
+            radius: 11, color: '#0B2239', fillColor: '#F59E0B', fillOpacity: 1, weight: 3
+          }).addTo(map).bindPopup('Driver: ' + esc(ride.driverName || 'Captain'));
+        }
+      }
+
+      function setMapMode(mode) {
+        state.mapMode = mode;
+        document.getElementById('modePickupBtn').classList.toggle('is-active', mode === 'pickup');
+        document.getElementById('modeDestBtn').classList.toggle('is-active', mode === 'dest');
+      }
+      document.getElementById('modePickupBtn').addEventListener('click', function () { setMapMode('pickup'); });
+      document.getElementById('modeDestBtn').addEventListener('click', function () { setMapMode('dest'); });
+
+      function saveRecentDestination(loc) {
+        if (!loc || !loc.label || typeof loc.lat !== 'number') return;
+        try {
+          var arr = JSON.parse(window.localStorage.getItem('tm_cab_recent_places') || '[]');
+          arr = arr.filter(function (x) { return x.label !== loc.label; });
+          arr.unshift({ label: loc.label, lat: loc.lat, lng: loc.lng });
+          window.localStorage.setItem('tm_cab_recent_places', JSON.stringify(arr.slice(0, 5)));
+          renderRecentPlaces();
+        } catch (_) {}
+      }
+
+      function renderRecentPlaces() {
+        var el = document.getElementById('recentPlacesList');
+        if (!el) return;
+        var arr = [];
+        try { arr = JSON.parse(window.localStorage.getItem('tm_cab_recent_places') || '[]'); } catch (_) {}
+        if (!arr.length) {
+          el.textContent = 'No recent cab destinations saved yet. Search a location or tap the map to start.';
+          return;
+        }
+        el.innerHTML = arr.map(function (item, idx) {
+          return '<button type="button" class="recent-item" data-rec-idx="' + idx + '"><span style="color:var(--orange);font-size:15px;">&#9679;</span><span style="font-size:12.5px;font-weight:700;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(item.label) + '</span></button>';
+        }).join('');
+        el.querySelectorAll('[data-rec-idx]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var item = arr[Number(btn.getAttribute('data-rec-idx'))];
+            if (!item) return;
+            setDestination(item);
+            if (state.pickup) calculateRoute();
+          });
+        });
+      }
+      renderRecentPlaces();
+
+      function setPickup(loc) {
+        state.pickup = loc;
+        state.route = null;
+        document.getElementById('pickupInput').value = loc.label;
+        document.getElementById('sumPickupAddr').textContent = loc.label;
+        updateBookBtnState();
+        syncMapMarkers();
+        updateCoordReadout();
+      }
+
+      function setDestination(loc) {
+        state.destination = loc;
+        state.route = null;
+        document.getElementById('destInput').value = loc.label;
+        document.getElementById('sumDestAddr').textContent = loc.label;
+        saveRecentDestination(loc);
+        updateBookBtnState();
+        syncMapMarkers();
+        updateCoordReadout();
+      }
+
+      function updateCoordReadout() {
+        var el = document.getElementById('coordReadout');
+        var pTxt = state.pickup ? ('P(' + state.pickup.lat.toFixed(3) + ',' + state.pickup.lng.toFixed(3) + ')') : 'P(—)';
+        var dTxt = state.destination ? ('D(' + state.destination.lat.toFixed(3) + ',' + state.destination.lng.toFixed(3) + ')') : 'D(—)';
+        el.textContent = pTxt + ' → ' + dTxt;
+      }
+
+      function updateBookBtnState() {
+        var btn = document.getElementById('bookRideBtn');
+        if (state.route && state.route.distanceKm > 0) {
+          btn.disabled = false;
+          btn.textContent = 'Book Ride · ₹' + Number(state.route.estimatedFareINR).toLocaleString('en-IN') + ' →';
+        } else {
+          btn.disabled = true;
+          btn.textContent = 'Calculate Route to Book Ride';
+        }
+      }
+
+      // SWAP PICKUP / DESTINATION
+      document.getElementById('swapLocBtn').addEventListener('click', function () {
+        var oldP = state.pickup;
+        var oldD = state.destination;
+        var oldPVal = document.getElementById('pickupInput').value;
+        var oldDVal = document.getElementById('destInput').value;
+        state.pickup = oldD;
+        state.destination = oldP;
+        state.route = null;
+        document.getElementById('pickupInput').value = oldDVal;
+        document.getElementById('destInput').value = oldPVal;
+        syncMapMarkers();
+        updateCoordReadout();
+        if (state.pickup && state.destination) calculateRoute();
+      });
+
+      // ADDRESS AUTOCOMPLETE
+      function setupAutocomplete(inputEl, listEl, onPick) {
+        var timer = null;
+        inputEl.addEventListener('input', function () {
+          var val = inputEl.value.trim();
+          if (timer) clearTimeout(timer);
+          if (val.length < 3) { listEl.classList.remove('is-open'); return; }
+          timer = setTimeout(async function () {
+            try {
+              var res = await fetch('/api/cab/geocode?q=' + encodeURIComponent(val));
+              var data = await res.json();
+              var results = Array.isArray(data.results) ? data.results : [];
+              if (!results.length) { listEl.classList.remove('is-open'); return; }
+              listEl.innerHTML = results.map(function (item, idx) {
+                return '<div class="ac-item" data-idx="' + idx + '">' + esc(item.label) + '</div>';
+              }).join('');
+              listEl.classList.add('is-open');
+              listEl.querySelectorAll('.ac-item').forEach(function (el) {
+                el.addEventListener('click', function () {
+                  var chosen = results[Number(el.getAttribute('data-idx'))];
+                  listEl.classList.remove('is-open');
+                  if (chosen) onPick(chosen);
+                });
+              });
+            } catch (_) { listEl.classList.remove('is-open'); }
+          }, 300);
+        });
+        document.addEventListener('click', function (e) {
+          if (!inputEl.contains(e.target) && !listEl.contains(e.target)) listEl.classList.remove('is-open');
+        });
+      }
+      setupAutocomplete(document.getElementById('pickupInput'), document.getElementById('pickupAc'), setPickup);
+      setupAutocomplete(document.getElementById('destInput'), document.getElementById('destAc'), setDestination);
+
+      // QUICK ACTIONS
+      document.getElementById('useCurrentLocBtn').addEventListener('click', function () {
+        if (!navigator.geolocation) {
+          showAlert('Geolocation is not supported on this browser.', true);
+          return;
+        }
+        clearAlert();
+        navigator.geolocation.getCurrentPosition(async function (pos) {
+          var lat = pos.coords.latitude;
+          var lng = pos.coords.longitude;
+          var label = 'Current Location (' + lat.toFixed(4) + ', ' + lng.toFixed(4) + ')';
+          try {
+            var res = await fetch('/api/cab/reverse-geocode?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng));
+            if (res.ok) {
+              var d = await res.json();
+              if (d.result && d.result.label) label = d.result.label;
+            }
+          } catch (_) {}
+          setPickup({ label: label, lat: lat, lng: lng });
+          showAlert('Current GPS pickup detected.', false);
+        }, function (err) {
+          showAlert('Unable to fetch GPS location: ' + err.message, true);
+        }, { enableHighAccuracy: true, timeout: 8000 });
+      });
+
+      document.getElementById('qaSelectMapBtn').addEventListener('click', function () {
+        setMapMode(state.pickup ? 'dest' : 'pickup');
+        document.getElementById('mapPanelWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      document.getElementById('qaRecentBtn').addEventListener('click', function () {
+        document.getElementById('recentPlacesSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      document.getElementById('qaMyRidesBtn').addEventListener('click', function () {
+        setView('viewMyRides');
+        loadMyRides();
+      });
+
+      // VEHICLE SELECTION
+      document.getElementById('vehicleGrid').querySelectorAll('.veh-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+          document.querySelectorAll('.veh-card').forEach(function (c) { c.classList.remove('is-selected'); });
+          card.classList.add('is-selected');
+          state.vehicleType = card.getAttribute('data-vehicle') || 'Standard Cab';
+        });
+      });
+
+      // ROUTE & FARE CALCULATION
+      async function calculateRoute() {
+        clearAlert();
+        if (!state.pickup) {
+          var pText = document.getElementById('pickupInput').value.trim();
+          if (pText.length >= 3) {
+            try {
+              var g1 = await fetch('/api/cab/geocode?q=' + encodeURIComponent(pText)).then(function (r) { return r.json(); });
+              if (g1.results && g1.results[0]) setPickup(g1.results[0]);
+            } catch (_) {}
+          }
+        }
+        if (!state.destination) {
+          var dText = document.getElementById('destInput').value.trim();
+          if (dText.length >= 3) {
+            try {
+              var g2 = await fetch('/api/cab/geocode?q=' + encodeURIComponent(dText)).then(function (r) { return r.json(); });
+              if (g2.results && g2.results[0]) setDestination(g2.results[0]);
+            } catch (_) {}
+          }
+        }
+        if (!state.pickup || !state.destination) {
+          showAlert('Please enter or tap map to set both Pickup and Destination.', true);
+          return;
+        }
+
+        var calcBtn = document.getElementById('calcRouteBtn');
+        calcBtn.disabled = true;
+        calcBtn.textContent = 'Calculating road route...';
+
+        try {
+          var res = await fetch('/api/cab/route', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              pickupLat: state.pickup.lat,
+              pickupLng: state.pickup.lng,
+              destinationLat: state.destination.lat,
+              destinationLng: state.destination.lng
+            })
+          });
+          var data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not compute road route');
+
+          state.route = data;
+          document.getElementById('sumPickupAddr').textContent = state.pickup.label;
+          document.getElementById('sumDestAddr').textContent = state.destination.label;
+          document.getElementById('dispDistance').textContent = data.distanceKm + ' km';
+          document.getElementById('dispDuration').textContent = 'Est. ' + data.durationMinutes + ' min drive';
+          document.getElementById('dispFormula').textContent = data.distanceKm + ' km × ₹' + data.ratePerKmINR;
+          document.getElementById('dispFare').textContent = '₹' + Number(data.estimatedFareINR).toLocaleString('en-IN');
+
+          var badge = document.getElementById('mapDistanceBadge');
+          badge.style.display = 'inline-block';
+          badge.textContent = data.distanceKm + ' km · ₹' + Number(data.estimatedFareINR).toLocaleString('en-IN');
+
+          updateBookBtnState();
+          setView('viewRoute');
+
+          if (map && typeof L !== 'undefined' && data.routeGeojson) {
+            if (routeLayer) map.removeLayer(routeLayer);
+            routeLayer = L.geoJSON(data.routeGeojson, {
+              style: { color: '#0B2239', weight: 5, opacity: 0.92 }
+            }).addTo(map);
+            map.fitBounds(routeLayer.getBounds(), { padding: [36, 36] });
+          }
+        } catch (err) {
+          showAlert(err.message, true);
+        } finally {
+          calcBtn.disabled = false;
+          calcBtn.textContent = 'Search Ride →';
+        }
+      }
+
+      document.getElementById('calcRouteBtn').addEventListener('click', calculateRoute);
+      document.getElementById('backFromRouteBtn').addEventListener('click', function () { setView('viewHome'); });
+      document.getElementById('editRoutePickupBtn').addEventListener('click', function () { setView('viewHome'); document.getElementById('pickupInput').focus(); });
+      document.getElementById('editRouteDestBtn').addEventListener('click', function () { setView('viewHome'); document.getElementById('destInput').focus(); });
+
+      // BOOK RIDE SUBMISSION
+      document.getElementById('bookRideBtn').addEventListener('click', async function () {
+        clearAlert();
+        var name = document.getElementById('custNameInput').value.trim();
+        var phone = document.getElementById('custPhoneInput').value.trim();
+        if (name.length < 2) { showAlert('Please enter passenger name.', true); return; }
+        if (phone.replace(/\D/g, '').length < 10) { showAlert('Please enter a valid 10-digit mobile number.', true); return; }
+        if (!state.pickup || !state.destination) { showAlert('Select pickup and destination first.', true); return; }
+
+        var btn = document.getElementById('bookRideBtn');
+        btn.disabled = true;
+        btn.textContent = 'Dispatching to Drivers...';
+
+        try {
+          var res = await fetch('/api/cab/rides', {
+            method: 'POST',
+            headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              customerName: name,
+              customerPhone: phone,
+              pickupAddress: state.pickup.label,
+              pickupLat: state.pickup.lat,
+              pickupLng: state.pickup.lng,
+              destinationAddress: state.destination.label,
+              destinationLat: state.destination.lat,
+              destinationLng: state.destination.lng,
+              vehicleType: state.vehicleType
+            })
+          });
+          var data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not create cab ride');
+
+          renderActiveRide(data.ride);
+          startPollingRide(data.ride.id);
+        } catch (err) {
+          showAlert(err.message, true);
+          updateBookBtnState();
+        }
+      });
+
+      function startRequestCountdown(expiresAtStr) {
+        if (state.countdownTimer) clearInterval(state.countdownTimer);
+        var el = document.getElementById('reqCountdown');
+        var targetMs = expiresAtStr ? new Date(expiresAtStr + (expiresAtStr.endsWith('Z') ? '' : 'Z')).getTime() : (Date.now() + 300000);
+        if (isNaN(targetMs)) targetMs = Date.now() + 300000;
+        var tick = function () {
+          var rem = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+          var m = String(Math.floor(rem / 60)).padStart(2, '0');
+          var s = String(rem % 60).padStart(2, '0');
+          if (el) el.textContent = m + ':' + s;
+          if (rem <= 0 && state.countdownTimer) clearInterval(state.countdownTimer);
+        };
+        tick();
+        state.countdownTimer = setInterval(tick, 1000);
+      }
+
+      var STEP_ORDER = ['accepted', 'navigating_to_pickup', 'arrived_at_pickup', 'in_progress', 'navigating_to_destination', 'completed'];
+      var STATUS_LABELS = {
+        accepted: 'Driver Accepted',
+        navigating_to_pickup: 'Driver Going to Pickup',
+        arrived_at_pickup: 'Driver Arrived at Pickup',
+        in_progress: 'Ride Started',
+        navigating_to_destination: 'Reaching Destination',
+        completed: 'Ride Completed'
+      };
+
+      function renderActiveRide(ride) {
+        if (!ride) return;
+        state.activeRide = ride;
+        state.activeRideId = ride.id;
+
+        if (ride.pickupLat && ride.pickupLng && ride.destinationLat && ride.destinationLng) {
+          state.pickup = { label: ride.pickupAddress, lat: ride.pickupLat, lng: ride.pickupLng };
+          state.destination = { label: ride.destinationAddress, lat: ride.destinationLat, lng: ride.destinationLng };
+          syncMapMarkers();
+          if (map && typeof L !== 'undefined' && ride.routeGeojson) {
+            if (routeLayer) map.removeLayer(routeLayer);
+            routeLayer = L.geoJSON(ride.routeGeojson, { style: { color: '#0B2239', weight: 5, opacity: 0.92 } }).addTo(map);
+            map.fitBounds(routeLayer.getBounds(), { padding: [36, 36] });
+          }
+        }
+        syncDriverMarker(ride);
+
+        if (ride.status === 'requested') {
+          document.getElementById('reqRideId').textContent = ride.rideReference || ride.id;
+          document.getElementById('reqPickup').textContent = ride.pickupAddress;
+          document.getElementById('reqDest').textContent = ride.destinationAddress;
+          document.getElementById('reqDistLbl').textContent = ride.distanceKm + ' km · ' + (ride.vehicleType || 'Cab');
+          document.getElementById('reqFareLbl').textContent = '₹' + Number(ride.estimatedFareINR || 0).toLocaleString('en-IN');
+          startRequestCountdown(ride.expiresAt);
+          setView('viewRequested');
+          return;
+        }
+
+        if (ride.status === 'completed') {
+          if (state.countdownTimer) clearInterval(state.countdownTimer);
+          document.getElementById('compTotalFare').textContent = '₹' + Number(ride.estimatedFareINR || 0).toLocaleString('en-IN');
+          document.getElementById('compRideMeta').textContent = 'Ride ID: ' + (ride.rideReference || ride.id) + ' · ' + ride.distanceKm + ' km · ' + (ride.durationMinutes || 0) + ' min';
+          document.getElementById('compDrvName').textContent = ride.driverName || 'TripMozy Captain';
+          document.getElementById('receiptBody').innerHTML = [
+            '<div><strong>Ride Reference:</strong> ' + esc(ride.rideReference) + '</div>',
+            '<div><strong>Pickup:</strong> ' + esc(ride.pickupAddress) + '</div>',
+            '<div><strong>Destination:</strong> ' + esc(ride.destinationAddress) + '</div>',
+            '<div><strong>Distance &amp; Rate:</strong> ' + esc(String(ride.distanceKm)) + ' km × ₹' + esc(String(ride.ratePerKmINR || state.ratePerKmINR)) + '/km</div>',
+            '<div><strong>Driver:</strong> ' + esc(ride.driverName || 'Verified Driver') + ' (' + esc(ride.vehicleInfo || 'Cab') + ')</div>',
+            '<div><strong>Total Charged:</strong> ₹' + Number(ride.estimatedFareINR || 0).toLocaleString('en-IN') + '</div>'
+          ].join('');
+          if (ride.customerRating) {
+            state.selectedStars = Number(ride.customerRating);
+            paintStars(state.selectedStars);
+            document.getElementById('compFeedbackInput').value = ride.customerFeedback || '';
+            document.getElementById('ratingSavedMsg').style.display = 'block';
+          }
+          setView('viewCompleted');
+          return;
+        }
+
+        if (ride.status.startsWith('cancelled')) {
+          if (state.countdownTimer) clearInterval(state.countdownTimer);
+          showAlert('Ride ' + (ride.rideReference || '') + ' was cancelled' + (ride.cancelReason ? ': ' + ride.cancelReason : '.'), true);
+          setView('viewMyRides');
+          loadMyRides();
+          return;
+        }
+
+        // ACTIVE TRACKING (Driver Accepted -> Reaching Destination)
+        if (state.countdownTimer) clearInterval(state.countdownTimer);
+        document.getElementById('trkRefBadge').textContent = 'Ride ID: ' + (ride.rideReference || ride.id);
+        document.getElementById('trkLiveBannerTitle').textContent = STATUS_LABELS[ride.status] || ride.status.replace(/_/g, ' ');
+        document.getElementById('trkRideFareTag').textContent = '₹' + Number(ride.estimatedFareINR || 0).toLocaleString('en-IN');
+
+        var drvNm = ride.driverName || 'TripMozy Captain';
+        document.getElementById('trkDrvInitial').textContent = drvNm.charAt(0).toUpperCase();
+        document.getElementById('trkDrvName').textContent = drvNm;
+        document.getElementById('trkDrvRating').innerHTML = '&#9733; ' + esc(String(ride.driverRating || 4.8)) + ' Verified Rating';
+        document.getElementById('trkDrvVehicle').textContent = ride.vehicleInfo || ride.vehicleType || 'Verified Cab';
+
+        var cleanPhone = String(ride.driverPhone || '').replace(/[^\d+]/g, '');
+        document.getElementById('trkCallBtn').href = cleanPhone ? ('tel:' + cleanPhone) : '#';
+        document.getElementById('trkMsgBtn').href = cleanPhone
+          ? ('https://wa.me/' + cleanPhone.replace(/\+/g, '') + '?text=' + encodeURIComponent('Hi ' + drvNm + ', regarding TripMozy Ride ' + (ride.rideReference || '')))
+          : '#';
+
+        document.getElementById('trkRouteSummary').textContent = ride.pickupAddress + ' → ' + ride.destinationAddress;
+
+        if (typeof ride.driverLat === 'number' && typeof ride.driverLng === 'number') {
+          var targetLat = (ride.status === 'in_progress' || ride.status === 'navigating_to_destination') ? ride.destinationLat : ride.pickupLat;
+          var targetLng = (ride.status === 'in_progress' || ride.status === 'navigating_to_destination') ? ride.destinationLng : ride.pickupLng;
+          var kmRem = haversineKm(ride.driverLat, ride.driverLng, targetLat, targetLng);
+          var minEta = Math.max(1, Math.round(kmRem * 2.5));
+          document.getElementById('trkLiveEtaTxt').textContent = 'ETA ~' + minEta + ' min (' + kmRem.toFixed(1) + ' km away)';
+          document.getElementById('trkTelemetryMeta').textContent = 'Live GPS synced (' + ride.driverLat.toFixed(4) + ', ' + ride.driverLng.toFixed(4) + ')';
+        } else {
+          document.getElementById('trkLiveEtaTxt').textContent = STATUS_LABELS[ride.status] || 'Ride Active';
+          document.getElementById('trkTelemetryMeta').textContent = 'Status synced with server · Waiting for driver GPS ping';
+        }
+
+        var idxNow = STEP_ORDER.indexOf(ride.status);
+        document.querySelectorAll('#trkStepTrack .step-node').forEach(function (node) {
+          var sIdx = STEP_ORDER.indexOf(node.getAttribute('data-step'));
+          node.classList.toggle('is-done', sIdx >= 0 && sIdx < idxNow);
+          node.classList.toggle('is-current', sIdx === idxNow);
+        });
+
+        var cancellable = ['requested', 'accepted', 'navigating_to_pickup', 'arrived_at_pickup'].includes(ride.status);
+        document.getElementById('trkCancelBtn').style.display = cancellable ? 'block' : 'none';
+        setView('viewTracking');
+      }
+
+      function haversineKm(lat1, lng1, lat2, lng2) {
+        var R = 6371;
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLng = (lng2 - lng1) * Math.PI / 180;
+        var a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function startPollingRide(rideId) {
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        state.pollTimer = setInterval(async function () {
+          try {
+            var res = await fetch('/api/cab/rides/' + encodeURIComponent(rideId), {
+              headers: getCustomerAuthHeaders(),
+              credentials: 'same-origin'
+            });
+            if (res.status === 401) {
+              document.getElementById('reqAuthHint').style.display = 'block';
+              return;
+            }
+            if (res.ok) {
+              var d = await res.json();
+              if (d.ride) {
+                renderActiveRide(d.ride);
+                if (d.ride.status === 'completed' || d.ride.status.startsWith('cancelled')) {
+                  clearInterval(state.pollTimer);
+                }
+              }
+            }
+          } catch (_) {}
+        }, 3000);
+      }
+
+      async function cancelActiveRide() {
+        if (!state.activeRideId) return;
+        var reason = window.prompt('Reason for cancelling ride:', 'Change of travel plan');
+        if (!reason) return;
+        try {
+          var res = await fetch('/api/cab/rides/' + encodeURIComponent(state.activeRideId) + '/cancel', {
+            method: 'POST',
+            headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
+            body: JSON.stringify({ reason: reason })
+          });
+          var d = await res.json();
+          if (!res.ok) throw new Error(d.error || 'Could not cancel ride');
+          renderActiveRide(d.ride);
+        } catch (err) {
+          showAlert(err.message, true);
+        }
+      }
+      document.getElementById('reqCancelBtn').addEventListener('click', cancelActiveRide);
+      document.getElementById('trkCancelBtn').addEventListener('click', cancelActiveRide);
+      document.getElementById('reqFocusMapBtn').addEventListener('click', function () {
+        document.getElementById('mapPanelWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      document.getElementById('trkShareBtn').addEventListener('click', function () {
+        if (!state.activeRide) return;
+        var txt = 'TripMozy Live Cab (' + state.activeRide.rideReference + '): ' +
+          state.activeRide.pickupAddress + ' -> ' + state.activeRide.destinationAddress +
+          (state.activeRide.driverName ? (' | Driver: ' + state.activeRide.driverName + ' (' + state.activeRide.vehicleInfo + ')') : '');
+        if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(function () {});
+        showAlert('Live ride details copied to share!', false);
+      });
+
+      // COMPLETION & RATING HANDLERS
+      function paintStars(n) {
+        document.querySelectorAll('#compStarRow .star-btn').forEach(function (b) {
+          b.classList.toggle('is-lit', Number(b.getAttribute('data-star')) <= n);
+        });
+      }
+      paintStars(5);
+      document.querySelectorAll('#compStarRow .star-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.selectedStars = Number(b.getAttribute('data-star'));
+          paintStars(state.selectedStars);
+        });
+      });
+
+      document.getElementById('toggleReceiptBtn').addEventListener('click', function () {
+        var box = document.getElementById('receiptBox');
+        box.style.display = box.style.display === 'none' ? 'block' : 'none';
+      });
+
+      document.getElementById('submitRatingBtn').addEventListener('click', async function () {
+        if (!state.activeRideId) return;
+        var btn = document.getElementById('submitRatingBtn');
+        btn.disabled = true; btn.textContent = 'Submitting...';
+        try {
+          var res = await fetch('/api/cab/rides/' + encodeURIComponent(state.activeRideId) + '/rate', {
+            method: 'POST',
+            headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              rating: state.selectedStars,
+              feedback: document.getElementById('compFeedbackInput').value.trim()
+            })
+          });
+          var d = await res.json();
+          if (!res.ok) throw new Error(d.error || 'Could not submit rating');
+          document.getElementById('ratingSavedMsg').style.display = 'block';
+        } catch (err) {
+          showAlert(err.message, true);
+        } finally {
+          btn.disabled = false; btn.textContent = 'Submit Rating';
+        }
+      });
+
+      document.getElementById('compBackHomeBtn').addEventListener('click', function () {
+        state.activeRide = null;
+        state.activeRideId = null;
+        setView('viewHome');
+      });
+
+      // MY RIDES HISTORY
+      function renderMyRides() {
+        var el = document.getElementById('myRidesList');
+        var list = state.myRidesCache.filter(function (r) {
+          if (state.myRidesFilter === 'all') return true;
+          if (state.myRidesFilter === 'completed') return r.status === 'completed';
+          if (state.myRidesFilter === 'cancelled') return String(r.status || '').startsWith('cancelled');
+          return !String(r.status || '').startsWith('cancelled') && r.status !== 'completed';
+        });
+        if (!list.length) {
+          el.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);">No cab rides found in this tab yet.</div>';
+          return;
+        }
+        el.innerHTML = list.map(function (r) {
+          var stClass = r.status === 'completed' ? '' : (String(r.status).startsWith('cancelled') ? 'is-cancel' : 'is-ongoing');
+          return [
+            '<div class="ride-hist-card">',
+            '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">',
+            '    <strong style="font-size:13px;color:var(--navy);">' + esc(r.rideReference || r.id) + '</strong>',
+            '    <span class="ride-status-pill ' + stClass + '">' + esc(String(r.status).replace(/_/g, ' ')) + '</span>',
+            '  </div>',
+            '  <div style="font-size:12.5px;font-weight:700;color:var(--ink);">' + esc(r.pickupAddress) + ' &rarr; ' + esc(r.destinationAddress) + '</div>',
+            '  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;">',
+            '    <span style="color:var(--muted);">' + esc(String(r.requestedAt || r.createdAt || '').slice(0, 16).replace('T', ' ')) + ' · <strong style="color:var(--navy);">₹' + Number(r.estimatedFareINR || 0).toLocaleString('en-IN') + '</strong></span>',
+            '    <button type="button" class="chip-btn" data-open-ride="' + esc(r.id) + '">View Details &rarr;</button>',
+            '  </div>',
+            '</div>'
+          ].join('');
+        }).join('');
+        el.querySelectorAll('[data-open-ride]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var found = state.myRidesCache.find(function (x) { return x.id === btn.getAttribute('data-open-ride'); });
+            if (found) {
+              renderActiveRide(found);
+              if (!found.status.startsWith('cancelled') && found.status !== 'completed') startPollingRide(found.id);
+            }
+          });
+        });
+      }
+
+      async function loadMyRides() {
+        var el = document.getElementById('myRidesList');
+        el.textContent = 'Loading your Cab rides...';
+        try {
+          var res = await fetch('/api/cab/rides', { headers: getCustomerAuthHeaders(), credentials: 'same-origin', cache: 'no-store' });
+          if (res.status === 401) {
+            el.innerHTML = '<div style="padding:18px;background:var(--surface-soft);border-radius:14px;border:1px solid var(--border);">Sign in inside TripMozy App to view your real-time Cab history.<br><br><a href="/?pwa-app=1" class="btn-navy" style="display:inline-flex;width:auto;padding:10px 18px;text-decoration:none;">Sign In to TripMozy</a></div>';
+            return;
+          }
+          var d = await res.json();
+          state.myRidesCache = Array.isArray(d.rides) ? d.rides : [];
+          renderMyRides();
+        } catch (_) {
+          el.textContent = 'Unable to load Cab history right now.';
+        }
+      }
+
+      document.getElementById('myRidesTabs').querySelectorAll('[data-ride-filter]').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          document.querySelectorAll('#myRidesTabs [data-ride-filter]').forEach(function (t) { t.classList.remove('is-active'); });
+          tab.classList.add('is-active');
+          state.myRidesFilter = tab.getAttribute('data-ride-filter') || 'all';
+          renderMyRides();
+        });
+      });
+
+      document.getElementById('backFromRidesBtn').addEventListener('click', function () { setView('viewHome'); });
+      document.getElementById('backFromTrackingBtn').addEventListener('click', function () { setView('viewMyRides'); loadMyRides(); });
+      document.getElementById('backFromInfoBtn').addEventListener('click', function () { setView('viewHome'); });
+
+      // LOAD CONFIGURED CAB PER-KM RATE & HYDRATE CUSTOMER PROFILE
+      fetch('/api/cab/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+        if (c && c.ratePerKmINR) {
+          state.ratePerKmINR = Number(c.ratePerKmINR);
+          document.getElementById('cabRatePill').textContent = 'Flat ₹' + state.ratePerKmINR + ' / Road Km';
+          document.getElementById('heroRateBadge').textContent = '₹' + state.ratePerKmINR + ' per KM';
+          document.getElementById('infoRateBadge').textContent = '₹' + state.ratePerKmINR + ' per KM';
+          document.getElementById('dispFormula').textContent = 'Road km × ₹' + state.ratePerKmINR;
+          document.getElementById('infoPricingCopy').textContent = 'Fares are calculated using real road distance (OSRM / Geoapify routing) multiplied by our configured flat rate (currently ₹' + state.ratePerKmINR + ' per kilometer). Zero surge guesses and zero straight-line estimates.';
+          document.querySelectorAll('[data-veh-rate]').forEach(function (el) {
+            el.textContent = el.textContent.replace(/₹\d+\/km/, '₹' + state.ratePerKmINR + '/km');
+          });
+        }
+      }).catch(function () {});
+
+      fetch('/api/auth/me', { headers: getCustomerAuthHeaders(), credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.authenticated && d.user) {
+            if (d.user.displayName && !document.getElementById('custNameInput').value) {
+              document.getElementById('custNameInput').value = d.user.displayName;
+            }
+            if (d.user.phone && !document.getElementById('custPhoneInput').value) {
+              document.getElementById('custPhoneInput').value = d.user.phone;
+            }
+          }
+        }).catch(function () {});
+
+      if (state.activeRideId) {
+        fetch('/api/cab/rides/' + encodeURIComponent(state.activeRideId), {
+          headers: getCustomerAuthHeaders(),
+          credentials: 'same-origin'
+        }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+          if (d && d.ride) {
+            renderActiveRide(d.ride);
+            if (!d.ride.status.startsWith('cancelled') && d.ride.status !== 'completed') {
+              startPollingRide(d.ride.id);
+            }
+          }
+        }).catch(function () {});
+      }
+    })();
+  </script>
+</body>
+</html>

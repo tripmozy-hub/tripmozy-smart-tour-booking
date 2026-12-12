@@ -1,4 +1,11 @@
 node_modules
 tests
+scratch
+output
+*.zip
 *.log
+.env
+.env.*
+!.env.example
+.vercel
 .system_generated

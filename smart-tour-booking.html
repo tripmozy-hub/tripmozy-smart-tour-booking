@@ -1217,7 +1217,7 @@
             </div>
             <div class="tour-modal-price-box">
               <div>
-                <div class="tour-modal-price-label">Estimated From</div>
+                <div class="tour-modal-price-label">Per Person</div>
                 <div id="modalPrice" class="tour-modal-price">&#8377;28,000</div>
               </div>
               <div class="tour-modal-advance-pill" id="modalAdvance">30% Adv: &#8377;8,400</div>
@@ -1264,6 +1264,8 @@
           </div>
           <div class="form-header-pill">Direct Concierge Dispatch</div>
         </div>
+
+        <div id="studioContextBanner" style="display:none; margin-bottom:20px; padding:12px 14px; background:var(--accent-tint); border:1px solid var(--accent-border); border-left:3px solid var(--accent); border-radius:var(--radius-sharp); font-size:13px; color:var(--ink); line-height:1.45;"></div>
 
         <form id="tourRequestForm">
 
@@ -1322,7 +1324,7 @@
             </div>
             <div class="form-group">
               <label>Tour Duration</label>
-              <input type="text" id="nightsDisplay" class="form-control" value="0 Nights" readonly style="background:var(--bg-paper); font-weight:600; font-family:var(--font-mono); font-size:13px;">
+              <input type="text" id="nightsDisplay" class="form-control" value="" placeholder="Select start &amp; end dates" readonly style="background:var(--bg-paper); font-weight:600; font-family:var(--font-mono); font-size:13px;">
             </div>
           </div>
 
@@ -1334,8 +1336,9 @@
           <div class="grid-3">
             <div class="form-group">
               <label for="numRooms">Rooms Required *</label>
-              <select id="numRooms" class="form-control">
-                <option value="1" selected>1 Room</option>
+              <select id="numRooms" class="form-control" required>
+                <option value="" selected disabled>Select rooms</option>
+                <option value="1">1 Room</option>
                 <option value="2">2 Rooms</option>
                 <option value="3">3 Rooms</option>
                 <option value="4">4 Rooms</option>
@@ -1343,10 +1346,11 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="numAdults">Adult Travelers (12+ yrs) *</label>
-              <select id="numAdults" class="form-control">
+              <label for="numAdults">Number of Persons (Adults 12+ yrs) *</label>
+              <select id="numAdults" class="form-control" required>
+                <option value="" selected disabled>Select adults</option>
                 <option value="1">1 Adult</option>
-                <option value="2" selected>2 Adults</option>
+                <option value="2">2 Adults</option>
                 <option value="3">3 Adults</option>
                 <option value="4">4 Adults</option>
                 <option value="5">5 Adults</option>
@@ -1356,7 +1360,8 @@
             <div class="form-group">
               <label for="numChildren">Child Travelers (0-11 yrs)</label>
               <select id="numChildren" class="form-control">
-                <option value="0" selected>0 Children</option>
+                <option value="" selected>Select children (optional)</option>
+                <option value="0">0 Children</option>
                 <option value="1">1 Child</option>
                 <option value="2">2 Children</option>
                 <option value="3">3+ Children</option>
@@ -1416,15 +1421,15 @@
           <label style="margin-bottom: 10px;">Must-Have Tour Inclusions:</label>
           <div class="facilities-grid">
             <div>
-              <input type="checkbox" id="fac_wifi" class="facility-checkbox" value="wifi" checked>
+              <input type="checkbox" id="fac_wifi" class="facility-checkbox" value="wifi">
               <label for="fac_wifi" class="facility-label"><span>Wi-Fi in Stays</span><span class="check-mark">&#10003;</span></label>
             </div>
             <div>
-              <input type="checkbox" id="fac_parking" class="facility-checkbox" value="parking" checked>
+              <input type="checkbox" id="fac_parking" class="facility-checkbox" value="parking">
               <label for="fac_parking" class="facility-label"><span>Dedicated Cab &amp; Transfers</span><span class="check-mark">&#10003;</span></label>
             </div>
             <div>
-              <input type="checkbox" id="fac_breakfast" class="facility-checkbox" value="breakfast" checked>
+              <input type="checkbox" id="fac_breakfast" class="facility-checkbox" value="breakfast">
               <label for="fac_breakfast" class="facility-label"><span>Daily Breakfast &amp; Meals</span><span class="check-mark">&#10003;</span></label>
             </div>
             <div>
@@ -1443,7 +1448,30 @@
 
           <div class="section-title">
             <span class="num">05</span>
-            <span>Lead Traveler Contact</span>
+            <span>Itinerary &amp; Custom Tour Plan</span>
+          </div>
+
+          <div style="background:var(--bg-paper); border:1px solid var(--hairline); border-radius:var(--radius); padding:16px 18px; margin-bottom:16px;">
+            <div style="font-size:13px; font-weight:700; color:var(--ink); margin-bottom:8px;">Do you already have a prepared itinerary?</div>
+            <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+              <label style="display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; cursor:pointer;">
+                <input type="radio" name="hasItinerary" id="hasItineraryNo" value="no" checked style="accent-color:var(--accent-dark);">
+                <span>No, design itinerary for me</span>
+              </label>
+              <label style="display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; cursor:pointer;">
+                <input type="radio" name="hasItinerary" id="hasItineraryYes" value="yes" style="accent-color:var(--accent-dark);">
+                <span>Yes, I have an itinerary / wishlist</span>
+              </label>
+            </div>
+            <div id="itineraryDetailsBox" style="display:none; margin-top:12px;">
+              <label for="itineraryText" style="margin-bottom:6px;">Paste Your Day-by-Day Itinerary or Places to Visit</label>
+              <textarea id="itineraryText" class="form-control" rows="4" placeholder="Day 1: Arrival &amp; hotel check-in&#10;Day 2: Local sightseeing &amp; temples&#10;Day 3: Excursion &amp; sunset point&#10;Day 4: Departure"></textarea>
+            </div>
+          </div>
+
+          <div class="section-title">
+            <span class="num">06</span>
+            <span>Lead Traveler &amp; Party Details</span>
           </div>
 
           <div id="guestContactNotice" style="margin-bottom:14px;padding:11px 14px;background:var(--accent-tint);border:1px solid var(--accent-border);border-radius:var(--radius-sharp);font-size:12.5px;color:var(--ink-secondary);line-height:1.5;display:none;">
@@ -1455,6 +1483,34 @@
               <label for="guestName">Lead Traveler Name *</label>
               <input type="text" id="guestName" class="form-control" placeholder="Full Name" autocomplete="off">
             </div>
+            <div class="form-group">
+              <label for="guestAge">Lead Traveler Age *</label>
+              <input type="number" id="guestAge" class="form-control" placeholder="e.g. 28" min="18" max="100">
+            </div>
+            <div class="form-group">
+              <label for="departureCity">Your City / Origin *</label>
+              <input type="text" id="departureCity" class="form-control" placeholder="e.g. Delhi, Mumbai, Kolkata">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="pickupAddress">Pickup Address (Optional / Recommended)</label>
+              <input type="text" id="pickupAddress" class="form-control" placeholder="e.g. Indira Gandhi Airport T3 / Home Address">
+            </div>
+            <div class="form-group">
+              <label for="bookingSlot">Preferred Booking Slot</label>
+              <select id="bookingSlot" class="form-control">
+                <option value="Flexible">Flexible / Any Time</option>
+                <option value="Morning (06:00 AM - 09:00 AM)">Morning (06:00 AM - 09:00 AM)</option>
+                <option value="Forenoon (09:00 AM - 12:00 PM)">Forenoon (09:00 AM - 12:00 PM)</option>
+                <option value="Afternoon (12:00 PM - 04:00 PM)">Afternoon (12:00 PM - 04:00 PM)</option>
+                <option value="Evening (04:00 PM - 08:00 PM)">Evening (04:00 PM - 08:00 PM)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
             <div class="form-group">
               <label for="guestEmail">Email Address *</label>
               <input type="email" id="guestEmail" class="form-control" placeholder="your.email@gmail.com" autocomplete="off">
@@ -1508,7 +1564,7 @@
         <h2 class="result-title">Tour Request Dispatched</h2>
         <div class="result-ref" id="resultRef">TM-REQ-20261029-XXXX</div>
         <p class="result-desc" id="resultMsg">
-          Verified local tour operators in your destination have been contacted. Quotes will arrive shortly.
+          Verified local tour operators in your destination have been contacted. Redirecting you to the TripMozy Payment Portal (30% advance or contact TripMozy for lower custom deposit).
         </p>
         <div class="action-links">
           <a href="#" id="viewOffersBtn" class="btn-primary-link">View Live Tour Offers</a>
@@ -1611,22 +1667,16 @@
 
     const today = new Date().toISOString().split('T')[0];
     checkInInput.min = today;
-
-    const defaultIn = new Date();
-    defaultIn.setDate(defaultIn.getDate() + 1);
-    const defaultOut = new Date();
-    defaultOut.setDate(defaultOut.getDate() + 4);
-
-    checkInInput.value = defaultIn.toISOString().split('T')[0];
-    checkOutInput.min = checkInInput.value;
-    checkOutInput.value = defaultOut.toISOString().split('T')[0];
+    checkInInput.value = '';
+    checkOutInput.min = today;
+    checkOutInput.value = '';
 
     function syncLiveDossier() {
       const destVal = (document.getElementById('destination').value || '').trim();
       const styleSel = document.getElementById('propertyType');
-      const adults = document.getElementById('numAdults').value || 2;
+      const adults = document.getElementById('numAdults').value || 0;
       const kids = parseInt(document.getElementById('numChildren').value || '0', 10);
-      const rooms = document.getElementById('numRooms').value || 1;
+      const rooms = document.getElementById('numRooms').value || 0;
       const total = parseInt(slider.value || '15000', 10);
       const advBase = Math.round(total * 0.30);
       const advTotal = Math.round(advBase * 1.05);
@@ -1635,9 +1685,13 @@
       const dEl = document.getElementById('liveBriefDest');
       if (dEl) dEl.textContent = destVal || 'Custom Destination';
       const durEl = document.getElementById('liveBriefDuration');
-      if (durEl) durEl.textContent = nightsDisplay.value;
+      if (durEl) durEl.textContent = nightsDisplay.value || 'Select Dates';
       const partyEl = document.getElementById('liveBriefParty');
-      if (partyEl) partyEl.textContent = `${adults} Adults${kids > 0 ? ' + ' + kids + ' Child' : ''} · ${rooms} Room${Number(rooms) > 1 ? 's' : ''}`;
+      if (partyEl) {
+        partyEl.textContent = (adults || rooms)
+          ? `${adults || 0} Adults${kids > 0 ? ' + ' + kids + ' Child' : ''} · ${rooms || 0} Room${Number(rooms) > 1 ? 's' : ''}`
+          : 'Not specified';
+      }
       const stEl = document.getElementById('liveBriefStyle');
       if (stEl && styleSel.selectedOptions[0]) stEl.textContent = styleSel.selectedOptions[0].textContent;
       const totEl = document.getElementById('liveBriefTotal');
@@ -1649,9 +1703,14 @@
     }
 
     function updateNights() {
+      if (!checkInInput.value || !checkOutInput.value) {
+        nightsDisplay.value = '';
+        syncLiveDossier();
+        return;
+      }
       const inDate = new Date(checkInInput.value);
       const outDate = new Date(checkOutInput.value);
-      if (checkInInput.value && checkOutInput.value && outDate > inDate) {
+      if (outDate > inDate) {
         const diffTime = Math.abs(outDate - inDate);
         const nights = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
         const days = nights + 1;
@@ -1695,6 +1754,95 @@
 
     updateNights();
     syncLiveDossier();
+
+    // Itinerary Yes/No Toggle
+    (function initItineraryToggle() {
+      const yesRadio = document.getElementById('hasItineraryYes');
+      const noRadio = document.getElementById('hasItineraryNo');
+      const box = document.getElementById('itineraryDetailsBox');
+      const txt = document.getElementById('itineraryText');
+      const syncBox = () => {
+        if (!box) return;
+        const isYes = Boolean(yesRadio && yesRadio.checked);
+        box.style.display = isYes ? 'block' : 'none';
+        if (isYes && txt) txt.focus();
+      };
+      if (yesRadio) yesRadio.addEventListener('change', syncBox);
+      if (noRadio) noRadio.addEventListener('change', syncBox);
+    })();
+
+    // Pre-fill Tour Registration Studio from URL query parameters (?destination=, ?nights=, ?budget=, ?theme=, ?service=, ?vehicle=)
+    (function applyQueryPrefill() {
+      try {
+        const qp = new URLSearchParams(window.location.search);
+        const qDest = (qp.get('destination') || '').trim();
+        const qNights = parseInt(qp.get('nights') || '0', 10);
+        const qBudget = parseInt(qp.get('budget') || '0', 10);
+        const qTheme = (qp.get('theme') || '').trim().toLowerCase();
+        const qService = (qp.get('service') || '').trim().toLowerCase();
+        const qVehicle = (qp.get('vehicle') || '').trim();
+
+        if (qDest) {
+          document.getElementById('destination').value = qDest;
+        }
+        if (qNights > 0 && qNights <= 30 && !checkInInput.value) {
+          const start = new Date();
+          start.setDate(start.getDate() + 2);
+          const end = new Date(start);
+          end.setDate(end.getDate() + qNights);
+          checkInInput.value = start.toISOString().split('T')[0];
+          checkOutInput.min = checkInInput.value;
+          checkOutInput.value = end.toISOString().split('T')[0];
+          updateNights();
+        }
+        if (qBudget >= 3000) {
+          setBudget(Math.min(150000, qBudget));
+        }
+        if (qTheme === 'vacation' || qTheme === 'escape') {
+          const propEl = document.getElementById('propertyType');
+          if (propEl) propEl.value = 'resort';
+          const bk = document.getElementById('fac_breakfast');
+          if (bk) bk.checked = true;
+        }
+        if (qService === 'cab') {
+          const rp = document.getElementById('roomPreference');
+          if (rp) rp.value = 'ac';
+          const rm = document.getElementById('numRooms');
+          if (rm && !rm.value) rm.value = '1';
+          const pk = document.getElementById('fac_parking');
+          if (pk) pk.checked = true;
+          if (qVehicle) {
+            const yesRadio = document.getElementById('hasItineraryYes');
+            const box = document.getElementById('itineraryDetailsBox');
+            const txt = document.getElementById('itineraryText');
+            if (yesRadio && box && txt && !txt.value) {
+              yesRadio.checked = true;
+              box.style.display = 'block';
+              txt.value = `Cab Service Requested: ${qVehicle}`;
+            }
+          }
+        }
+        const ctxBanner = document.getElementById('studioContextBanner');
+        if (ctxBanner && (qDest || qTheme || qService)) {
+          const escBanner = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          const safeDest = escBanner(qDest);
+          const safeVehicle = escBanner(qVehicle);
+          let label = '';
+          if (qService === 'cab') {
+            label = `<strong>Cab Service Registration${safeVehicle ? ' · ' + safeVehicle : ''}:</strong> Fill your destination, pickup city, duration, passengers &amp; contact number to go to the 30% advance payment portal.`;
+          } else if (qTheme === 'vacation' || qTheme === 'escape') {
+            label = `<strong>Vacation Escape${safeDest ? ' · ' + safeDest : ''}:</strong> Put your itinerary below if you already have one, or enter name, age, city, duration, persons &amp; contact number.`;
+          } else if (safeDest) {
+            label = `<strong>Selected Destination · ${safeDest}:</strong> Put your itinerary below if you already have one, or complete your traveler details to continue to payment.`;
+          }
+          if (label) {
+            ctxBanner.innerHTML = label;
+            ctxBanner.style.display = 'block';
+          }
+        }
+        syncLiveDossier();
+      } catch (_) {}
+    })();
 
     function showToast(msg) {
       const toast = document.getElementById('toast');
@@ -1892,7 +2040,7 @@
               <div class="tour-card-foot" onclick="event.stopPropagation()">
                 <div class="tour-card-pricing-row">
                   <div>
-                    <div class="tour-card-price-label">Estimated From</div>
+                    <div class="tour-card-price-label">Per Person</div>
                     <div class="tour-card-price">&#8377;${price.toLocaleString('en-IN')}</div>
                   </div>
                   <div class="tour-card-adv">30% Adv: &#8377;${advance.toLocaleString('en-IN')}</div>
@@ -2054,12 +2202,69 @@
       } catch (_) {}
     }
 
+    function isPwaAppMode() {
+      try {
+        if (window.navigator && window.navigator.standalone === true) return true;
+        if (window.matchMedia && (
+          window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches ||
+          window.matchMedia('(display-mode: minimal-ui)').matches
+        )) return true;
+        if (/[?&]pwa=1(?:&|$)/.test(window.location.search || '')) {
+          sessionStorage.setItem('tm_pwa_in_app', '1');
+          return true;
+        }
+        return sessionStorage.getItem('tm_pwa_in_app') === '1';
+      } catch (_) {
+        return false;
+      }
+    }
+    const IS_PWA_MODE = isPwaAppMode();
+
+    (function applyPwaStudioChrome() {
+      if (!IS_PWA_MODE) return;
+      let homeHref = '/';
+      try {
+        if (sessionStorage.getItem('tm_pwa_preview') === '1') homeHref = '/?pwa-app=1';
+      } catch (_) {}
+      const brandLink = document.querySelector('header .brand');
+      if (brandLink) brandLink.setAttribute('href', homeHref);
+      const ovLink = document.querySelector('header .nav-link[href="/"]');
+      if (ovLink) ovLink.setAttribute('href', homeHref);
+      const item = document.getElementById('authHeaderItem');
+      if (item) {
+        item.innerHTML = `<a href="${homeHref}" class="nav-cta" id="backToPwaAppBtn">&larr; Back to App</a>`;
+      }
+      const notice = document.getElementById('guestContactNotice');
+      if (notice) notice.style.display = 'none';
+      const hint = document.getElementById('authSubmitHint');
+      if (hint) hint.style.display = 'none';
+      const footerLogin = document.querySelector('footer a[href="/login"]');
+      if (footerLogin) footerLogin.style.display = 'none';
+      const footerOv = document.querySelector('footer a[href="/"]');
+      if (footerOv) footerOv.setAttribute('href', homeHref);
+    })();
+
+    function getCustomerToken() {
+      try {
+        return sessionStorage.getItem('tm_customer_session_token') || localStorage.getItem('tm_customer_session_token') || '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function clearCustomerAuthStorage() {
+      ['tm_customer_auth_ok', 'tm_customer_session_token', 'tm_customer_role', 'tm_customer_user'].forEach(k => {
+        try { sessionStorage.removeItem(k); } catch (_) {}
+        try { localStorage.removeItem(k); } catch (_) {}
+      });
+    }
+
     function isCustomerLoggedIn() {
       try {
-        const active = sessionStorage.getItem('tm_customer_auth_ok') === '1';
-        const token = sessionStorage.getItem('tm_customer_session_token');
-        const role = sessionStorage.getItem('tm_customer_role');
-        return Boolean(active && token && role === 'customer');
+        const sActive = sessionStorage.getItem('tm_customer_auth_ok') === '1' && sessionStorage.getItem('tm_customer_role') === 'customer';
+        const lActive = localStorage.getItem('tm_customer_auth_ok') === '1' && localStorage.getItem('tm_customer_role') === 'customer';
+        return Boolean(sActive || lActive);
       } catch (_) {
         return false;
       }
@@ -2068,10 +2273,10 @@
     function syncGuestContactRequirements(loggedIn) {
       ['guestName', 'guestEmail', 'guestPhone'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.required = Boolean(loggedIn);
+        if (el) el.required = IS_PWA_MODE ? true : Boolean(loggedIn);
       });
       const notice = document.getElementById('guestContactNotice');
-      if (notice) notice.style.display = loggedIn ? 'none' : 'block';
+      if (notice) notice.style.display = (IS_PWA_MODE || loggedIn) ? 'none' : 'block';
     }
 
     let latestSubmissionId = null;
@@ -2083,8 +2288,14 @@
       const btn = document.getElementById('submitBtn');
       const facilities = Array.from(document.querySelectorAll('.facility-checkbox:checked')).map(cb => cb.value);
 
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlCategory = (urlParams.get('serviceCategory') || urlParams.get('theme') || '').toLowerCase() === 'vacation' ? 'vacation' : 'tour';
+
       const payload = {
         destination: (document.getElementById('destination').value || '').trim(),
+        pickupAddress: (document.getElementById('pickupAddress')?.value || '').trim(),
+        bookingSlot: document.getElementById('bookingSlot')?.value || 'Flexible',
+        serviceCategory: urlCategory,
         propertyTypePreference: document.getElementById('propertyType').value,
         checkInDate: checkInInput.value,
         checkOutDate: checkOutInput.value,
@@ -2094,6 +2305,10 @@
         totalBudgetINR: parseInt(slider.value) || 15000,
         roomPreference: document.getElementById('roomPreference').value,
         requiredFacilities: facilities,
+        hasItinerary: Boolean(document.getElementById('hasItineraryYes')?.checked),
+        itineraryText: (document.getElementById('itineraryText')?.value || '').trim(),
+        guestAge: (document.getElementById('guestAge')?.value || '').trim(),
+        departureCity: (document.getElementById('departureCity')?.value || '').trim(),
         guestName: (document.getElementById('guestName').value || '').trim(),
         guestEmail: (document.getElementById('guestEmail').value || '').trim(),
         guestPhone: (document.getElementById('guestPhone').value || '').trim(),
@@ -2107,13 +2322,19 @@
         return;
       }
 
+      if (payload.hasItinerary && (!payload.itineraryText || payload.itineraryText.length < 5)) {
+        showToast('Please enter your itinerary or places to visit');
+        document.getElementById('itineraryText')?.focus();
+        return;
+      }
+
       if (!payload.termsAccepted) {
         showToast('Please accept the TripMozy Booking Terms first');
         document.getElementById('termsAccept').focus();
         return;
       }
 
-      if (!isCustomerLoggedIn()) {
+      if (!IS_PWA_MODE && !isCustomerLoggedIn()) {
         try {
           localStorage.setItem('tm_pending_tour_request', JSON.stringify({ ...payload, savedAt: Date.now() }));
         } catch (_) {}
@@ -2132,6 +2353,19 @@
         document.getElementById('guestName').focus();
         return;
       }
+      if (!payload.hasItinerary) {
+        const ageNum = parseInt(payload.guestAge, 10);
+        if (!Number.isFinite(ageNum) || ageNum < 18 || ageNum > 100) {
+          showToast('Please enter traveler age (18-100)');
+          document.getElementById('guestAge')?.focus();
+          return;
+        }
+        if (!payload.departureCity || payload.departureCity.length < 2) {
+          showToast('Please enter your city / origin');
+          document.getElementById('departureCity')?.focus();
+          return;
+        }
+      }
       if (!payload.guestEmail || !payload.guestEmail.includes('@')) {
         showToast('Please enter your valid Gmail address');
         document.getElementById('guestEmail').focus();
@@ -2147,20 +2381,21 @@
       btn.innerHTML = '<span>Dispatching to Verified Tour Operators...</span>';
 
       try {
-        const rawUser = sessionStorage.getItem('tm_customer_user');
+        const rawUser = sessionStorage.getItem('tm_customer_user') || localStorage.getItem('tm_customer_user');
         if (rawUser) {
           try {
             const u = JSON.parse(rawUser);
             if (u.id) payload.customerId = u.id;
           } catch (_) {}
         }
-        const sessionToken = sessionStorage.getItem('tm_customer_session_token') || '';
+        const sessionToken = getCustomerToken();
         const headers = { 'Content-Type': 'application/json' };
         if (sessionToken) headers['Authorization'] = `Bearer ${sessionToken}`;
 
         const res = await fetch('/api/requests', {
           method: 'POST',
           headers,
+          credentials: 'same-origin',
           body: JSON.stringify(payload)
         });
 
@@ -2259,34 +2494,55 @@
     (async function checkCustomerSession() {
       try {
         let isLoggedIn = isCustomerLoggedIn();
-        const token = sessionStorage.getItem('tm_customer_session_token') || '';
+        const token = getCustomerToken();
 
-        if (isLoggedIn && token) {
-          try {
-            const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': `Bearer ${token}` } });
-            if (meRes.ok) {
-              const meData = await meRes.json();
-              if (!meData || !meData.authenticated || meData.role !== 'customer') {
-                isLoggedIn = false;
-                sessionStorage.removeItem('tm_customer_auth_ok');
-                sessionStorage.removeItem('tm_customer_session_token');
-                sessionStorage.removeItem('tm_customer_role');
-                sessionStorage.removeItem('tm_customer_user');
-              } else if (meData.user) {
-                sessionStorage.setItem('tm_customer_user', JSON.stringify(meData.user));
+        try {
+          const meHeaders = {};
+          if (token) meHeaders['Authorization'] = `Bearer ${token}`;
+          const meRes = await fetch('/api/auth/me', {
+            headers: meHeaders,
+            credentials: 'same-origin',
+            cache: 'no-store'
+          });
+          if (meRes.ok) {
+            const meData = await meRes.json();
+            if (meData && meData.authenticated && meData.role === 'customer') {
+              isLoggedIn = true;
+              sessionStorage.setItem('tm_customer_auth_ok', '1');
+              localStorage.setItem('tm_customer_auth_ok', '1');
+              sessionStorage.setItem('tm_customer_role', 'customer');
+              localStorage.setItem('tm_customer_role', 'customer');
+              if (token) {
+                sessionStorage.setItem('tm_customer_session_token', token);
+                localStorage.setItem('tm_customer_session_token', token);
               }
+              if (meData.user) {
+                const uJson = JSON.stringify(meData.user);
+                sessionStorage.setItem('tm_customer_user', uJson);
+                localStorage.setItem('tm_customer_user', uJson);
+              }
+            } else {
+              isLoggedIn = false;
+              clearCustomerAuthStorage();
             }
-          } catch (_) {}
-        }
+          }
+        } catch (_) {}
 
         const btn = document.getElementById('submitBtn');
         const authHint = document.getElementById('authSubmitHint');
         const item = document.getElementById('authHeaderItem');
         syncGuestContactRequirements(isLoggedIn);
 
+        if (IS_PWA_MODE) {
+          let homeHref = '/';
+          try { if (sessionStorage.getItem('tm_pwa_preview') === '1') homeHref = '/?pwa-app=1'; } catch (_) {}
+          if (item) item.innerHTML = `<a href="${homeHref}" class="nav-cta" id="backToPwaAppBtn">&larr; Back to App</a>`;
+          if (authHint) authHint.style.display = 'none';
+        }
+
         if (isLoggedIn) {
           let u = {};
-          const raw = sessionStorage.getItem('tm_customer_user');
+          const raw = sessionStorage.getItem('tm_customer_user') || localStorage.getItem('tm_customer_user');
           if (raw) {
             try { u = JSON.parse(raw); } catch (_) {}
           }
@@ -2301,7 +2557,7 @@
           if (u.phone && !document.getElementById('guestPhone').value) {
             document.getElementById('guestPhone').value = String(u.phone).replace('+91', '').trim();
           }
-          if (item) {
+          if (item && !IS_PWA_MODE) {
             item.innerHTML = `<span style="font-size:12.5px;font-weight:600;color:var(--ink);">${dispName}</span> <a href="javascript:void(0)" onclick="signOutCustomer()" style="font-size:12px;color:var(--crimson);text-decoration:none;margin-left:6px;font-weight:600;">Sign Out</a>`;
           }
           const myOffersNav = document.getElementById('navMyOffersLink');
@@ -2327,6 +2583,19 @@
               if (p.numChildren !== undefined) document.getElementById('numChildren').value = p.numChildren;
               if (p.totalBudgetINR) setBudget(p.totalBudgetINR);
               if (p.roomPreference) document.getElementById('roomPreference').value = p.roomPreference;
+              if (p.guestAge && document.getElementById('guestAge')) document.getElementById('guestAge').value = p.guestAge;
+              if (p.departureCity && document.getElementById('departureCity')) document.getElementById('departureCity').value = p.departureCity;
+              if (p.pickupAddress && document.getElementById('pickupAddress')) document.getElementById('pickupAddress').value = p.pickupAddress;
+              if (p.bookingSlot && document.getElementById('bookingSlot')) document.getElementById('bookingSlot').value = p.bookingSlot;
+              if (p.hasItinerary) {
+                const yesR = document.getElementById('hasItineraryYes');
+                const box = document.getElementById('itineraryDetailsBox');
+                if (yesR) yesR.checked = true;
+                if (box) box.style.display = 'block';
+                if (p.itineraryText && document.getElementById('itineraryText')) {
+                  document.getElementById('itineraryText').value = p.itineraryText;
+                }
+              }
               if (p.guestName && !document.getElementById('guestName').value) document.getElementById('guestName').value = p.guestName;
               if (p.guestEmail && !document.getElementById('guestEmail').value) document.getElementById('guestEmail').value = p.guestEmail;
               if (p.guestPhone && !document.getElementById('guestPhone').value) document.getElementById('guestPhone').value = p.guestPhone;
@@ -2343,16 +2612,26 @@
               if (s.get('action') === 'submit') {
                 window.history.replaceState({}, '', '/smart-tour-booking');
                 const gName = (document.getElementById('guestName').value || '').trim();
+                const gAge = parseInt(document.getElementById('guestAge')?.value || '', 10);
+                const gCity = (document.getElementById('departureCity')?.value || '').trim();
+                const hasItin = Boolean(document.getElementById('hasItineraryYes')?.checked);
                 const gEmail = (document.getElementById('guestEmail').value || '').trim();
                 const gPhone = (document.getElementById('guestPhone').value || '').replace(/\D/g, '');
-                if (gName.length >= 2 && gEmail.includes('@') && gPhone.length >= 10) {
+                const profileReady = hasItin || (Number.isFinite(gAge) && gAge >= 18 && gCity.length >= 2);
+                if (gName.length >= 2 && profileReady && gEmail.includes('@') && gPhone.length >= 10) {
                   showToast('Signed in! Dispatching your tour request now...');
                   setTimeout(() => {
                     document.getElementById('tourRequestForm').requestSubmit();
                   }, 400);
                 } else {
-                  showToast('Signed in! Complete your contact details and click Request Tour Quotes Now.');
-                  const focusId = gName.length < 2 ? 'guestName' : (!gEmail.includes('@') ? 'guestEmail' : 'guestPhone');
+                  showToast('Signed in! Complete your traveler details and click Request Tour Quotes Now.');
+                  const focusId = gName.length < 2
+                    ? 'guestName'
+                    : (!hasItin && (!Number.isFinite(gAge) || gAge < 18))
+                    ? 'guestAge'
+                    : (!hasItin && gCity.length < 2)
+                    ? 'departureCity'
+                    : (!gEmail.includes('@') ? 'guestEmail' : 'guestPhone');
                   document.getElementById(focusId)?.focus();
                 }
               } else {
@@ -2365,7 +2644,7 @@
           document.getElementById('guestName').value = '';
           document.getElementById('guestEmail').value = '';
           document.getElementById('guestPhone').value = '';
-          if (item) {
+          if (item && !IS_PWA_MODE) {
             item.innerHTML = '<a href="/login?returnUrl=%2Fsmart-tour-booking" class="nav-cta">Sign In</a>';
           }
           const myOffersNav = document.getElementById('navMyOffersLink');
@@ -2373,20 +2652,15 @@
           const footerOffers = document.getElementById('footerTrackOffersLink');
           if (footerOffers) footerOffers.style.display = 'none';
           if (btn) btn.innerHTML = '<span>Request Tour Quotes Now</span>';
-          if (authHint) authHint.style.display = 'block';
+          if (authHint) authHint.style.display = IS_PWA_MODE ? 'none' : 'block';
         }
       } catch (_) {}
     })();
 
     function signOutCustomer() {
-      try {
-        sessionStorage.removeItem('tm_customer_auth_ok');
-        sessionStorage.removeItem('tm_customer_session_token');
-        sessionStorage.removeItem('tm_customer_role');
-        sessionStorage.removeItem('tm_customer_user');
-      } catch (_) {}
+      clearCustomerAuthStorage();
       clearStaleGuestCustomerState();
-      fetch('/api/auth/logout', { method: 'POST' }).finally(() => {
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => {
         window.location.reload();
       });
     }

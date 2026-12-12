@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const { PricingEngine } = require('../matching/pricing-engine');
 const { MatchingEngine } = require('../matching/matching-engine');
 const { seedCoreTourOperators } = require('../onboarding/catalog-loader');
+const { getActionSecret } = require('../security/secrets');
 
 class RequestService {
   constructor(db, notifService = null) {
@@ -39,7 +40,7 @@ class RequestService {
 
   // Generate cryptographically signed stateless action token (resilient across serverless instances)
   static generateSignedActionToken(payload) {
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     const minPayload = {
       recId: payload.recipientId,
       reqId: payload.requestId,
@@ -68,7 +69,7 @@ class RequestService {
 
   // Generate cryptographically signed stateless request token (resilient across serverless instances)
   static generateSignedRequestToken(payload) {
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     const minPayload = {
       type: 'request',
       reqId: payload.requestId || payload.id,
@@ -77,8 +78,11 @@ class RequestService {
       gnm: payload.guestName,
       gem: payload.guestEmail,
       gph: payload.guestPhone,
-      dst: payload.destination,
+      destination: payload.destination,
       dstLoc: payload.destinationLocality || null,
+      pickupAddress: payload.pickupAddress || null,
+      bookingSlot: payload.bookingSlot || null,
+      serviceCategory: payload.serviceCategory || 'tour',
       cin: payload.checkInDate,
       cout: payload.checkOutDate,
       nts: payload.nights,
@@ -99,7 +103,7 @@ class RequestService {
 
   // Generate cryptographically signed stateless offer token (resilient across serverless instances)
   static generateSignedOfferToken(payload) {
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     const minPayload = {
       type: 'offer',
       reqId: payload.requestId,
@@ -134,8 +138,15 @@ class RequestService {
     guestName,
     guestEmail,
     guestPhone,
+    guestAge = null,
+    departureCity = null,
+    hasItinerary = false,
+    itineraryText = '',
     destination,
     destinationLocality = null,
+    pickupAddress = null,
+    bookingSlot = null,
+    serviceCategory = 'tour',
     targetCoords = null,
     checkInDate,
     checkOutDate,
@@ -153,6 +164,23 @@ class RequestService {
     ipAddress = null
   }) {
     // 1. Basic validation
+    const extraNotes = [];
+    if (departureCity && String(departureCity).trim()) {
+      extraNotes.push(`City: ${String(departureCity).trim()}`);
+    }
+    if (guestAge && String(guestAge).trim()) {
+      extraNotes.push(`Age: ${String(guestAge).trim()}`);
+    }
+    if (hasItinerary && itineraryText && String(itineraryText).trim()) {
+      extraNotes.push(`Itinerary: ${String(itineraryText).trim().slice(0, 500)}`);
+    } else if (hasItinerary) {
+      extraNotes.push('Has Own Itinerary');
+    }
+    if (extraNotes.length > 0) {
+      const noteStr = extraNotes.join(' | ');
+      destinationLocality = destinationLocality ? `${destinationLocality} · ${noteStr}` : noteStr;
+    }
+
     if (!guestName || guestName.trim().length < 2) {
       throw new Error('Guest full name is required');
     }
@@ -248,21 +276,26 @@ class RequestService {
         seedCoreTourOperators(tx);
       } catch (_) {}
 
-      const activeVendors = tx.query("SELECT id, business_name, contact_phone, contact_email FROM vendor_accounts WHERE LOWER(TRIM(status)) = 'active'");
+      const activeVendors = tx.query("SELECT id, business_name, contact_phone, contact_email FROM vendor_accounts WHERE LOWER(TRIM(status)) = 'active' AND COALESCE(account_scope, 'all') != 'cab_only'");
       const maxRecipients = Math.max(activeVendors.length, 50);
 
       tx.execute(`
         INSERT INTO hotel_booking_requests (
           id, request_reference, customer_id, guest_name, guest_email, guest_phone,
-          destination, destination_locality, check_in_date, check_out_date,
+          destination, destination_locality, pickup_address, booking_slot, service_category,
+          check_in_date, check_out_date,
           nights, num_rooms, num_adults, num_children, children_ages,
           total_budget_paise, property_type_preference, room_preference,
           required_facilities, communication_consent, terms_accepted,
           status, max_recipients, expires_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
         requestId, reference, finalCustomerId, guestName, guestEmail, guestPhone,
-        destination, destinationLocality, checkInDate, checkOutDate,
+        destination, destinationLocality,
+        pickupAddress ? String(pickupAddress).trim().slice(0, 300) : null,
+        bookingSlot ? String(bookingSlot).trim().slice(0, 80) : null,
+        ['tour', 'vacation', 'hotel'].includes(String(serviceCategory || '').toLowerCase()) ? String(serviceCategory).toLowerCase() : 'tour',
+        checkInDate, checkOutDate,
         nights, numRooms, numAdults, numChildren, JSON.stringify(childrenAges),
         totalBudgetPaise, propertyTypePreference, roomPreference,
         JSON.stringify(requiredFacilities), communicationConsent ? 1 : 0, termsAccepted ? 1 : 0,
@@ -541,7 +574,7 @@ class RequestService {
   // Rehydrate request and relationships from cryptographically signed token on cold serverless instances
   rehydrateRequestFromToken(rawToken, targetId = null) {
     if (!rawToken || typeof rawToken !== 'string' || !rawToken.includes('.')) return false;
-    const ACTION_SECRET = process.env.ACTION_SECRET || 'tripmozy_action_secure_key_2026';
+    const ACTION_SECRET = getActionSecret();
     try {
       const [pStr, sig] = rawToken.split('.');
       if (!pStr || !sig) return false;
@@ -784,9 +817,10 @@ class RequestService {
     `, [actualId]);
 
     const sanitizedRecipients = recipients.map(r => {
-      if (revealVendorContact) return r;
+      const { action_token_hash, ...safeRecipient } = r;
+      if (revealVendorContact) return safeRecipient;
       return {
-        ...r,
+        ...safeRecipient,
         vendor_contact_phone: null,
         vendor_contact_email: null,
         vendor_contact_person: 'Verified Tour Partner'

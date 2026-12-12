@@ -5,6 +5,7 @@
 
 const crypto = require('node:crypto');
 const tls = require('node:tls');
+const { getWhatsappAppSecret, getGmailAppPassword, safeTimingEqualStr } = require('../security/secrets');
 
 let nodemailer = null;
 try {
@@ -25,9 +26,9 @@ class NotificationService {
       ),
       whatsappToken: config.whatsappToken || process.env.WHATSAPP_ACCESS_TOKEN || null,
       whatsappPhoneId: config.whatsappPhoneId || process.env.WHATSAPP_PHONE_NUMBER_ID || null,
-      whatsappSecret: config.whatsappSecret || process.env.WHATSAPP_APP_SECRET || 'tripmozy_dev_secret',
+      whatsappSecret: config.whatsappSecret || getWhatsappAppSecret(),
       gmailUser: config.gmailUser || process.env.GMAIL_USER || 'tripmozy@gmail.com',
-      gmailAppPassword: config.gmailAppPassword || process.env.GMAIL_APP_PASSWORD || 'hiul rjbe mftg novo',
+      gmailAppPassword: getGmailAppPassword(config.gmailAppPassword),
       emailApiKey: config.emailApiKey || process.env.EMAIL_PROVIDER_API_KEY || null,
       smsApiKey: config.smsApiKey || process.env.SMS_PROVIDER_API_KEY || process.env.FAST2SMS_API_KEY || null,
       twoFactorApiKey: config.twoFactorApiKey || process.env.TWO_FACTOR_API_KEY || null,
@@ -72,7 +73,7 @@ class NotificationService {
       .update(payloadBuffer)
       .digest('hex');
 
-    return crypto.timingSafeEqual(Buffer.from(signatureHash, 'hex'), Buffer.from(expectedHash, 'hex'));
+    return safeTimingEqualStr(signatureHash.toLowerCase(), expectedHash.toLowerCase());
   }
 
   // Generate formatted text message for WhatsApp
@@ -201,11 +202,38 @@ class NotificationService {
   }
 
   // Generate formatted HTML email template
+  static escHtml(val) {
+    if (val === null || val === undefined) return '';
+    return String(val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  static safeUrl(url, fallback = 'https://tripmozy-smart-tour-booking.vercel.app') {
+    const s = String(url || '').trim();
+    if (/^https?:\/\//i.test(s) || s.startsWith('/')) return NotificationService.escHtml(s);
+    return NotificationService.escHtml(fallback);
+  }
+
+  static safePhone(phone) {
+    return NotificationService.escHtml(String(phone || '').replace(/[^+\d\s()-]/g, '').slice(0, 30));
+  }
+
+  static safeEmailHref(email) {
+    return NotificationService.escHtml(String(email || '').replace(/[\r\n<>"'\\]/g, '').trim().slice(0, 160));
+  }
   generateEmailHtml(templateCode, payload) {
+    const H = NotificationService.escHtml;
+    const U = NotificationService.safeUrl;
+    const P = NotificationService.safePhone;
+    const M = NotificationService.safeEmailHref;
     if (templateCode === 'hotel_offer_received') {
       const advINR = payload.advancePayableINR || Math.round((payload.totalAmountINR || 0) * 0.315);
       const balINR = payload.remainingBalanceINR || Math.round((payload.totalAmountINR || 0) * 0.70);
-      const payLink = payload.paymentUrl || payload.bookingUrl || 'http://localhost:8080/booking';
+      const payLink = U(payload.paymentUrl || payload.bookingUrl, 'https://tripmozy-smart-tour-booking.vercel.app/booking');
       const daysText = payload.nights ? `${payload.nights + 1} Days / ${payload.nights} Nights` : '';
       return `
         <div style="font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width:600px; margin:20px auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:18px; overflow:hidden; box-shadow:0 12px 35px rgba(0,0,0,0.06);">
@@ -220,16 +248,16 @@ class NotificationService {
 
           <div style="padding:32px 28px;">
             <div style="display:inline-block; background:#dcfce7; color:#15803d; font-size:12px; font-weight:800; padding:5px 14px; border-radius:20px; margin-bottom:14px; border:1px solid #bbf7d0;">
-              ✓ Tour Confirmed by ${payload.propertyName}
+              ✓ Tour Confirmed by ${H(payload.propertyName)}
             </div>
             
             <h1 style="color:#0f172a; margin:0 0 10px; font-size:22px; font-weight:800; line-height:1.3;">
-              Your Tour to ${payload.destination} has been Confirmed!
+              Your Tour to ${H(payload.destination)} has been Confirmed!
             </h1>
             
             <p style="color:#475569; font-size:14px; line-height:1.6; margin:0 0 24px;">
-              Hi <strong>${payload.guestName || 'Traveler'}</strong>,<br>
-              Great news! Tour Operator Partner <strong>${payload.propertyName}</strong> has accepted and confirmed your tour request. Please review your confirmed tour details and payment breakdown below, and complete the 30% advance payment to lock in your booking.
+              Hi <strong>${H(payload.guestName || 'Traveler')}</strong>,<br>
+              Great news! Tour Operator Partner <strong>${H(payload.propertyName)}</strong> has accepted and confirmed your tour request. Please review your confirmed tour details and payment breakdown below, and complete the 30% advance payment to lock in your booking.
             </p>
 
             <!-- CARD 1: TOUR DETAILS -->
@@ -240,13 +268,13 @@ class NotificationService {
               
               <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:14px;">
                 <span style="color:#64748b;">Destination:</span>
-                <strong style="color:#0f172a;">${payload.destination}</strong>
+                <strong style="color:#0f172a;">${H(payload.destination)}</strong>
               </div>
 
               ${payload.checkInDate ? `
               <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:14px;">
                 <span style="color:#64748b;">Tour Dates:</span>
-                <strong style="color:#0f172a;">${payload.checkInDate} → ${payload.checkOutDate} (${daysText})</strong>
+                <strong style="color:#0f172a;">${H(payload.checkInDate)} → ${H(payload.checkOutDate)} (${H(daysText)})</strong>
               </div>` : ''}
 
               ${payload.numAdults ? `
@@ -257,22 +285,22 @@ class NotificationService {
 
               <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:14px;">
                 <span style="color:#64748b;">Tour Package:</span>
-                <strong style="color:#0f172a;">${payload.roomTypeName || 'All-Inclusive Custom Tour Package'}</strong>
+                <strong style="color:#0f172a;">${H(payload.roomTypeName || 'All-Inclusive Custom Tour Package')}</strong>
               </div>
 
               <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:14px;">
                 <span style="color:#64748b;">Inclusions:</span>
-                <strong style="color:#059669;">${payload.mealPlan || 'Daily Sightseeing, Transfers &amp; Breakfast Included'}</strong>
+                <strong style="color:#059669;">${H(payload.mealPlan || 'Daily Sightseeing, Transfers & Breakfast Included')}</strong>
               </div>
 
               <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:14px;">
                 <span style="color:#64748b;">Confirmed Operator:</span>
-                <strong style="color:#2563eb;">${payload.propertyName}</strong>
+                <strong style="color:#2563eb;">${H(payload.propertyName)}</strong>
               </div>
 
               <div style="display:flex; justify-content:space-between; font-size:13px; color:#64748b; padding-top:6px;">
                 <span>Cancellation:</span>
-                <span>${payload.cancellationTerms || 'Free cancellation up to 48 hours before departure'}</span>
+                <span>${H(payload.cancellationTerms || 'Free cancellation up to 48 hours before departure')}</span>
               </div>
             </div>
 
@@ -339,7 +367,7 @@ class NotificationService {
       const vendorName = payload.vendorName || payload.propertyName || 'Verified Tour Operator';
       const vendorPhone = payload.vendorPhone || 'Available on portal';
       const vendorEmail = payload.vendorEmail || 'partners@tripmozy.com';
-      const bookingUrl = payload.bookingUrl || 'https://tripmozy-smart-tour-booking.vercel.app/booking';
+      const bookingUrl = U(payload.bookingUrl, 'https://tripmozy-smart-tour-booking.vercel.app/booking');
 
       return `
         <div style="font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,Roboto,sans-serif; max-width:620px; margin:20px auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:18px; overflow:hidden; box-shadow:0 12px 35px rgba(0,0,0,0.08);">
@@ -357,8 +385,8 @@ class NotificationService {
           <div style="padding:28px 24px;">
             <!-- Receipt Meta -->
             <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:16px; margin-bottom:20px; font-size:12px; color:#64748b;">
-              <div><strong>Receipt Ref:</strong> TM-INV-${(payload.bookingReference || '').replace('TM-REQ-', '')}</div>
-              <div><strong>Booking Ref:</strong> <span style="color:#2563eb; font-weight:700; font-family:monospace;">${payload.bookingReference}</span></div>
+              <div><strong>Receipt Ref:</strong> TM-INV-${H((payload.bookingReference || '').replace('TM-REQ-', ''))}</div>
+              <div><strong>Booking Ref:</strong> <span style="color:#2563eb; font-weight:700; font-family:monospace;">${H(payload.bookingReference)}</span></div>
               <div><strong>Payment Status:</strong> <span style="color:#059669; font-weight:700;">PAID IN FULL</span></div>
             </div>
 
@@ -367,21 +395,21 @@ class NotificationService {
               <!-- Customer -->
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
                 <div style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:6px;">Billed To (Customer)</div>
-                <div style="font-size:15px; font-weight:800; color:#0f172a;">${payload.guestName || 'Traveler'}</div>
-                <div style="font-size:12px; color:#475569; margin-top:4px;">Phone: <strong>${payload.guestPhone || ''}</strong></div>
-                <div style="font-size:12px; color:#475569;">Email: ${payload.guestEmail || ''}</div>
-                <div style="font-size:12px; color:#0f172a; margin-top:4px;">Destination: <strong>${payload.destination || ''}</strong></div>
+                <div style="font-size:15px; font-weight:800; color:#0f172a;">${H(payload.guestName || 'Traveler')}</div>
+                <div style="font-size:12px; color:#475569; margin-top:4px;">Phone: <strong>${H(payload.guestPhone || '')}</strong></div>
+                <div style="font-size:12px; color:#475569;">Email: ${H(payload.guestEmail || '')}</div>
+                <div style="font-size:12px; color:#0f172a; margin-top:4px;">Destination: <strong>${H(payload.destination || '')}</strong></div>
               </div>
 
               <!-- Vendor who accepted the request -->
               <div style="background:#eff6ff; border:1.5px solid #bfdbfe; border-radius:12px; padding:16px;">
                 <div style="font-size:11px; font-weight:700; color:#1e40af; text-transform:uppercase; margin-bottom:6px;">Assigned Tour Operator (Accepted)</div>
-                <div style="font-size:15px; font-weight:800; color:#0f172a;">${vendorName}</div>
+                <div style="font-size:15px; font-weight:800; color:#0f172a;">${H(vendorName)}</div>
                 <div style="background:#ffffff; border:1px solid #93c5fd; border-radius:8px; padding:6px 10px; margin-top:6px;">
                   <div style="font-size:10px; font-weight:700; color:#1e40af; text-transform:uppercase;">Operator Contact Number:</div>
-                  <div style="font-size:14px; font-weight:800; color:#2563eb;">${vendorPhone}</div>
+                  <div style="font-size:14px; font-weight:800; color:#2563eb;">${H(vendorPhone)}</div>
                 </div>
-                <div style="font-size:11px; color:#64748b; margin-top:6px;">Email: ${vendorEmail}</div>
+                <div style="font-size:11px; color:#64748b; margin-top:6px;">Email: ${H(vendorEmail)}</div>
                 <div style="font-size:11px; color:#15803d; font-weight:700; margin-top:4px;">TripMozy Verified Tour Operator Partner ✓</div>
               </div>
             </div>
@@ -397,8 +425,8 @@ class NotificationService {
               <tbody>
                 <tr style="border-bottom:1px solid #e2e8f0;">
                   <td style="padding:10px 12px;">
-                    <strong>Custom Tour Package (${payload.destination || 'Selected Destination'})</strong><br>
-                    <span style="font-size:11px; color:#64748b;">Dates: ${payload.checkInDate} to ${payload.checkOutDate}</span>
+                    <strong>Custom Tour Package (${H(payload.destination || 'Selected Destination')})</strong><br>
+                    <span style="font-size:11px; color:#64748b;">Dates: ${H(payload.checkInDate)} to ${H(payload.checkOutDate)}</span>
                   </td>
                   <td style="text-align:right; padding:10px 12px; font-weight:700; color:#0f172a;">₹${(payload.totalAmountINR || 0).toLocaleString('en-IN')}</td>
                 </tr>
@@ -420,7 +448,7 @@ class NotificationService {
                 <tr style="border-bottom:1px solid #e2e8f0;">
                   <td style="padding:10px 12px; font-weight:700; color:#0f172a;">
                     Remaining 70% Balance Due
-                    <div style="font-size:11px; font-weight:normal; color:#64748b;">${remText}</div>
+                    <div style="font-size:11px; font-weight:normal; color:#64748b;">${H(remText)}</div>
                   </td>
                   <td style="text-align:right; padding:10px 12px; font-weight:700; font-size:14px; color:#0f172a;">₹${balINR.toLocaleString('en-IN')}</td>
                 </tr>
@@ -430,7 +458,7 @@ class NotificationService {
             <!-- Escrow Trust Notice -->
             <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:14px; font-size:12px; color:#1e40af; line-height:1.5; margin-bottom:24px;">
               <strong>TripMozy Buyer Protection &amp; Escrow Guarantee:</strong><br>
-              Your advance payment of ₹${advINR.toLocaleString('en-IN')} has been safely received into the official TripMozy Account. It is safeguarded until your tour commences. For tour coordination or pickup changes, please contact your tour operator directly at <strong>${vendorPhone}</strong>.
+              Your advance payment of ₹${advINR.toLocaleString('en-IN')} has been safely received into the official TripMozy Account. It is safeguarded until your tour commences. For tour coordination or pickup changes, please contact your tour operator directly at <strong>${H(vendorPhone)}</strong>.
             </div>
 
             <!-- View Bill Button -->
@@ -458,17 +486,17 @@ class NotificationService {
           <div style="padding:28px 24px;">
             <div style="display:inline-block; background:#dbeafe; color:#1e40af; font-size:12px; font-weight:700; padding:4px 12px; border-radius:20px; margin-bottom:12px;">Request Dispatched</div>
             <h2 style="color:#0f172a; margin:0 0 8px; font-size:20px;">Your Tour Request has been Sent to Verified Tour Operators!</h2>
-            <p style="color:#64748b; font-size:14px; margin:0 0 20px;">Hi ${payload.guestName || 'Traveler'}, we have dispatched your tour request to verified partner tour operators in <strong>${payload.destination}</strong>.</p>
+            <p style="color:#64748b; font-size:14px; margin:0 0 20px;">Hi ${H(payload.guestName || 'Traveler')}, we have dispatched your tour request to verified partner tour operators in <strong>${H(payload.destination)}</strong>.</p>
             
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:24px;">
-              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Request Ref:</span> <strong style="font-family:monospace; font-size:15px; color:#2563eb; margin-left:8px;">${payload.requestReference}</strong></div>
-              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Dates:</span> <strong style="color:#0f172a; font-size:14px; margin-left:8px;">${payload.checkInDate} to ${payload.checkOutDate} (${payload.nights} nights)</strong></div>
+              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Request Ref:</span> <strong style="font-family:monospace; font-size:15px; color:#2563eb; margin-left:8px;">${H(payload.requestReference)}</strong></div>
+              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Dates:</span> <strong style="color:#0f172a; font-size:14px; margin-left:8px;">${H(payload.checkInDate)} to ${H(payload.checkOutDate)} (${payload.nights} nights)</strong></div>
               <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Travelers &amp; Setup:</span> <span style="color:#0f172a; font-size:14px; margin-left:8px;">${payload.numAdults} Adult(s) · ${payload.numRooms} Vehicle(s)</span></div>
               <div><span style="color:#64748b; font-size:13px;">Target Budget:</span> <strong style="color:#059669; font-size:14px; margin-left:8px;">₹${(payload.totalBudgetINR || 0).toLocaleString('en-IN')}</strong></div>
             </div>
 
             <div style="text-align:center; margin-bottom:24px;">
-              <a href="${payload.bookingUrl || 'http://localhost:8080/booking'}" style="display:inline-block; background:#2563eb; color:#ffffff; font-weight:700; font-size:15px; padding:14px 32px; border-radius:10px; text-decoration:none; box-shadow:0 4px 14px rgba(37,99,235,0.3);">
+              <a href="${U(payload.bookingUrl, 'https://tripmozy-smart-tour-booking.vercel.app/booking')}" style="display:inline-block; background:#2563eb; color:#ffffff; font-weight:700; font-size:15px; padding:14px 32px; border-radius:10px; text-decoration:none; box-shadow:0 4px 14px rgba(37,99,235,0.3);">
                 ⚡ Track Live Tour Quotes
               </a>
             </div>
@@ -499,18 +527,18 @@ class NotificationService {
           <div style="padding:28px 24px;">
             <div style="display:inline-block; background:#fee2e2; color:#991b1b; font-size:12px; font-weight:700; padding:4px 12px; border-radius:20px; margin-bottom:12px;">Operator Update</div>
             <h2 style="color:#0f172a; margin:0 0 8px; font-size:20px;">Update on your Tour Request</h2>
-            <p style="color:#64748b; font-size:14px; margin:0 0 20px;">Hi ${payload.guestName || 'Traveler'}, <strong>${payload.propertyName}</strong> in ${payload.destination || 'your destination'} was unable to accept your tour request.</p>
+            <p style="color:#64748b; font-size:14px; margin:0 0 20px;">Hi ${H(payload.guestName || 'Traveler')}, <strong>${H(payload.propertyName)}</strong> in ${H(payload.destination || 'your destination')} was unable to accept your tour request.</p>
             
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:24px;">
               <div style="margin-bottom:8px;">
                 <span style="color:#64748b; font-size:13px;">Reason:</span>
-                <strong style="color:#0f172a; font-size:14px; margin-left:8px;">${reasonLabel}</strong>
+                <strong style="color:#0f172a; font-size:14px; margin-left:8px;">${H(reasonLabel)}</strong>
               </div>
-              ${payload.note ? `<div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Note from operator:</span> <span style="color:#0f172a; font-size:13px; margin-left:8px;">${payload.note}</span></div>` : ''}
+              ${payload.note ? `<div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Note from operator:</span> <span style="color:#0f172a; font-size:13px; margin-left:8px;">${H(payload.note)}</span></div>` : ''}
             </div>
 
             <div style="text-align:center; margin-bottom:24px;">
-              <a href="${payload.bookingUrl || 'http://localhost:8080/smart-tour-booking'}" style="display:inline-block; background:#2563eb; color:#ffffff; font-weight:700; font-size:15px; padding:14px 32px; border-radius:10px; text-decoration:none;">
+              <a href="${U(payload.bookingUrl, 'https://tripmozy-smart-tour-booking.vercel.app/smart-tour-booking')}" style="display:inline-block; background:#2563eb; color:#ffffff; font-weight:700; font-size:15px; padding:14px 32px; border-radius:10px; text-decoration:none;">
                 🔍 View Other Tour Quotes / New Request
               </a>
             </div>
@@ -531,26 +559,26 @@ class NotificationService {
           </div>
           <div style="padding:28px 24px;">
             <div style="display:inline-block; background:#fef3c7; color:#92400e; font-size:12px; font-weight:700; padding:4px 12px; border-radius:20px; margin-bottom:12px;">⚡ Live Tour Request</div>
-            <h2 style="color:#0f172a; margin:0 0 8px; font-size:20px;">New Tour Request for ${payload.destination}!</h2>
-            <p style="color:#64748b; font-size:14px; margin:0 0 20px;">Hi ${payload.vendorName || 'Partner'}, a traveler is seeking a customized tour package matching your base.</p>
+            <h2 style="color:#0f172a; margin:0 0 8px; font-size:20px;">New Tour Request for ${H(payload.destination)}!</h2>
+            <p style="color:#64748b; font-size:14px; margin:0 0 20px;">Hi ${H(payload.vendorName || 'Partner')}, a traveler is seeking a customized tour package matching your base.</p>
             
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:24px;">
-              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Tour Destination:</span> <strong style="color:#0f172a; font-size:14px; margin-left:8px;">${payload.destination}</strong></div>
-              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Tour Dates:</span> <strong style="color:#0f172a; font-size:14px; margin-left:8px;">${payload.checkInDate} to ${payload.checkOutDate} (${payload.nights} nights)</strong></div>
+              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Tour Destination:</span> <strong style="color:#0f172a; font-size:14px; margin-left:8px;">${H(payload.destination)}</strong></div>
+              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Tour Dates:</span> <strong style="color:#0f172a; font-size:14px; margin-left:8px;">${H(payload.checkInDate)} to ${H(payload.checkOutDate)} (${payload.nights} nights)</strong></div>
               <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Travelers &amp; Setup:</span> <strong style="color:#0f172a; font-size:14px; margin-left:8px;">${payload.numAdults} Adults · ${payload.numRooms} Vehicle</strong></div>
               <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:13px;">Target Budget:</span> <strong style="color:#2563eb; font-size:16px; margin-left:8px;">₹${(payload.totalBudgetINR || 0).toLocaleString('en-IN')}</strong></div>
-              <div><span style="color:#64748b; font-size:13px;">Assigned Property / Base:</span> <span style="color:#0f172a; font-size:14px; margin-left:8px;">${payload.propertyName}</span></div>
+              <div><span style="color:#64748b; font-size:13px;">Assigned Property / Base:</span> <span style="color:#0f172a; font-size:14px; margin-left:8px;">${H(payload.propertyName)}</span></div>
             </div>
 
             <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:24px;">
-              <a href="${payload.actionUrl}" style="display:block; text-align:center; background:#10b981; color:#ffffff; font-weight:700; font-size:15px; padding:14px 24px; border-radius:10px; text-decoration:none;">
+              <a href="${U(payload.actionUrl)}" style="display:block; text-align:center; background:#10b981; color:#ffffff; font-weight:700; font-size:15px; padding:14px 24px; border-radius:10px; text-decoration:none;">
                 ✅ Accept &amp; Send Tour Quote Instantly
               </a>
               <div style="display:flex; gap:10px; justify-content:center;">
-                <a href="${payload.dashboardUrl}" style="display:inline-block; text-align:center; background:#f1f5f9; color:#0f172a; font-weight:600; font-size:13px; padding:10px 20px; border-radius:8px; text-decoration:none;">
+                <a href="${U(payload.dashboardUrl)}" style="display:inline-block; text-align:center; background:#f1f5f9; color:#0f172a; font-weight:600; font-size:13px; padding:10px 20px; border-radius:8px; text-decoration:none;">
                   📊 Open Partner Dashboard
                 </a>
-                <a href="${payload.rejectUrl}" style="display:inline-block; text-align:center; background:#fff; color:#ef4444; border:1.5px solid #ef4444; font-weight:600; font-size:13px; padding:10px 20px; border-radius:8px; text-decoration:none;">
+                <a href="${U(payload.rejectUrl)}" style="display:inline-block; text-align:center; background:#fff; color:#ef4444; border:1.5px solid #ef4444; font-weight:600; font-size:13px; padding:10px 20px; border-radius:8px; text-decoration:none;">
                   ❌ Decline
                 </a>
               </div>
@@ -559,7 +587,7 @@ class NotificationService {
             <p style="color:#94a3b8; font-size:12px; text-align:center; margin:0;">You have 2 hours to submit your quote before this request expires.</p>
           </div>
           <div style="background:#f1f5f9; padding:16px; text-align:center; font-size:12px; color:#64748b;">
-            TripMozy Partner Network · Sent to registered operator ${payload.vendorEmail || payload.destination || ''}
+            TripMozy Partner Network · Sent to registered operator ${H(payload.vendorEmail || payload.destination || '')}
           </div>
         </div>
       `;
@@ -575,16 +603,16 @@ class NotificationService {
           </div>
           <div style="padding:28px 24px;">
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:20px;">
-              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:12px;">BOOKING REFERENCE:</span> <strong style="font-family:monospace; font-size:16px; color:#2563eb;">${payload.bookingReference}</strong></div>
-              <div style="margin-bottom:8px;"><strong>Base / Package:</strong> ${payload.propertyName}</div>
-              <div style="margin-bottom:8px;"><strong>Tour Dates:</strong> ${payload.checkInDate} to ${payload.checkOutDate}</div>
-              <div style="margin-bottom:8px;"><strong>Lead Traveler:</strong> ${payload.guestName || 'Traveler'}${payload.guestPhone ? ' (' + payload.guestPhone + ')' : ''}</div>
+              <div style="margin-bottom:8px;"><span style="color:#64748b; font-size:12px;">BOOKING REFERENCE:</span> <strong style="font-family:monospace; font-size:16px; color:#2563eb;">${H(payload.bookingReference)}</strong></div>
+              <div style="margin-bottom:8px;"><strong>Base / Package:</strong> ${H(payload.propertyName)}</div>
+              <div style="margin-bottom:8px;"><strong>Tour Dates:</strong> ${H(payload.checkInDate)} to ${H(payload.checkOutDate)}</div>
+              <div style="margin-bottom:8px;"><strong>Lead Traveler:</strong> ${H(payload.guestName || 'Traveler')}${payload.guestPhone ? ' (' + payload.guestPhone + ')' : ''}</div>
               <div style="margin-bottom:8px;"><strong>Total Tour Package:</strong> ₹${(payload.totalAmountINR || 0).toLocaleString('en-IN')}</div>
               <div style="margin-bottom:8px;"><strong style="color:#059669;">Advance Received in TripMozy:</strong> ₹${(payload.advancePaidINR || Math.round((payload.totalAmountINR || 0) * 0.315)).toLocaleString('en-IN')}</div>
               <div><strong style="color:#1e40af;">Balance Due to Operator:</strong> ₹${(payload.remainingBalanceINR || Math.round((payload.totalAmountINR || 0) * 0.70)).toLocaleString('en-IN')} (Customer will pay ${payload.remainingPaymentOption === 'tripmozy_online' ? 'online via TripMozy' : 'at hotel / upon arrival'})</div>
             </div>
             <div style="text-align:center;">
-              <a href="${payload.dashboardUrl || 'http://localhost:8080/partner/dashboard'}" style="display:inline-block; background:#2563eb; color:#ffffff; font-weight:700; font-size:14px; padding:12px 28px; border-radius:8px; text-decoration:none;">
+              <a href="${U(payload.dashboardUrl, 'https://tripmozy-smart-tour-booking.vercel.app/partner/dashboard')}" style="display:inline-block; background:#2563eb; color:#ffffff; font-weight:700; font-size:14px; padding:12px 28px; border-radius:8px; text-decoration:none;">
                 📊 View in Partner Dashboard
               </a>
             </div>
@@ -619,15 +647,15 @@ class NotificationService {
               <table style="width:100%; font-size:13px; border-collapse:collapse;">
                 <tr>
                   <td style="padding:5px 0; color:#475569; width:130px;">Traveler Name:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${payload.guestName}</td>
+                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${H(payload.guestName)}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#475569;">Direct Phone:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#059669;"><a href="tel:${payload.guestPhone}" style="color:#059669; text-decoration:none;">${payload.guestPhone}</a></td>
+                  <td style="padding:5px 0; font-weight:700; color:#059669;"><a href="tel:${P(payload.guestPhone)}" style="color:#059669; text-decoration:none;">${H(payload.guestPhone)}</a></td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#475569;">Email Address:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#2563eb;"><a href="mailto:${payload.guestEmail}" style="color:#2563eb; text-decoration:none;">${payload.guestEmail}</a></td>
+                  <td style="padding:5px 0; font-weight:700; color:#2563eb;"><a href="mailto:${M(payload.guestEmail)}" style="color:#2563eb; text-decoration:none;">${H(payload.guestEmail)}</a></td>
                 </tr>
               </table>
             </div>
@@ -640,19 +668,19 @@ class NotificationService {
               <table style="width:100%; font-size:13px; border-collapse:collapse;">
                 <tr>
                   <td style="padding:5px 0; color:#64748b; width:140px;">Request Reference:</td>
-                  <td style="padding:5px 0; font-weight:800; font-family:monospace; color:#0f172a;">${payload.requestReference}</td>
+                  <td style="padding:5px 0; font-weight:800; font-family:monospace; color:#0f172a;">${H(payload.requestReference)}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Destination:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${payload.destination}</td>
+                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${H(payload.destination)}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Specific Locality:</td>
-                  <td style="padding:5px 0; color:#0f172a;">${payload.destinationLocality || 'Not specified'}</td>
+                  <td style="padding:5px 0; color:#0f172a;">${H(payload.destinationLocality || 'Not specified')}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Dates of Travel:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${payload.checkInDate} → ${payload.checkOutDate} (${payload.nights + 1} Days / ${payload.nights} Nights)</td>
+                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${H(payload.checkInDate)} → ${H(payload.checkOutDate)} (${payload.nights + 1} Days / ${payload.nights} Nights)</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Travelers &amp; Setup:</td>
@@ -660,11 +688,11 @@ class NotificationService {
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Package Style:</td>
-                  <td style="padding:5px 0; color:#0f172a;">${payload.roomPreference}</td>
+                  <td style="padding:5px 0; color:#0f172a;">${H(payload.roomPreference)}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Inclusions Requested:</td>
-                  <td style="padding:5px 0; color:#0f172a;">${payload.requiredFacilities && payload.requiredFacilities.length ? payload.requiredFacilities.join(', ') : 'Standard Sightseeing & Transfers'}</td>
+                  <td style="padding:5px 0; color:#0f172a;">${H(payload.requiredFacilities && payload.requiredFacilities.length ? payload.requiredFacilities.join(', ') : 'Standard Sightseeing & Transfers')}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Customer Budget:</td>
@@ -677,12 +705,12 @@ class NotificationService {
             <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:16px; margin-bottom:20px; font-size:13px; color:#1e40af;">
               <div style="font-weight:700; margin-bottom:4px;">📡 Broadcast Status:</div>
               <div>Dispatched simultaneously to <strong>${payload.dispatchedVendorsCount} verified tour operator(s)</strong>:</div>
-              <div style="font-size:12px; color:#3b82f6; margin-top:4px;">${payload.dispatchedVendorsList || 'All matching verified operators in the region'}</div>
+              <div style="font-size:12px; color:#3b82f6; margin-top:4px;">${H(payload.dispatchedVendorsList || 'All matching verified operators in the region')}</div>
               <div style="font-size:11px; color:#64748b; margin-top:8px;">🔒 Note: Operators received anonymized request details only. Customer contact information is withheld until 30% advance confirmation.</div>
             </div>
 
             <div style="font-size:11px; color:#94a3b8; text-align:center; border-top:1px solid #e2e8f0; padding-top:14px;">
-              TripMozy Platform Monitoring · Generated automatically at ${payload.createdAt || new Date().toLocaleString('en-IN')}
+              TripMozy Platform Monitoring · Generated automatically at ${H(payload.createdAt || new Date().toLocaleString('en-IN'))}
             </div>
           </div>
         </div>
@@ -704,7 +732,7 @@ class NotificationService {
           <div style="padding:28px 24px;">
             <p style="color:#475569; font-size:14px; line-height:1.6; margin:0 0 20px;">
               Hello <strong>TripMozy Administrator</strong>,<br>
-              Tour Operator <strong>${payload.vendorName}</strong> has accepted tour request <strong>${payload.requestReference}</strong> and issued a tour quote. Here are the whole written details:
+              Tour Operator <strong>${H(payload.vendorName)}</strong> has accepted tour request <strong>${H(payload.requestReference)}</strong> and issued a tour quote. Here are the whole written details:
             </p>
 
             <!-- SECTION 1: ACCEPTING OPERATOR DETAILS -->
@@ -715,23 +743,23 @@ class NotificationService {
               <table style="width:100%; font-size:13px; border-collapse:collapse;">
                 <tr>
                   <td style="padding:5px 0; color:#475569; width:140px;">Business / Operator:</td>
-                  <td style="padding:5px 0; font-weight:800; color:#0f172a;">${payload.vendorName}</td>
+                  <td style="padding:5px 0; font-weight:800; color:#0f172a;">${H(payload.vendorName)}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#475569;">Manager / Contact:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${payload.vendorContactPerson || 'Tour Manager'}</td>
+                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${H(payload.vendorContactPerson || 'Tour Manager')}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#475569;">Operator Phone:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#059669;"><a href="tel:${payload.vendorPhone}" style="color:#059669; text-decoration:none;">${payload.vendorPhone}</a></td>
+                  <td style="padding:5px 0; font-weight:700; color:#059669;"><a href="tel:${P(payload.vendorPhone)}" style="color:#059669; text-decoration:none;">${H(payload.vendorPhone)}</a></td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#475569;">Operator Email:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#2563eb;"><a href="mailto:${payload.vendorEmail}" style="color:#2563eb; text-decoration:none;">${payload.vendorEmail}</a></td>
+                  <td style="padding:5px 0; font-weight:700; color:#2563eb;"><a href="mailto:${M(payload.vendorEmail)}" style="color:#2563eb; text-decoration:none;">${H(payload.vendorEmail)}</a></td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#475569;">Fleet Base / Property:</td>
-                  <td style="padding:5px 0; color:#0f172a;">${payload.propertyName}</td>
+                  <td style="padding:5px 0; color:#0f172a;">${H(payload.propertyName)}</td>
                 </tr>
               </table>
             </div>
@@ -744,7 +772,7 @@ class NotificationService {
               <table style="width:100%; font-size:13px; border-collapse:collapse;">
                 <tr>
                   <td style="padding:5px 0; color:#64748b; width:150px;">Offer Reference:</td>
-                  <td style="padding:5px 0; font-weight:800; font-family:monospace; color:#0f172a;">${payload.offerReference}</td>
+                  <td style="padding:5px 0; font-weight:800; font-family:monospace; color:#0f172a;">${H(payload.offerReference)}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Total Tour Package:</td>
@@ -768,15 +796,15 @@ class NotificationService {
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Package Style:</td>
-                  <td style="padding:5px 0; color:#0f172a;">${payload.roomTypeName || 'All-Inclusive Package'}</td>
+                  <td style="padding:5px 0; color:#0f172a;">${H(payload.roomTypeName || 'All-Inclusive Package')}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Inclusions:</td>
-                  <td style="padding:5px 0; color:#0f172a;">${payload.mealPlan || 'Daily Sightseeing, Dedicated Vehicle & Transfers'}</td>
+                  <td style="padding:5px 0; color:#0f172a;">${H(payload.mealPlan || 'Daily Sightseeing, Dedicated Vehicle & Transfers')}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#64748b;">Cancellation Policy:</td>
-                  <td style="padding:5px 0; color:#0f172a;">${payload.cancellationTerms || 'Free cancellation up to 48 hours before tour start'}</td>
+                  <td style="padding:5px 0; color:#0f172a;">${H(payload.cancellationTerms || 'Free cancellation up to 48 hours before tour start')}</td>
                 </tr>
               </table>
             </div>
@@ -789,26 +817,26 @@ class NotificationService {
               <table style="width:100%; font-size:13px; border-collapse:collapse;">
                 <tr>
                   <td style="padding:5px 0; color:#475569; width:130px;">Traveler Name:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${payload.guestName}</td>
+                  <td style="padding:5px 0; font-weight:700; color:#0f172a;">${H(payload.guestName)}</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#475569;">Traveler Phone:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#0f172a;"><a href="tel:${payload.guestPhone}" style="color:#0f172a; text-decoration:none;">${payload.guestPhone}</a></td>
+                  <td style="padding:5px 0; font-weight:700; color:#0f172a;"><a href="tel:${P(payload.guestPhone)}" style="color:#0f172a; text-decoration:none;">${H(payload.guestPhone)}</a></td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#475569;">Traveler Email:</td>
-                  <td style="padding:5px 0; font-weight:700; color:#2563eb;"><a href="mailto:${payload.guestEmail}" style="color:#2563eb; text-decoration:none;">${payload.guestEmail}</a></td>
+                  <td style="padding:5px 0; font-weight:700; color:#2563eb;"><a href="mailto:${M(payload.guestEmail)}" style="color:#2563eb; text-decoration:none;">${H(payload.guestEmail)}</a></td>
                 </tr>
                 <tr>
                   <td style="padding:5px 0; color:#475569;">Destination:</td>
-                  <td style="padding:5px 0; color:#0f172a;">${payload.destination} (${payload.checkInDate} to ${payload.checkOutDate})</td>
+                  <td style="padding:5px 0; color:#0f172a;">${H(payload.destination)} (${H(payload.checkInDate)} to ${H(payload.checkOutDate)})</td>
                 </tr>
               </table>
               <div style="font-size:11px; color:#b91c1c; margin-top:8px;">🔒 Operator has NOT received traveler phone/email. Contact details will be released in the official PDF bill upon advance payment.</div>
             </div>
 
             <div style="text-align:center; margin-bottom:20px;">
-              <a href="${payload.adminPaymentUrl || payload.paymentUrl}" target="_blank" style="display:inline-block; background:#0f172a; color:#ffffff; padding:12px 24px; border-radius:8px; font-weight:700; font-size:13px; text-decoration:none;">
+              <a href="${U(payload.adminPaymentUrl || payload.paymentUrl, 'https://tripmozy-smart-tour-booking.vercel.app/booking')}" target="_blank" style="display:inline-block; background:#0f172a; color:#ffffff; padding:12px 24px; border-radius:8px; font-weight:700; font-size:13px; text-decoration:none;">
                 View Customer Quote &amp; Payment Portal →
               </a>
             </div>
@@ -832,7 +860,7 @@ class NotificationService {
             <h2 style="color:#0f172a; margin:0 0 8px; font-size:20px;">Password Reset Verification</h2>
             <p style="color:#64748b; font-size:14px; margin:0 0 20px;">Use the 6-digit verification code below to reset your password:</p>
             <div style="background:#fdfcf7; border:2px dashed #d8ba7a; border-radius:12px; padding:16px; margin-bottom:20px;">
-              <span style="font-size:36px; font-weight:800; letter-spacing:8px; color:#b8924b; font-family:monospace;">${payload.otpCode}</span>
+              <span style="font-size:36px; font-weight:800; letter-spacing:8px; color:#b8924b; font-family:monospace;">${H(payload.otpCode)}</span>
             </div>
             <p style="color:#64748b; font-size:12.5px; margin:0 0 10px;">This code is valid for 10 minutes. Once confirmed, your previous password will be completely removed.</p>
             <p style="color:#94a3b8; font-size:11.5px; margin:0;">If you did not request a password reset, you can safely ignore this email.</p>
@@ -869,7 +897,7 @@ class NotificationService {
             <h2 style="color:#0f172a; margin:0 0 8px; font-size:20px;">Your Verification Code</h2>
             <p style="color:#64748b; font-size:14px; margin:0 0 24px;">Use the 6-digit code below to sign in to your TripMozy account:</p>
             <div style="background:#eff6ff; border:2px dashed #93c5fd; border-radius:12px; padding:16px; margin-bottom:24px;">
-              <span style="font-size:36px; font-weight:800; letter-spacing:8px; color:#1d4ed8; font-family:monospace;">${payload.otpCode}</span>
+              <span style="font-size:36px; font-weight:800; letter-spacing:8px; color:#1d4ed8; font-family:monospace;">${H(payload.otpCode)}</span>
             </div>
             <p style="color:#94a3b8; font-size:12px; margin:0;">This code is valid for 10 minutes. Please do not share it with anyone.</p>
           </div>
@@ -877,7 +905,7 @@ class NotificationService {
       `;
     }
 
-    return `<div style="font-family:sans-serif; padding:20px;"><h2>TripMozy Update</h2><p>${payload.messageText || JSON.stringify(payload)}</p></div>`;
+    return `<div style="font-family:sans-serif; padding:20px;"><h2>TripMozy Update</h2><p>${H(payload.messageText || 'Account notification update')}</p></div>`;
   }
 
   // Live Meta WhatsApp Cloud API Dispatch
@@ -897,14 +925,19 @@ class NotificationService {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          recipient_type: 'individual',
-          to: cleanPhone,
-          type: 'text',
-          text: { body: text }
-        })
-      });
-      return await res.json();
+            from: `${fromName} <${this.config.emailFrom || process.env.EMAIL_FROM || 'onboarding@resend.dev'}>`,
+            reply_to: user,
+            to: destination,
+            subject: subject,
+            html: htmlContent
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          console.error('[Resend API Error]', res.status, data);
+          return { success: false, error: data?.message || `Resend error (${res.status})` };
+        }
+        return { success: true, id: data.id, messageId: data.id };
     } catch (err) {
       console.error('[Live WhatsApp Send Error]', err.message);
       return { error: err.message };
@@ -1070,15 +1103,16 @@ class NotificationService {
   }
 
   // Live Email Dispatch (Nodemailer Gmail SMTP, Fallback TLS SMTP, or Resend API)
-  async sendLiveEmailMessage(destination, subject, htmlContent) {
+  async sendLiveEmailMessage(destination, subject, htmlContent, options = {}) {
     if (this.isLiveDispatchPaused()) {
       console.log(`[TripMozy Notification Paused] Suppressed live email dispatch to ${destination}`);
       return { success: true, paused: true, mocked: true };
     }
     const user = this.config.gmailUser || 'tripmozy@gmail.com';
-    const rawPass = this.config.gmailAppPassword || 'hiul rjbe mftg novo';
+    const rawPass = getGmailAppPassword(this.config.gmailAppPassword);
     const pass = (rawPass || '').replace(/\s+/g, '');
 
+    const fromName = String(options.fromName || 'TripMozy Marketplace').replace(/["\r\n]/g, '').trim() || 'TripMozy Marketplace';
     // 1. Send via Nodemailer Gmail SMTP (Preferred & Most Reliable)
     if (nodemailer && user && pass) {
       try {
@@ -1088,10 +1122,11 @@ class NotificationService {
           auth: { user, pass }
         });
         const info = await transporter.sendMail({
-          from: `"TripMozy Marketplace" <${user}>`,
+          from: `"${fromName}" <${user}>`,
           to: destination,
           subject: subject,
-          html: htmlContent
+          html: htmlContent,
+          fromName
         });
         console.log(`[TripMozy Email] Successfully delivered via nodemailer to ${destination} (MsgId: ${info.messageId})`);
         return { success: true, messageId: info.messageId };
@@ -1109,7 +1144,8 @@ class NotificationService {
           pass,
           to: destination,
           subject: subject,
-          html: htmlContent
+          html: htmlContent,
+          fromName
         });
       } catch (err) {
         console.error('[Gmail TLS SMTP Send Error]', err.message);
@@ -1127,10 +1163,11 @@ class NotificationService {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            from: this.config.emailFrom || `TripMozy <${user || 'onboarding@resend.dev'}>`,
+            from: this.config.emailFrom ? `${fromName} <${this.config.emailFrom}>` : `${fromName} <${user || 'onboarding@resend.dev'}>`,
             to: destination,
             subject: subject,
-            html: htmlContent
+            html: htmlContent,
+          fromName
           })
         });
         return await res.json();
@@ -1139,11 +1176,14 @@ class NotificationService {
         return { error: err.message };
       }
     }
-    return null;
+    return {
+      success: false,
+      error: 'Email delivery is not configured: set GMAIL_APP_PASSWORD or EMAIL_PROVIDER_API_KEY in Vercel environment variables.'
+    };
   }
 
   // Native TLS Zero-Dependency Gmail SMTP Client
-  static sendViaGmailSmtp({ user, pass, to, subject, html }) {
+  static sendViaGmailSmtp({ user, pass, to, subject, html, fromName = 'TripMozy' }) {
     return new Promise((resolve, reject) => {
       const socket = tls.connect(465, 'smtp.gmail.com', { servername: 'smtp.gmail.com' }, () => {});
 
@@ -1186,7 +1226,7 @@ class NotificationService {
           } else if (step === 7 && code === '354') {
             step++;
             const msg = [
-              `From: "TripMozy" <${user}>`,
+              `From: "${String(fromName || 'TripMozy').replace(/["\r\n]/g, '').trim() || 'TripMozy'}" <${user}>`,
               `To: <${to}>`,
               `Subject: ${subject}`,
               'MIME-Version: 1.0',

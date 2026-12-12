@@ -1830,8 +1830,18 @@
       </div>
     </div>
 
-    <div style="background:var(--ochre-soft); border:1px solid rgba(158, 107, 48, 0.25); border-radius:var(--radius-sm); padding:11px 14px; font-size:12px; color:var(--ochre-dark); margin-bottom:16px; line-height:1.5;">
+    <div style="background:var(--ochre-soft); border:1px solid rgba(158, 107, 48, 0.25); border-radius:var(--radius-sm); padding:11px 14px; font-size:12px; color:var(--ochre-dark); margin-bottom:12px; line-height:1.5;">
       <strong>TripMozy Escrow Protection:</strong> Your 30% advance (+5% GST) is held in TripMozy Escrow until tour departure, unlocking operator manager contact on issuance.
+    </div>
+
+    <div style="background:#FFFFFF; border:1px dashed var(--hairline-strong); border-radius:var(--radius-sm); padding:12px 14px; font-size:12px; color:var(--ink-secondary); margin-bottom:16px; line-height:1.5;">
+      <div style="font-weight:700; color:var(--ink); margin-bottom:4px;">Want to pay less than 30% advance?</div>
+      <div>Standard booking lock requires 30% advance. If you need a lower custom deposit or flexible installment plan, contact TripMozy directly before paying:</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+        <a href="tel:+919641866181" style="display:inline-flex; align-items:center; gap:5px; padding:6px 11px; border-radius:2px; background:var(--ink); color:#F7F5F0; font-size:11.5px; font-weight:600; text-decoration:none;">Call +91 96418 66181</a>
+        <a href="https://wa.me/919641866181?text=Hi%20TripMozy%2C%20I%20would%20like%20to%20request%20a%20lower%20advance%20deposit%20(less%20than%2030%25)%20for%20my%20tour%20booking." target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:5px; padding:6px 11px; border-radius:2px; background:var(--sage); color:#FFFFFF; font-size:11.5px; font-weight:600; text-decoration:none;">WhatsApp TripMozy</a>
+        <button type="button" onclick="if(window.tmOpenHelp){window.tmOpenHelp();}" style="display:inline-flex; align-items:center; gap:5px; padding:6px 11px; border-radius:2px; background:var(--paper); color:var(--ink); border:1px solid var(--hairline-strong); font-size:11.5px; font-weight:600; cursor:pointer;">Support Desk</button>
+      </div>
     </div>
 
     <div style="margin-bottom:18px;">
@@ -2028,6 +2038,7 @@ let pollTimer = null;
 let countdownSec = 6;
 let tickerTimer = null;
 let activeHoldId = null;
+let activeHoldToken = localStorage.getItem('tm_latest_hold_token') || '';
 let activeHoldOfferId = null;
 let activeHoldOffer = null;
 let activeHoldTimer = null;
@@ -2177,30 +2188,51 @@ async function init() {
   let customerLoggedIn = false;
   let custToken = '';
   try {
-    customerLoggedIn = sessionStorage.getItem('tm_customer_auth_ok') === '1'
-      && Boolean(sessionStorage.getItem('tm_customer_session_token'))
-      && sessionStorage.getItem('tm_customer_role') === 'customer';
-    custToken = sessionStorage.getItem('tm_customer_session_token') || '';
+    const sOk = sessionStorage.getItem('tm_customer_auth_ok') === '1' && sessionStorage.getItem('tm_customer_role') === 'customer';
+    const lOk = localStorage.getItem('tm_customer_auth_ok') === '1' && localStorage.getItem('tm_customer_role') === 'customer';
+    customerLoggedIn = Boolean(sOk || lOk);
+    custToken = sessionStorage.getItem('tm_customer_session_token') || localStorage.getItem('tm_customer_session_token') || '';
   } catch (_) {}
 
-  if (customerLoggedIn && custToken) {
-    try {
-      const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': `Bearer ${custToken}` }, cache: 'no-store' });
-      if (meRes.ok) {
-        const meData = await meRes.json();
-        if (!meData || !meData.authenticated || meData.role !== 'customer') {
-          customerLoggedIn = false;
-          sessionStorage.removeItem('tm_customer_auth_ok');
-          sessionStorage.removeItem('tm_customer_session_token');
-          sessionStorage.removeItem('tm_customer_role');
-          sessionStorage.removeItem('tm_customer_user');
-        } else if (meData.user) {
-          currentCustomerUser = meData.user;
-          sessionStorage.setItem('tm_customer_user', JSON.stringify(meData.user));
+  try {
+    const meHeaders = {};
+    if (custToken) meHeaders['Authorization'] = `Bearer ${custToken}`;
+    const meRes = await fetch('/api/auth/me', {
+      headers: meHeaders,
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    if (meRes.ok) {
+      const meData = await meRes.json();
+      if (meData && meData.authenticated && meData.role === 'customer') {
+        customerLoggedIn = true;
+        sessionStorage.setItem('tm_customer_auth_ok', '1');
+        localStorage.setItem('tm_customer_auth_ok', '1');
+        sessionStorage.setItem('tm_customer_role', 'customer');
+        localStorage.setItem('tm_customer_role', 'customer');
+        if (custToken) {
+          sessionStorage.setItem('tm_customer_session_token', custToken);
+          localStorage.setItem('tm_customer_session_token', custToken);
         }
+        if (meData.user) {
+          currentCustomerUser = meData.user;
+          const uJson = JSON.stringify(meData.user);
+          sessionStorage.setItem('tm_customer_user', uJson);
+          localStorage.setItem('tm_customer_user', uJson);
+          const item = document.getElementById('custAuthHeader');
+          if (item) {
+            item.innerHTML = `<span style="font-size:12px;color:var(--ink);font-weight:600;padding:6px 10px;border-radius:2px;background:var(--sand);border:1px solid var(--hairline);">${esc(meData.user.displayName || meData.user.name || 'Traveler')}</span> <a href="javascript:void(0)" onclick="signOutCustomer()" style="font-size:12px;color:var(--crimson);font-weight:600;text-decoration:none;margin-left:4px;">Sign Out</a>`;
+          }
+        }
+      } else {
+        customerLoggedIn = false;
+        ['tm_customer_auth_ok', 'tm_customer_session_token', 'tm_customer_role', 'tm_customer_user'].forEach(k => {
+          try { sessionStorage.removeItem(k); } catch (_) {}
+          try { localStorage.removeItem(k); } catch (_) {}
+        });
       }
-    } catch (_) {}
-  }
+    }
+  } catch (_) {}
 
   // Direct email payment/quote links (?id=...&token=...) remain usable; all general /booking visits require Traveler login
   if (!customerLoggedIn) {
@@ -2217,13 +2249,16 @@ async function init() {
   }
 
   if (!currentCustomerUser) {
-    try { currentCustomerUser = JSON.parse(sessionStorage.getItem('tm_customer_user') || '{}'); } catch (_) { currentCustomerUser = {}; }
+    try { currentCustomerUser = JSON.parse(sessionStorage.getItem('tm_customer_user') || localStorage.getItem('tm_customer_user') || '{}'); } catch (_) { currentCustomerUser = {}; }
   }
 
   // Fetch ONLY the tour requests sent by this authenticated traveler
   try {
+    const myHeaders = {};
+    if (custToken) myHeaders['Authorization'] = `Bearer ${custToken}`;
     const myRes = await fetch('/api/customer/my-requests', {
-      headers: { 'Authorization': `Bearer ${custToken}` },
+      headers: myHeaders,
+      credentials: 'same-origin',
       cache: 'no-store'
     });
     if (myRes.status === 401) {
@@ -2332,21 +2367,29 @@ function startPolling() {
   }, 6000);
 }
 
-// Fetch request + offers (supports admin oversight mode)
+function getCustomerRequestHeaders(extra = {}, tokenOverride = '') {
+  const curToken = tokenOverride || activeRequestTokenOverride || new URLSearchParams(window.location.search).get('token') || localStorage.getItem('tm_latest_booking_token') || getCookie('tm_latest_booking_token') || localStorage.getItem('tm_latest_request_token') || getCookie('tm_latest_request_token') || '';
+  const bearer = sessionStorage.getItem('tm_customer_session_token') || localStorage.getItem('tm_customer_session_token') || sessionStorage.getItem('tm_admin_session_token') || localStorage.getItem('tm_session_token') || '';
+  return {
+    ...extra,
+    ...(curToken ? { 'x-request-token': curToken } : {}),
+    ...(bearer ? { 'Authorization': `Bearer ${bearer}` } : {})
+  };
+}
+
+// Fetch request + offers (supports authenticated traveler/admin session & signed request token)
 async function loadRequest(isBackground = false) {
   try {
     const urlParams = new URLSearchParams(window.location.search);
-    const isAdmin = (urlParams.get('admin') === '1' || urlParams.get('role') === 'admin') && Boolean(localStorage.getItem('tm_session_token') || localStorage.getItem('tm_is_admin') === '1' || localStorage.getItem('tm_user_role') === 'admin');
     let token = activeRequestTokenOverride || urlParams.get('token') || localStorage.getItem('tm_latest_booking_token') || getCookie('tm_latest_booking_token') || localStorage.getItem('tm_latest_request_token') || getCookie('tm_latest_request_token') || '';
 
     const queryParts = [];
-    if (isAdmin) queryParts.push('admin=1');
     if (token) queryParts.push('token=' + encodeURIComponent(token));
     const queryString = queryParts.length ? '?' + queryParts.join('&') : '';
     const fetchUrl = `/api/requests/${encodeURIComponent(requestId)}${queryString}`;
 
     const res = await fetch(fetchUrl, {
-      headers: token ? { 'x-request-token': token } : {}
+      headers: getCustomerRequestHeaders({}, token)
     });
 
     if (!res.ok) {
@@ -2611,7 +2654,7 @@ function renderAdminMasterCard(req, offers, recips, booking, isBooked, hasOffers
           </div>
           <div class="admin-prop-row">
             <span class="prop-k">${isGatewayPaused ? 'Live Key (Paused):' : 'Live Key ID:'}</span>
-            <span class="prop-v" style="font-family:var(--font-mono); font-size:11px; color:#CBD5E1;">rzp_live_RYrXNuT77Ns4gT</span>
+            <span class="prop-v" style="font-family:var(--font-mono); font-size:11px; color:#CBD5E1;">${esc(RAZORPAY_LIVE_KEY || 'Configured on Server')}</span>
           </div>
           <div class="admin-prop-row">
             <span class="prop-k">Payment Status:</span>
@@ -2781,6 +2824,12 @@ function renderPortal(data) {
           <div class="sum-sub" style="color:${hasOffers ? 'var(--sage)' : 'var(--ink-muted)'}; font-weight:${hasOffers ? '600' : '400'};">${hasOffers ? 'Exclusivity Locked' : 'Dispatched via Email & WhatsApp'}</div>
         </div>
       </div>
+      ${req.destination_locality ? `
+        <div style="padding:12px 24px; background:var(--paper-pure); border-top:1px solid var(--hairline); font-size:12.5px; color:var(--ink-secondary); line-height:1.5;">
+          <strong style="color:var(--ink); text-transform:uppercase; font-size:10.5px; letter-spacing:0.08em; margin-right:8px;">Traveler Brief &amp; Itinerary:</strong>
+          <span>${esc(req.destination_locality)}</span>
+        </div>
+      ` : ''}
     </div>
 
     ${isExpired ? `
@@ -2906,14 +2955,26 @@ function renderPortal(data) {
         </div>
       `;
     } else {
+      const estTotalINR = Math.round((req.total_budget_paise || 0) / 100);
+      const estAdvBase = Math.round(estTotalINR * 0.30);
+      const estAdvPay = Math.round(estAdvBase * 1.05);
       html += `
         <div class="empty-box">
           <div class="empty-title">Waiting for Tour Operator Quotes</div>
           <div class="empty-desc">
             We've dispatched your tour request to <strong>${recips.length} verified local tour operators</strong> in ${esc(req.destination)}.
-            As soon as a vetted operator confirms package pricing and inclusions, their official quote will appear here automatically.
+            As soon as a vetted operator confirms package pricing and inclusions, you can proceed to pay <strong>30% advance (est. &#8377;${estAdvPay.toLocaleString('en-IN')} incl. 5% GST)</strong> right here.
           </div>
-          <div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--hairline); display:flex; flex-direction:column; align-items:center; gap:10px;">
+          <div style="margin:20px auto 0; max-width:560px; background:var(--paper); border:1px dashed var(--hairline-strong); border-radius:var(--radius-sm); padding:14px 16px; text-align:left; font-size:12.5px; color:var(--ink-secondary); line-height:1.5;">
+            <div style="font-weight:700; color:var(--ink); margin-bottom:4px;">Want to pay less than 30% advance?</div>
+            <div>Standard tour lock requires 30% of the trip amount. If you want to pay a smaller advance or custom installment, contact TripMozy directly:</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <a href="tel:+919641866181" style="display:inline-flex; align-items:center; gap:5px; padding:7px 12px; border-radius:2px; background:var(--ink); color:#F7F5F0; font-size:11.5px; font-weight:600; text-decoration:none;">Call +91 96418 66181</a>
+              <a href="https://wa.me/919641866181?text=Hi%20TripMozy%2C%20I%20would%20like%20to%20request%20a%20lower%20advance%20deposit%20(less%20than%2030%25)%20for%20booking%20${encodeURIComponent(req.request_reference || '')}." target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:5px; padding:7px 12px; border-radius:2px; background:var(--sage); color:#FFFFFF; font-size:11.5px; font-weight:600; text-decoration:none;">WhatsApp TripMozy</a>
+              <button type="button" onclick="if(window.tmOpenHelp){window.tmOpenHelp();}" style="display:inline-flex; align-items:center; gap:5px; padding:7px 12px; border-radius:2px; background:#FFFFFF; color:var(--ink); border:1px solid var(--hairline-strong); font-size:11.5px; font-weight:600; cursor:pointer;">Support Desk</button>
+            </div>
+          </div>
+          <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--hairline); display:flex; flex-direction:column; align-items:center; gap:10px;">
             <div style="font-size:13px; color:var(--ink-muted);">Need to adjust your travel dates, budget, or destination?</div>
             <button type="button" class="btn-cancel-waiting" onclick="openCancelModal()">
               ${xIcon}
@@ -2983,6 +3044,7 @@ function renderOfferCard(o, req) {
             <div style="font-weight:700; color:var(--sage); margin-bottom:3px;">Escrow Split Payment Schedule</div>
             <div>Pay <strong>&#8377;${tp.payableNowINR.toLocaleString('en-IN')} (30% Advance + 5% GST)</strong> into TripMozy Escrow to lock this package.</div>
             <div style="margin-top:2px;">Remaining <strong>&#8377;${tp.remainingBalanceINR.toLocaleString('en-IN')} (70%)</strong> can be settled upon arrival or online.</div>
+            <div style="margin-top:6px; font-size:11.5px; color:var(--ink);">Want to pay less than 30%? <a href="tel:+919641866181" style="color:var(--ochre-dark); font-weight:700; text-decoration:underline;">Call TripMozy</a> or <a href="https://wa.me/919641866181?text=Hi%20TripMozy%2C%20I%20would%20like%20to%20pay%20less%20than%2030%25%20advance%20for%20${encodeURIComponent(req.request_reference || '')}." target="_blank" rel="noopener noreferrer" style="color:var(--sage); font-weight:700; text-decoration:underline;">WhatsApp</a>.</div>
           </div>
           ${(o.vendor && o.vendor.contactPhone) ? `
           <div style="background:var(--ochre-soft); border:1px solid rgba(158,107,48,0.3); border-radius:2px; padding:11px 14px; margin-top:10px; font-size:12px; color:var(--ochre-dark);">
@@ -3082,10 +3144,7 @@ async function openCheckoutModal(offerId) {
   try {
     const res = await fetch(`/api/offers/${offerId}/hold`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(curToken ? { 'x-request-token': curToken } : {})
-      },
+      headers: getCustomerRequestHeaders({ 'Content-Type': 'application/json' }, curToken),
       body: JSON.stringify({
         customerId: requestData.request.customer_id,
         token: curToken,
@@ -3102,6 +3161,10 @@ async function openCheckoutModal(offerId) {
     }
 
     activeHoldId = holdRes.holdId;
+    activeHoldToken = holdRes.holdToken || '';
+    if (activeHoldToken) {
+      try { localStorage.setItem('tm_latest_hold_token', activeHoldToken); } catch (_) {}
+    }
     activeHoldOfferId = offerId;
     activeHoldOffer = offer;
     activeHoldSnapshot = holdRes.holdSnapshot;
@@ -3209,7 +3272,7 @@ function startHoldTimer(expiresAt) {
 
 // ── Payment Gateway Integration (Supports Live Razorpay & Paused Demo Sandbox) ─────────────
 let isGatewayPaused = true;
-let RAZORPAY_LIVE_KEY = 'rzp_live_RYrXNuT77Ns4gT';
+let RAZORPAY_LIVE_KEY = '';
 let activeDemoTp = null;
 
 // Dynamic sync of payment gateway configuration from server
@@ -3260,7 +3323,7 @@ function updateGatewayUI(cfg) {
       badge.style.borderColor = 'rgba(27, 94, 68, 0.3)';
       badge.style.color = '#1B5E44';
     }
-    if (badgeText) badgeText.textContent = `Razorpay Live (${RAZORPAY_LIVE_KEY})`;
+    if (badgeText) badgeText.textContent = RAZORPAY_LIVE_KEY ? `Razorpay Live (${RAZORPAY_LIVE_KEY})` : 'Razorpay Live Checkout';
     if (demoBanner) demoBanner.style.display = 'none';
     if (upiTitle) upiTitle.textContent = 'UPI (Google Pay, PhonePe, Paytm, Any UPI)';
     if (upiSub) upiSub.textContent = 'Instant confirmation directly via Razorpay to TripMozy Escrow';
@@ -3399,10 +3462,7 @@ async function initiateRazorpayPayment(offerId) {
     try {
       const hRes = await fetch(`/api/offers/${offerId}/hold`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(curToken ? { 'x-request-token': curToken } : {})
-        },
+        headers: getCustomerRequestHeaders({ 'Content-Type': 'application/json' }, curToken),
         body: JSON.stringify({
           customerId: requestData.request.customer_id,
           token: curToken,
@@ -3417,6 +3477,10 @@ async function initiateRazorpayPayment(offerId) {
       }
       holdId = hData.holdId;
       activeHoldId = holdId;
+      activeHoldToken = hData.holdToken || '';
+      if (activeHoldToken) {
+        try { localStorage.setItem('tm_latest_hold_token', activeHoldToken); } catch (_) {}
+      }
       activeHoldOfferId = offerId;
       activeHoldOffer = offer;
       activeHoldSnapshot = hData.holdSnapshot;
@@ -3434,7 +3498,6 @@ async function initiateRazorpayPayment(offerId) {
     totalTourINR: totalINR,
     payableNowINR: Math.round(totalINR * 0.315)
   };
-  const amountPaise = Math.round(tp.payableNowINR * 100);
 
   // If live gateway is paused, use interactive demo simulation
   if (isGatewayPaused) {
@@ -3442,54 +3505,91 @@ async function initiateRazorpayPayment(offerId) {
     return;
   }
 
-  // 2. Launch Razorpay Live modal
-  await ensureRazorpayLoaded();
-
-  if (typeof window.Razorpay === 'function') {
-    const options = {
-      key: RAZORPAY_LIVE_KEY,
-      amount: amountPaise,
-      currency: 'INR',
-      name: 'TripMozy',
-      description: `30% Advance Deposit (+5% GST) - Tour in ${requestData.request.destination}`,
-      prefill: {
-        name: requestData.request.guest_name || '',
-        email: requestData.request.guest_email || '',
-        contact: requestData.request.guest_phone || ''
-      },
-      notes: {
-        requestId: requestData.request.id,
-        requestReference: requestData.request.request_reference,
-        destination: requestData.request.destination,
-        holdId: holdId
-      },
-      theme: {
-        color: '#14171C'
-      },
-      handler: async function (response) {
-        const paymentRef = response.razorpay_payment_id || `pay_rzp_live_${Date.now()}`;
-        await finalizeBookingPayment(holdId, paymentRef);
-      },
-      modal: {
-        ondismiss: function () {
-          console.log('[Razorpay Live] Modal closed');
-        }
-      }
-    };
-    const rzp = new window.Razorpay(options);
-    rzp.on('payment.failed', function (res) {
-      alert('Payment failed: ' + (res.error && res.error.description ? res.error.description : 'Transaction could not be completed'));
-    });
-    rzp.open();
-  } else {
-    // Offline / testing fallback
-    await finalizeBookingPayment(holdId, `pay_demo_${Date.now()}`);
-  }
+  // 2. Launch server-verified Razorpay Live modal
+  await launchVerifiedRazorpayCheckout({ holdId, tp });
 }
 
-// Finalize booking via API with payment reference
-async function finalizeBookingPayment(holdId, paymentRef) {
+// Create server-verified Razorpay order and launch checkout (zero client-side amount/signature trust)
+async function launchVerifiedRazorpayCheckout({ holdId, tp, onVerifying, onDismiss, onFailed }) {
   const curToken = new URLSearchParams(window.location.search).get('token') || localStorage.getItem('tm_latest_request_token') || getCookie('tm_latest_request_token') || '';
+  const curHoldToken = activeHoldToken || localStorage.getItem('tm_latest_hold_token') || '';
+
+  let orderData;
+  try {
+    const orderRes = await fetch('/api/payments/razorpay/order', {
+      method: 'POST',
+      headers: getCustomerRequestHeaders({ 'Content-Type': 'application/json' }, curToken),
+      body: JSON.stringify({
+        holdId,
+        holdToken: curHoldToken,
+        token: curToken
+      })
+    });
+    orderData = await orderRes.json();
+    if (!orderRes.ok || !orderData.orderId || !orderData.keyId) {
+      throw new Error(orderData.error || 'Unable to initialize secure payment order.');
+    }
+  } catch (err) {
+    alert(err.message || 'Could not initialize payment order.');
+    if (onDismiss) onDismiss();
+    return;
+  }
+
+  await ensureRazorpayLoaded();
+  if (typeof window.Razorpay !== 'function') {
+    alert('Razorpay checkout script could not be loaded. Please disable script blockers and retry.');
+    if (onDismiss) onDismiss();
+    return;
+  }
+
+  const options = {
+    key: orderData.keyId,
+    amount: orderData.amountPaise,
+    currency: orderData.currency || 'INR',
+    order_id: orderData.orderId,
+    name: 'TripMozy',
+    description: `30% Advance Deposit (+5% GST) - Tour in ${requestData.request.destination}`,
+    prefill: {
+      name: requestData.request.guest_name || '',
+      email: requestData.request.guest_email || '',
+      contact: requestData.request.guest_phone || ''
+    },
+    notes: {
+      requestId: requestData.request.id,
+      requestReference: requestData.request.request_reference,
+      destination: requestData.request.destination,
+      holdId: holdId
+    },
+    theme: {
+      color: '#14171C'
+    },
+    handler: async function (response) {
+      if (onVerifying) onVerifying();
+      await finalizeBookingPayment(holdId, response.razorpay_payment_id, {
+        razorpayOrderId: response.razorpay_order_id || orderData.orderId,
+        razorpayPaymentId: response.razorpay_payment_id,
+        razorpaySignature: response.razorpay_signature,
+        orderToken: orderData.orderToken
+      });
+    },
+    modal: {
+      ondismiss: function () {
+        if (onDismiss) onDismiss();
+      }
+    }
+  };
+  const rzp = new window.Razorpay(options);
+  rzp.on('payment.failed', function (res) {
+    alert('Payment failed: ' + (res.error && res.error.description ? res.error.description : 'Transaction could not be completed'));
+    if (onFailed) onFailed(res);
+  });
+  rzp.open();
+}
+
+// Finalize booking via API with payment reference & gateway verification
+async function finalizeBookingPayment(holdId, paymentRef, paymentMeta = {}) {
+  const curToken = new URLSearchParams(window.location.search).get('token') || localStorage.getItem('tm_latest_request_token') || getCookie('tm_latest_request_token') || '';
+  const curHoldToken = activeHoldToken || localStorage.getItem('tm_latest_hold_token') || '';
   let storedSnapshot = activeHoldSnapshot;
   if (!storedSnapshot) {
     try { storedSnapshot = JSON.parse(localStorage.getItem('tm_latest_hold_snapshot') || 'null'); } catch (_) {}
@@ -3498,17 +3598,16 @@ async function finalizeBookingPayment(holdId, paymentRef) {
   try {
     const res = await fetch('/api/bookings/confirm', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(curToken ? { 'x-request-token': curToken } : {})
-      },
+      headers: getCustomerRequestHeaders({ 'Content-Type': 'application/json' }, curToken),
       body: JSON.stringify({
         holdId,
+        holdToken: curHoldToken,
         customerId: (requestData && requestData.request && requestData.request.customer_id) || localStorage.getItem('tm_customer_id'),
         paymentReference: paymentRef,
         remainingPaymentOption: selectedRemainingOption,
         holdSnapshot: storedSnapshot,
-        token: curToken
+        token: curToken,
+        ...paymentMeta
       })
     });
     const result = await res.json();
@@ -3552,55 +3651,22 @@ async function executeBookingConfirmation() {
 
   const btn = document.getElementById('confirmPayBtn');
   btn.disabled = true;
-  btn.innerHTML = '<span>Opening Razorpay Live Gateway...</span>';
+  btn.innerHTML = '<span>Initializing Razorpay Order...</span>';
 
-  const amountPaise = Math.round(tp.payableNowINR * 100);
+  const resetBtn = () => {
+    btn.disabled = false;
+    btn.innerHTML = `<span>Pay Advance &#8377;${tp.payableNowINR.toLocaleString('en-IN')} to TripMozy &amp; Confirm Tour</span>`;
+  };
 
-  await ensureRazorpayLoaded();
-
-  if (typeof window.Razorpay === 'function') {
-    const options = {
-      key: RAZORPAY_LIVE_KEY,
-      amount: amountPaise,
-      currency: 'INR',
-      name: 'TripMozy',
-      description: `30% Advance Deposit (+5% GST) - Tour in ${requestData.request.destination}`,
-      prefill: {
-        name: requestData.request.guest_name || '',
-        email: requestData.request.guest_email || '',
-        contact: requestData.request.guest_phone || ''
-      },
-      notes: {
-        requestId: requestData.request.id,
-        requestReference: requestData.request.request_reference,
-        destination: requestData.request.destination,
-        holdId: activeHoldId
-      },
-      theme: {
-        color: '#14171C'
-      },
-      handler: async function (response) {
-        btn.innerHTML = '<span>Verifying &amp; Confirming Booking...</span>';
-        await finalizeBookingPayment(activeHoldId, response.razorpay_payment_id || `pay_rzp_live_${Date.now()}`);
-      },
-      modal: {
-        ondismiss: function () {
-          btn.disabled = false;
-          btn.innerHTML = `<span>Pay Advance &#8377;${tp.payableNowINR.toLocaleString('en-IN')} to TripMozy &amp; Confirm Tour</span>`;
-        }
-      }
-    };
-    const rzp = new window.Razorpay(options);
-    rzp.on('payment.failed', function (res) {
-      alert('Payment failed: ' + (res.error && res.error.description ? res.error.description : 'Transaction could not be completed'));
-      btn.disabled = false;
-      btn.innerHTML = `<span>Pay Advance &#8377;${tp.payableNowINR.toLocaleString('en-IN')} to TripMozy &amp; Confirm Tour</span>`;
-    });
-    rzp.open();
-  } else {
-    // Offline / testing fallback
-    await finalizeBookingPayment(activeHoldId, `pay_demo_${Date.now()}`);
-  }
+  await launchVerifiedRazorpayCheckout({
+    holdId: activeHoldId,
+    tp,
+    onVerifying: () => {
+      btn.innerHTML = '<span>Verifying &amp; Confirming Booking...</span>';
+    },
+    onDismiss: resetBtn,
+    onFailed: resetBtn
+  });
 }
 
 // ── Confirmed Booking Voucher & Official TripMozy Bill ────────────────────────
@@ -3951,11 +4017,12 @@ async function executeCancelRequest() {
   try {
     const reason = document.getElementById('cancelReasonSelect').value;
     const notes = document.getElementById('cancelReasonNotes').value.trim();
+    const curToken = activeRequestTokenOverride || new URLSearchParams(window.location.search).get('token') || localStorage.getItem('tm_latest_request_token') || getCookie('tm_latest_request_token') || '';
 
-    const res = await fetch(`/api/requests/${requestId}/cancel`, {
+    const res = await fetch(`/api/requests/${encodeURIComponent(requestId)}/cancel`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason, notes })
+      headers: getCustomerRequestHeaders({ 'Content-Type': 'application/json' }, curToken),
+      body: JSON.stringify({ reason, notes, token: curToken })
     });
 
     const data = await res.json();
@@ -3988,19 +4055,18 @@ function getReceiptAccessContext(reqOverride = null, bookingOverride = null) {
     || localStorage.getItem('tm_latest_request_token')
     || getCookie('tm_latest_request_token')
     || '';
-  const adminToken = localStorage.getItem('tm_session_token') || getCookie('tm_session_token') || '';
+  const adminToken = sessionStorage.getItem('tm_admin_session_token') || localStorage.getItem('tm_session_token') || '';
   return { targetId, curToken, adminToken };
 }
 
 function getReceiptDownloadUrls(reqOverride = null, bookingOverride = null) {
-  const { targetId, curToken, adminToken } = getReceiptAccessContext(reqOverride, bookingOverride);
+  const { targetId, curToken } = getReceiptAccessContext(reqOverride, bookingOverride);
   const req = reqOverride || (requestData && requestData.request) || {};
   const reqRef = req.request_reference || targetId || '2026';
   const invoiceNum = `TM-INV-${String(reqRef).replace(/^TM-REQ-/, '')}`;
   const filename = `TripMozy-Receipt-${invoiceNum}.pdf`;
   const params = new URLSearchParams();
   if (curToken) params.set('token', curToken);
-  if (adminToken) params.set('auth', adminToken);
   const qs = params.toString();
   const basePath = `/api/bookings/${encodeURIComponent(targetId || reqRef)}/receipt.pdf`;
   return {
@@ -4284,30 +4350,28 @@ if (receiptModalEl) {
       item.innerHTML = `<span style="font-size:11px;color:var(--ochre-dark);font-weight:700;padding:6px 12px;border-radius:2px;background:var(--ochre-soft);border:1px solid rgba(158,107,48,0.35);">Admin (tripmozy@gmail.com)</span>`;
       return;
     }
-    const authOk = sessionStorage.getItem('tm_customer_auth_ok') === '1' && !!sessionStorage.getItem('tm_customer_session_token');
-    const raw = sessionStorage.getItem('tm_customer_user');
-    const role = sessionStorage.getItem('tm_customer_role');
-    if (authOk && raw && role === 'customer') {
+    const authOk = (sessionStorage.getItem('tm_customer_auth_ok') === '1' && sessionStorage.getItem('tm_customer_role') === 'customer')
+      || (localStorage.getItem('tm_customer_auth_ok') === '1' && localStorage.getItem('tm_customer_role') === 'customer');
+    const raw = sessionStorage.getItem('tm_customer_user') || localStorage.getItem('tm_customer_user');
+    if (authOk && raw) {
       const u = JSON.parse(raw);
       if (item) {
-        item.innerHTML = `<span style="font-size:12px;color:var(--ink);font-weight:600;padding:6px 10px;border-radius:2px;background:var(--sand);border:1px solid var(--hairline);">${esc(u.displayName || 'Traveler')}</span> <a href="javascript:void(0)" onclick="signOutCustomer()" style="font-size:12px;color:var(--crimson);font-weight:600;text-decoration:none;margin-left:4px;">Sign Out</a>`;
+        item.innerHTML = `<span style="font-size:12px;color:var(--ink);font-weight:600;padding:6px 10px;border-radius:2px;background:var(--sand);border:1px solid var(--hairline);">${esc(u.displayName || u.name || 'Traveler')}</span> <a href="javascript:void(0)" onclick="signOutCustomer()" style="font-size:12px;color:var(--crimson);font-weight:600;text-decoration:none;margin-left:4px;">Sign Out</a>`;
       }
     }
   } catch (_) {}
 })();
 
 function signOutCustomer() {
-  try {
-    sessionStorage.removeItem('tm_customer_auth_ok');
-    sessionStorage.removeItem('tm_customer_session_token');
-    sessionStorage.removeItem('tm_customer_role');
-    sessionStorage.removeItem('tm_customer_user');
-  } catch (_) {}
+  ['tm_customer_auth_ok', 'tm_customer_session_token', 'tm_customer_role', 'tm_customer_user'].forEach(k => {
+    try { sessionStorage.removeItem(k); } catch (_) {}
+    try { localStorage.removeItem(k); } catch (_) {}
+  });
   clearCustomerTrackingStorage();
   localStorage.removeItem('tm_session_token');
   localStorage.removeItem('tm_user_role');
   localStorage.removeItem('tm_user_info');
-  fetch('/api/auth/logout', { method: 'POST' }).finally(() => {
+  fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => {
     window.location.href = '/';
   });
 }

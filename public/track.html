@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Cab Tracking | TripMozy</title>
+  <link rel="icon" type="image/png" href="/images/tripmozy-logo.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #F8FAFC; color: #0F172A; }
+    header { background: #0B2239; color: #FFFFFF; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand span { color: #F59E0B; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(16, 185, 129, 0.2); color: #34D399; }
+    main { max-width: 960px; margin: 20px auto; padding: 0 16px 48px; }
+    .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); }
+    #trackMap { width: 100%; height: 340px; border-radius: 10px; border: 1px solid #E2E8F0; background: #E2E8F0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+    .kv { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 12px; }
+    .k { font-size: 11px; text-transform: uppercase; color: #64748B; font-weight: 700; }
+    .v { font-size: 15px; font-weight: 700; color: #0F172A; margin-top: 2px; }
+    .err { background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 18px; border-radius: 10px; text-align: center; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Trip<span>Mozy</span> · Live Trip Share</div>
+    <span class="badge" id="livePill">LIVE TRACKING</span>
+  </header>
+  <main>
+    <div id="errorBox" class="err" style="display:none;"></div>
+    <div id="trackContent">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <div>
+            <div style="font-size:12px;color:#64748B;font-weight:700;" id="refTxt">Loading trip...</div>
+            <h2 id="statusTxt" style="font-size:20px;color:#0B2239;margin-top:2px;">Connecting...</h2>
+          </div>
+          <div style="text-align:right;">
+            <div id="etaTxt" style="font-size:18px;font-weight:800;color:#2563EB;">ETA: —</div>
+            <div id="distTxt" style="font-size:12px;color:#64748B;">Distance: —</div>
+          </div>
+        </div>
+        <div id="trackMap"></div>
+      </div>
+      <div class="card">
+        <h3 style="font-size:16px;color:#0B2239;margin-bottom:8px;">Trip &amp; Captain Details</h3>
+        <div class="grid">
+          <div class="kv"><div class="k">Captain</div><div class="v" id="capName">—</div></div>
+          <div class="kv"><div class="k">Vehicle</div><div class="v" id="capVeh">—</div></div>
+          <div class="kv"><div class="k">Pickup</div><div class="v" id="pickupTxt">—</div></div>
+          <div class="kv"><div class="k">Destination</div><div class="v" id="dropTxt">—</div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script>
+    (function () {
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      const token = parts[parts.length - 1] || '';
+      let map = null, capMarker = null, pickMarker = null, dropMarker = null, routeLine = null;
+
+      function ensureMap(lat, lng) {
+        if (map || typeof L === 'undefined') return;
+        map = L.map('trackMap').setView([lat || 22.5726, lng || 88.3639], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+      }
+
+      async function poll() {
+        try {
+          const r = await fetch('/api/track/' + encodeURIComponent(token), { cache: 'no-store' });
+          const d = await r.json();
+          if (!r.ok || !d.tracking) {
+            document.getElementById('trackContent').style.display = 'none';
+            const eb = document.getElementById('errorBox');
+            eb.style.display = 'block';
+            eb.textContent = d.error || 'This temporary tracking link has expired or is invalid.';
+            document.getElementById('livePill').textContent = 'EXPIRED';
+            return;
+          }
+          const t = d.tracking;
+          document.getElementById('refTxt').textContent = 'Booking Ref: ' + (t.bookingReference || t.rideId);
+          document.getElementById('statusTxt').textContent = t.statusLabel + (t.isStale ? ' (Signal Delayed)' : '');
+          document.getElementById('etaTxt').textContent = t.etaMinutes ? ('ETA: ' + t.etaMinutes + ' min') : 'ETA: —';
+          document.getElementById('distTxt').textContent = t.distanceRemainingKm !== null ? (t.distanceRemainingKm + ' km remaining') : ('Total: ' + t.distanceKm + ' km');
+          document.getElementById('capName').textContent = t.captain ? (t.captain.name + (t.captain.rating ? ' ★ ' + t.captain.rating : '')) : 'Assigning...';
+          document.getElementById('capVeh').textContent = t.captain ? [t.captain.vehicleType, t.captain.vehicleNumber].filter(Boolean).join(' · ') : '—';
+          document.getElementById('pickupTxt').textContent = t.pickupAddress || '—';
+          document.getElementById('dropTxt').textContent = t.dropAddress || '—';
+
+          if (typeof L !== 'undefined') {
+            ensureMap(t.captainLocation?.lat || t.pickupLat, t.captainLocation?.lng || t.pickupLng);
+            if (!pickMarker && Number.isFinite(t.pickupLat)) {
+              pickMarker = L.marker([t.pickupLat, t.pickupLng]).addTo(map).bindPopup('Pickup');
+            }
+            if (!dropMarker && Number.isFinite(t.dropLat)) {
+              dropMarker = L.marker([t.dropLat, t.dropLng]).addTo(map).bindPopup('Destination');
+            }
+            if (t.captainLocation && Number.isFinite(t.captainLocation.lat)) {
+              const ll = [t.captainLocation.lat, t.captainLocation.lng];
+              if (!capMarker) capMarker = L.circleMarker(ll, { radius: 9, color: '#0B2239', fillColor: '#F59E0B', fillOpacity: 1, weight: 3 }).addTo(map).bindPopup('Captain Live Location');
+              else capMarker.setLatLng(ll);
+              map.panTo(ll, { animate: true });
+            }
+          }
+        } catch (_) {}
+      }
+      poll();
+      setInterval(poll, 5000);
+    })();
+  </script>
+</body>
+</html>

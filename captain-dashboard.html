@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Captain Dispatch Desk | TripMozy Cab Service</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0B2239">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #0B2239;
+      --navy-deep: #081829;
+      --bg: #F3F5F9;
+      --surface: #FFFFFF;
+      --surface-soft: #F8FAFC;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --amber: #F59E0B;
+      --orange: #EA580C;
+      --gold: #9E6B30;
+      --emerald: #047857;
+      --emerald-soft: #ECFDF5;
+      --crimson: #B91C1C;
+      --crimson-soft: #FEF2F2;
+      --shadow: 0 10px 28px rgba(11, 34, 57, 0.08);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    button, input { font-family: inherit; }
+
+    header {
+      background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 100%);
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      position: sticky;
+      top: 0;
+      z-index: 300;
+      box-shadow: 0 4px 18px rgba(11, 34, 57, 0.25);
+    }
+
+    .header-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      min-height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand { text-decoration: none; color: #FFFFFF; display: inline-flex; align-items: baseline; gap: 6px; }
+    .brand-logo { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 27px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-logo span { color: var(--amber); font-style: italic; }
+    .brand-badge {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+      color: #FCD34D; border-left: 1px solid rgba(255,255,255,0.2); padding-left: 12px;
+    }
+
+    .cap-meta-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 700; color: #F8FAFC;
+    }
+    .cap-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .status-toggle {
+      border: none; border-radius: 999px; padding: 7px 14px;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .status-toggle.is-online { background: #10B981; color: #FFFFFF; }
+    .status-toggle.is-offline { background: #475569; color: #F8FAFC; }
+
+    .btn-header {
+      background: rgba(255,255,255,0.12); color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 10px;
+      padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;
+    }
+    .btn-header:hover { background: rgba(255,255,255,0.22); }
+
+    .main-wrap {
+      max-width: 1220px;
+      width: 100%;
+      margin: 22px auto 40px;
+      padding: 0 18px;
+      flex: 1;
+    }
+
+    /* LOGIN GATE */
+    .login-card {
+      max-width: 440px;
+      margin: 26px auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: var(--shadow);
+    }
+    .kicker {
+      display: inline-block;
+      background: #FEF3C7; border: 1px solid #FDE68A; color: #92400E;
+      font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+    }
+    .login-h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 29px; font-weight: 700; color: var(--navy); line-height: 1.1; margin-bottom: 6px; }
+    .login-sub { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 5px; }
+    .field input {
+      width: 100%; padding: 11px 13px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 14px; background: var(--surface-soft); color: var(--ink);
+    }
+    .field input:focus { outline: none; border-color: var(--navy); background: #FFFFFF; }
+
+    .alert-box {
+      display: none; padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 600; margin-bottom: 14px;
+    }
+    .alert-box.is-error { display: block; background: var(--crimson-soft); color: var(--crimson); border: 1px solid #FECACA; }
+    .alert-box.is-ok { display: block; background: var(--emerald-soft); color: var(--emerald); border: 1px solid #A7F3D0; }
+    .alert-box.is-warn { display: block; background: #FFFBEB; color: #92400E; border: 1px solid #FDE68A; }
+
+    .btn-primary {
+      width: 100%; background: linear-gradient(135deg, var(--navy) 0%, #164066 100%);
+      color: #FFFFFF; border: none; border-radius: 12px; padding: 13px 16px;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* KPI STAT ROW */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 820px) { .stats-grid { grid-template-columns: 1fr 1fr; } }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px 16px;
+      box-shadow: 0 4px 14px rgba(11, 34, 57, 0.04);
+    }
+    .stat-lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .stat-val { font-size: 26px; font-weight: 800; color: var(--navy); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .stat-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    /* NAVIGATION TABS */
+    .desk-tabs {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px;
+    }
+    .desk-tab {
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .desk-tab.is-active { background: var(--navy); color: #FFFFFF; border-color: var(--navy); }
+    .tab-cnt {
+      background: rgba(245, 158, 11, 0.22); color: var(--orange);
+      border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 800;
+    }
+    .desk-tab.is-active .tab-cnt { background: var(--amber); color: var(--navy); }
+
+    /* RIDE REQUEST CARDS */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 480px) { .cards-grid { grid-template-columns: 1fr; } }
+
+    .ride-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.15s ease;
+    }
+    .ride-card.is-live { border-color: #F59E0B; }
+    .ride-card.is-active-assigned { border-color: var(--navy); background: #FAFBFD; }
+
+    .ride-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .ride-ref {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+      background: #EEF4FA; color: var(--navy); padding: 4px 10px; border-radius: 999px;
+    }
+    .ride-fare { font-size: 22px; font-weight: 800; color: var(--emerald); }
+
+    .route-block {
+      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px;
+      padding: 11px 12px; font-size: 13px; display: grid; gap: 7px;
+    }
+    .route-row { display: flex; gap: 8px; align-items: flex-start; }
+    .dot-p { width: 9px; height: 9px; border-radius: 50%; background: #10B981; margin-top: 5px; flex-shrink: 0; }
+    .dot-d { width: 9px; height: 9px; border-radius: 50%; background: #EF4444; margin-top: 5px; flex-shrink: 0; }
+
+    .ride-meta-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 12px; color: var(--muted); font-weight: 600;
+    }
+
+    .action-pair { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-top: 4px; }
+    .btn-accept {
+      background: var(--emerald); color: #FFFFFF; border: none; border-radius: 12px;
+      padding: 12px; font-size: 13.5px; font-weight: 800; cursor: pointer;
+    }
+    .btn-accept:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-reject {
+      background: var(--crimson-soft); color: var(--crimson); border: 1px solid #FECACA;
+      border-radius: 12px; padding: 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn-step {
+      width: 100%; background: var(--navy); color: #FFFFFF; border: none; border-radius: 12px;
+      padding: 12px; font-size: 13.5px; font-weight: 800; cursor: pointer;
+    }
+    .btn-gps {
+      width: 100%; background: #FFFBEB; color: #92400E; border: 1px solid #FDE68A;
+      border-radius: 12px; padding: 10px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+
+    .empty-state {
+      background: var(--surface); border: 1px dashed #CBD5E1; border-radius: 18px;
+      padding: 36px 20px; text-align: center; color: var(--muted);
+    }
+
+    footer {
+      background: var(--navy-deep); color: rgba(255,255,255,0.72);
+      padding: 16px 20px; font-size: 12px;
+    }
+    .footer-inner {
+      max-width: 1220px; margin: 0 auto; display: flex; justify-content: space-between;
+      align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
+    .footer-links a { color: #FCD34D; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand-group">
+        <a href="/" class="brand">
+          <div class="brand-logo">Trip<span>Mozy</span></div>
+        </a>
+        <div class="brand-badge">Captain Dispatch Desk</div>
+        <span class="cap-meta-pill" id="headerCaptainInfo" style="display:none;">Captain Offline</span>
+      </div>
+      <div class="cap-actions" id="headerCapActions" style="display:none;">
+        <button type="button" class="status-toggle is-online" id="onlineToggleBtn">ONLINE · ACCEPTING RIDES</button>
+        <button type="button" class="btn-header" id="refreshBtn">&#8635; Refresh</button>
+        <button type="button" class="btn-header" id="logoutBtn" style="background:rgba(185,28,28,0.28);border-color:rgba(254,202,202,0.4);">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <div id="globalAlert" class="alert-box"></div>
+
+    <!-- CAPTAIN SIGN-IN GATE -->
+    <section id="capLoginGate" class="login-card">
+      <span class="kicker">TripMozy Cab Fleet</span>
+      <h1 class="login-h1">Captain Sign In</h1>
+      <p class="login-sub">Sign in with your registered Captain phone number or email to receive live Cab Service ride requests. First Captain to accept wins the ride.</p>
+
+      <div id="loginAlert" class="alert-box"></div>
+
+      <form id="capLoginForm">
+        <div class="field">
+          <label for="capIdentifier">Captain Phone Number or Email *</label>
+          <input type="text" id="capIdentifier" placeholder="+91 98765 43210 or captain@email.com" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="capPassword">Account Password *</label>
+          <input type="password" id="capPassword" placeholder="Enter your password (default: last 6 digits of phone)" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn-primary" id="capLoginBtn">Enter Captain Dashboard &rarr;</button>
+      </form>
+
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap;gap:8px;">
+        <a href="/cab-service" style="color:var(--navy);font-weight:700;text-decoration:none;">Open Customer Cab Page</a>
+        <a href="/partner/dashboard" style="color:var(--gold);font-weight:700;text-decoration:none;">Tour Operator Desk &rarr;</a>
+      </div>
+    </section>
+
+    <!-- CAPTAIN LIVE DISPATCH WORKSPACE -->
+    <section id="capWorkspace" style="display:none;">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-lbl">Incoming Requests</div>
+          <div class="stat-val" id="statIncoming">0</div>
+          <div class="stat-sub">Auto-clears when any Captain accepts</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Active Ride</div>
+          <div class="stat-val" id="statActive">0</div>
+          <div class="stat-sub" id="statVehicleSub">Cab Fleet Ready</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Completed Rides</div>
+          <div class="stat-val" id="statCompleted">0</div>
+          <div class="stat-sub" id="statEarningsSub">Total Fare: ₹0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Cancellation Limit</div>
+          <div class="stat-val" id="statCancelQuota">0 / 3</div>
+          <div class="stat-sub" id="statCancelHint">3 max server-enforced</div>
+        </div>
+      </div>
+
+      <div class="desk-tabs" id="capDeskTabs">
+        <button type="button" class="desk-tab is-active" data-cap-tab="incoming">Live Cab Requests <span class="tab-cnt" id="cntIncoming">0</span></button>
+        <button type="button" class="desk-tab" data-cap-tab="active">Active Ride <span class="tab-cnt" id="cntActive">0</span></button>
+        <button type="button" class="desk-tab" data-cap-tab="completed">Completed <span class="tab-cnt" id="cntCompleted">0</span></button>
+        <button type="button" class="desk-tab" data-cap-tab="cancelled">Cancelled History <span class="tab-cnt" id="cntCancelled">0</span></button>
+      </div>
+
+      <div id="capFeedContainer"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var state = {
+        token: '',
+        vendorId: '',
+        activeTab: 'incoming',
+        feed: null,
+        pollTimer: null,
+        prevIncomingIds: new Set(),
+        initialLoadDone: false
+      };
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function getSavedAuth() {
+        try {
+          var tok = sessionStorage.getItem('tm_captain_session_token')
+            || localStorage.getItem('tm_captain_session_token')
+            || sessionStorage.getItem('tm_vendor_session_token')
+            || localStorage.getItem('tm_vendor_session_token')
+            || '';
+          var vid = sessionStorage.getItem('tm_captain_vendor_id')
+            || localStorage.getItem('tm_captain_vendor_id')
+            || localStorage.getItem('tm_vendor_id')
+            || '';
+          return { token: tok, vendorId: vid };
+        } catch (_) { return { token: '', vendorId: '' }; }
+      }
+
+      function saveAuth(token, vendor) {
+        state.token = token || state.token;
+        state.vendorId = (vendor && vendor.id) || state.vendorId;
+        try {
+          if (state.token) {
+            sessionStorage.setItem('tm_captain_session_token', state.token);
+            localStorage.setItem('tm_captain_session_token', state.token);
+            sessionStorage.setItem('tm_vendor_session_token', state.token);
+          }
+          if (state.vendorId) {
+            sessionStorage.setItem('tm_captain_vendor_id', state.vendorId);
+            localStorage.setItem('tm_captain_vendor_id', state.vendorId);
+            localStorage.setItem('tm_vendor_id', state.vendorId);
+          }
+          sessionStorage.setItem('tm_captain_auth_ok', '1');
+          localStorage.setItem('tm_captain_auth_ok', '1');
+        } catch (_) {}
+      }
+
+      function clearAuth() {
+        state.token = '';
+        state.vendorId = '';
+        state.feed = null;
+        if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+        ['tm_captain_auth_ok', 'tm_captain_session_token', 'tm_captain_vendor_id', 'tm_vendor_session_token', 'tm_vendor_id'].forEach(function (k) {
+          try { sessionStorage.removeItem(k); } catch (_) {}
+          try { localStorage.removeItem(k); } catch (_) {}
+        });
+      }
+
+      function showBanner(elId, msg, kind) {
+        var el = document.getElementById(elId);
+        if (!el) return;
+        if (!msg) { el.className = 'alert-box'; el.textContent = ''; return; }
+        el.className = 'alert-box ' + (kind === 'ok' ? 'is-ok' : (kind === 'warn' ? 'is-warn' : 'is-error'));
+        el.textContent = msg;
+      }
+
+      function playAlertChime() {
+        try {
+          var ctx = new (window.AudioContext || window.webkitAudioContext)();
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.frequency.setValueAtTime(660, ctx.currentTime);
+          osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+          osc.start(); osc.stop(ctx.currentTime + 0.45);
+        } catch (_) {}
+      }
+
+      async function capFetch(url, options) {
+        var hdrs = Object.assign({}, (options && options.headers) || {});
+        if (state.token) hdrs['Authorization'] = 'Bearer ' + state.token;
+        var res = await fetch(url, Object.assign({}, options || {}, { headers: hdrs, credentials: 'same-origin', cache: 'no-store' }));
+        var data = await res.json().catch(function () { return {}; });
+        return { ok: res.ok, status: res.status, d: data };
+      }
+
+      function showLoginScreen() {
+        window.location.replace('/login?returnUrl=' + encodeURIComponent('/captain-dashboard'));
+      }
+
+      function enterWorkspace() {
+        document.getElementById('capLoginGate').style.display = 'none';
+        document.getElementById('capWorkspace').style.display = 'block';
+        document.getElementById('headerCaptainInfo').style.display = 'inline-flex';
+        document.getElementById('headerCapActions').style.display = 'flex';
+        loadFeed();
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        state.pollTimer = setInterval(loadFeed, 2500);
+      }
+
+      function renderFeed() {
+        var f = state.feed;
+        if (!f) return;
+        var dp = f.driverProfile || {};
+        var incoming = Array.isArray(f.incomingRequests) ? f.incomingRequests : [];
+        var active = Array.isArray(f.activeRides) ? f.activeRides : [];
+        var completed = Array.isArray(f.completedRides) ? f.completedRides : [];
+        var cancelled = Array.isArray(f.cancelledRides) ? f.cancelledRides : [];
+
+        var hdrInfo = document.getElementById('headerCaptainInfo');
+        hdrInfo.textContent = (dp.contactPerson || dp.businessName || 'Captain') + (dp.vehicleNumber ? (' · ' + dp.vehicleNumber) : '');
+
+        var isOnline = dp.isDriverOnline !== false;
+        var togBtn = document.getElementById('onlineToggleBtn');
+        togBtn.className = 'status-toggle ' + (isOnline ? 'is-online' : 'is-offline');
+        togBtn.textContent = isOnline ? 'ONLINE · ACCEPTING RIDES' : 'OFFLINE · PAUSED';
+
+        document.getElementById('statIncoming').textContent = String(incoming.length);
+        document.getElementById('statActive').textContent = String(active.length);
+        document.getElementById('statVehicleSub').textContent = [dp.vehicleType || 'Cab', dp.vehicleNumber || ''].filter(Boolean).join(' · ') || 'Verified Cab';
+        document.getElementById('statCompleted').textContent = String(completed.length);
+        var earned = completed.reduce(function (s, r) { return s + Number(r.estimatedFareINR || 0); }, 0);
+        document.getElementById('statEarningsSub').textContent = 'Total Fare: ₹' + earned.toLocaleString('en-IN');
+
+        var cCnt = Number(dp.cancelCount || 0);
+        var cLim = Number(dp.cancelLimit || 3);
+        document.getElementById('statCancelQuota').textContent = cCnt + ' / ' + cLim;
+        document.getElementById('statCancelHint').textContent = dp.isCancelBlocked ? 'Limit reached — contact Admin' : (Math.max(0, cLim - cCnt) + ' remaining before limit');
+
+        document.getElementById('cntIncoming').textContent = String(incoming.length);
+        document.getElementById('cntActive').textContent = String(active.length);
+        document.getElementById('cntCompleted').textContent = String(completed.length);
+        document.getElementById('cntCancelled').textContent = String(cancelled.length);
+
+        if (!active.length && window.__tmCapWatchId && navigator.geolocation) {
+          navigator.geolocation.clearWatch(window.__tmCapWatchId);
+          window.__tmCapWatchId = null;
+          window.__tmCapWatchRideId = null;
+        }
+        var wrap = document.getElementById('capFeedContainer');
+
+        if (state.activeTab === 'incoming') {
+          if (!incoming.length) {
+            wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);margin-bottom:6px;">' + (isOnline ? 'No Live Cab Requests Right Now' : 'You Are Currently Offline') + '</h3><p style="font-size:13px;">' + (isOnline ? 'New customer cab bookings appear here in real time. The moment any Captain accepts a request, it automatically disappears from everyone else.' : 'Switch your status to ONLINE above to start receiving live Cab requests.') + '</p></div>';
+            return;
+          }
+          wrap.innerHTML = '<div class="cards-grid">' + incoming.map(function (r) {
+            return [
+              '<article class="ride-card is-live" data-ride-card="' + esc(r.id) + '">',
+              '  <div class="ride-top">',
+              '    <span class="ride-ref">' + esc(r.rideReference || r.id) + '</span>',
+              '    <span class="ride-fare">₹' + Number(r.estimatedFareINR || 0).toLocaleString('en-IN') + '</span>',
+              '  </div>',
+              '  <div class="route-block">',
+              '    <div class="route-row"><span class="dot-p"></span><div><strong>Pickup:</strong> ' + esc(r.pickupAddress) + '</div></div>',
+              '    <div class="route-row"><span class="dot-d"></span><div><strong>Destination:</strong> ' + esc(r.destinationAddress) + '</div></div>',
+              '  </div>',
+              '  <div class="ride-meta-row">',
+              '    <span>Distance: <strong>' + Number(r.distanceKm || 0).toFixed(1) + ' km</strong> (' + Number(r.durationMinutes || 0) + ' min)</span>',
+              '    <span>Cab: <strong>' + esc(r.vehicleType || 'Standard Cab') + '</strong></span>',
+              '  </div>',
+              '  <div class="ride-meta-row">',
+              '    <span>Customer: <strong>' + esc(r.customerName || 'Traveler') + '</strong></span>',
+              '    <span>Phone: <strong>' + esc(r.customerPhone || 'Verified') + '</strong></span>',
+              '  </div>',
+              '  <div class="action-pair">',
+              '    <button type="button" class="btn-accept" data-accept-id="' + esc(r.id) + '">&#10003; Accept Ride</button>',
+              '    <button type="button" class="btn-reject" data-reject-id="' + esc(r.id) + '">&#10005; Reject</button>',
+              '  </div>',
+              '</article>'
+            ].join('');
+          }).join('') + '</div>';
+
+          wrap.querySelectorAll('[data-accept-id]').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+              var rid = btn.getAttribute('data-accept-id');
+              btn.disabled = true; btn.textContent = 'Accepting...';
+              showBanner('globalAlert', '');
+              var res = await capFetch('/api/vendor/cab-rides/' + encodeURIComponent(rid) + '/accept?vendorId=' + encodeURIComponent(state.vendorId), { method: 'POST' });
+              if (!res.ok) {
+                var cardEl = wrap.querySelector('[data-ride-card="' + rid + '"]');
+                if (cardEl) cardEl.remove();
+                showBanner('globalAlert', (res.d && res.d.error ? res.d.error : 'Ride already accepted') + ' — removed automatically from your queue.', 'warn');
+              } else {
+                showBanner('globalAlert', 'Ride accepted! Proceed to Pickup and share your live GPS.', 'ok');
+                state.activeTab = 'active';
+                syncTabUI();
+              }
+              await loadFeed();
+            });
+          });
+
+          wrap.querySelectorAll('[data-reject-id]').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+              var rid = btn.getAttribute('data-reject-id');
+              btn.disabled = true; btn.textContent = 'Removing...';
+              await capFetch('/api/vendor/cab-rides/' + encodeURIComponent(rid) + '/reject?vendorId=' + encodeURIComponent(state.vendorId), { method: 'POST' });
+              var cardEl = wrap.querySelector('[data-ride-card="' + rid + '"]');
+              if (cardEl) cardEl.remove();
+              await loadFeed();
+            });
+          });
+          return;
+        }
+
+        if (state.activeTab === 'active') {
+          if (!active.length) {
+            wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);margin-bottom:6px;">No Active Assigned Ride</h3><p style="font-size:13px;">Accept any request from Live Cab Requests to start navigating to pickup.</p></div>';
+            return;
+          }
+          wrap.innerHTML = '<div class="cards-grid">' + active.map(function (r) {
+            var nextAction = r.status === 'accepted' ? { status: 'navigating_to_pickup', label: 'Navigate to Pickup' }
+              : r.status === 'navigating_to_pickup' ? { status: 'arrived_at_pickup', label: 'Arrived at Pickup' }
+              : r.status === 'arrived_at_pickup' ? { status: 'in_progress', label: 'Start Ride' }
+              : r.status === 'in_progress' ? { status: 'navigating_to_destination', label: 'Navigate to Destination' }
+              : { status: 'completed', label: 'Complete Ride' };
+            var navTarget = (r.status === 'in_progress' || r.status === 'navigating_to_destination') ? r.destinationAddress : r.pickupAddress;
+            return [
+              '<article class="ride-card is-active-assigned">',
+              '  <div class="ride-top">',
+              '    <span class="ride-ref">' + esc(r.rideReference || r.id) + ' · ' + esc(r.status.replace(/_/g, ' ').toUpperCase()) + '</span>',
+              '    <span class="ride-fare">₹' + Number(r.estimatedFareINR || 0).toLocaleString('en-IN') + '</span>',
+              '  </div>',
+              '  <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:11.5px;color:#1E3A8A;">',
+              '    <strong>Live GPS Tracking:</strong> <span id="capTrackStatus_' + esc(r.id) + '">Foreground Active</span><br>',
+              '    <span style="color:#475569;">Keep this screen open in foreground for continuous GPS updates; backgrounded/closed PWAs pause OS location sharing.</span>',
+              '  </div>',
+              '  <div class="route-block">',
+              '    <div class="route-row"><span class="dot-p"></span><div><strong>Pickup:</strong> ' + esc(r.pickupAddress) + '</div></div>',
+              '    <div class="route-row"><span class="dot-d"></span><div><strong>Destination:</strong> ' + esc(r.destinationAddress) + '</div></div>',
+              '  </div>',
+              '  <div class="ride-meta-row">',
+              '    <span>Passenger: <strong>' + esc(r.customerName || 'Traveler') + '</strong></span>',
+              '    <span>Phone: <strong><a href="tel:' + esc(r.customerPhone || '') + '" style="color:var(--navy);">' + esc(r.customerPhone || '') + '</a></strong></span>',
+              '  </div>',
+              '  <button type="button" class="btn-step" data-step-id="' + esc(r.id) + '" data-next-st="' + esc(nextAction.status) + '">' + esc(nextAction.label) + ' &rarr;</button>',
+              '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">',
+              '    <button type="button" class="btn-gps" style="margin-top:0;" data-gps-btn="' + esc(r.id) + '">Sync GPS Now</button>',
+              '    <a href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(navTarget || '') + '" target="_blank" rel="noopener" class="btn-gps" style="margin-top:0;text-align:center;text-decoration:none;background:#0B2239;color:#fff;">Open Maps Nav</a>',
+              '  </div>',
+              '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">',
+              '    <button type="button" class="btn-reject" style="margin-top:0;border-color:#F59E0B;color:#B45309;background:#FEF3C7;" data-issue-id="' + esc(r.id) + '">Report Issue</button>',
+              '    <button type="button" class="btn-reject" style="margin-top:0;background:#DC2626;color:#FFFFFF;border-color:#DC2626;" data-sos-id="' + esc(r.id) + '" data-sos-ref="' + esc(r.rideReference || r.id) + '">Trigger SOS</button>',
+              '  </div>',
+              (!dp.isCancelBlocked ? '<button type="button" class="btn-reject" data-cancel-id="' + esc(r.id) + '">Cancel Ride</button>' : '<div style="font-size:12px;color:var(--crimson);font-weight:700;">Cancellation limit reached — contact Admin.</div>'),
+              '</article>'
+            ].join('');
+          }).join('') + '</div>';
+
+          wrap.querySelectorAll('[data-step-id]').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+              var rid = btn.getAttribute('data-step-id');
+              var st = btn.getAttribute('data-next-st');
+              btn.disabled = true;
+              var res = await capFetch('/api/vendor/cab-rides/' + encodeURIComponent(rid) + '/transition?vendorId=' + encodeURIComponent(state.vendorId), {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: st })
+              });
+              if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Could not update status', 'error');
+              else {
+                showBanner('globalAlert', 'Status updated to ' + st.replace(/_/g, ' '), 'ok');
+                if (st === 'completed') { state.activeTab = 'completed'; syncTabUI(); }
+              }
+              await loadFeed();
+            });
+          });
+
+          wrap.querySelectorAll('[data-gps-btn]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var rid = btn.getAttribute('data-gps-btn');
+              if (!navigator.geolocation) { showBanner('globalAlert', 'GPS unavailable on this device', 'error'); return; }
+              btn.disabled = true; btn.textContent = 'Sending GPS...';
+              navigator.geolocation.getCurrentPosition(async function (pos) {
+                var res = await capFetch('/api/captain/rides/' + encodeURIComponent(rid) + '/location?vendorId=' + encodeURIComponent(state.vendorId), {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    accuracyM: pos.coords.accuracy,
+                    speedMps: pos.coords.speed || 0,
+                    heading: pos.coords.heading || 0,
+                    source: 'manual_sync'
+                  })
+                });
+                if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Failed to share GPS', 'error');
+                else showBanner('globalAlert', 'Live GPS synced! ETA: ' + (res.d.etaMinutes || '—') + ' min', 'ok');
+                btn.disabled = false; btn.textContent = 'Sync GPS Now';
+              }, function (err) {
+                showBanner('globalAlert', 'GPS error: ' + err.message, 'error');
+                btn.disabled = false; btn.textContent = 'Sync GPS Now';
+              }, { enableHighAccuracy: true, timeout: 8000 });
+            });
+          });
+
+          wrap.querySelectorAll('[data-issue-id]').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+              var rid = btn.getAttribute('data-issue-id');
+              var note = window.prompt('Describe the trip issue (traffic, breakdown, route issue):');
+              if (!note) return;
+              var res = await capFetch('/api/safety/sos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ rideId: rid, eventType: 'captain_issue', notes: note })
+              });
+              if (res.ok) showBanner('globalAlert', 'Issue reported to TripMozy Support Desk.', 'warn');
+              else showBanner('globalAlert', (res.d && res.d.error) || 'Could not report issue', 'error');
+            });
+          });
+
+          wrap.querySelectorAll('[data-sos-id]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              if (!confirm('Trigger Emergency SOS alert to TripMozy Safety Desk?')) return;
+              var rid = btn.getAttribute('data-sos-id');
+              var ref = btn.getAttribute('data-sos-ref');
+              var sendSos = async function (lat, lng) {
+                var res = await capFetch('/api/safety/sos', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ rideId: rid, bookingRef: ref, eventType: 'sos_alert', lat: lat, lng: lng, notes: 'Captain triggered SOS from active ride' })
+                });
+                if (res.ok) showBanner('globalAlert', 'SOS Alert sent to TripMozy Safety Desk! Helpline: +91 96418 66181', 'error');
+                else showBanner('globalAlert', (res.d && res.d.error) || 'Failed to trigger SOS', 'error');
+              };
+              if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(p => sendSos(p.coords.latitude, p.coords.longitude), () => sendSos(null, null), { timeout: 4000 });
+              } else {
+                sendSos(null, null);
+              }
+            });
+          });
+
+          // Adaptive foreground GPS watcher for active ride
+          if (active.length && navigator.geolocation) {
+            var activeRide = active[0];
+            if (!window.__tmCapWatchId || window.__tmCapWatchRideId !== activeRide.id) {
+              if (window.__tmCapWatchId) navigator.geolocation.clearWatch(window.__tmCapWatchId);
+              window.__tmCapWatchRideId = activeRide.id;
+              var lastSent = 0;
+              window.__tmCapWatchId = navigator.geolocation.watchPosition(function (pos) {
+                var now = Date.now();
+                if (now - lastSent < 10000) return;
+                lastSent = now;
+                capFetch('/api/captain/rides/' + encodeURIComponent(activeRide.id) + '/location?vendorId=' + encodeURIComponent(state.vendorId), {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    accuracyM: pos.coords.accuracy,
+                    speedMps: pos.coords.speed || 0,
+                    heading: pos.coords.heading || 0,
+                    source: 'foreground_watch'
+                  })
+                }).then(function (r) {
+                  var stEl = document.getElementById('capTrackStatus_' + activeRide.id);
+                  if (stEl && r && r.ok) stEl.textContent = 'Synced · ETA ' + (r.d.etaMinutes || '—') + ' min';
+                });
+              }, function () {}, { enableHighAccuracy: true, maximumAge: 5000 });
+            }
+          }
+
+          wrap.querySelectorAll('[data-cancel-id]').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+              var rid = btn.getAttribute('data-cancel-id');
+              var reason = window.prompt('Reason for cancelling this ride:', 'Vehicle / traffic emergency');
+              if (!reason) return;
+              btn.disabled = true;
+              var res = await capFetch('/api/vendor/cab-rides/' + encodeURIComponent(rid) + '/cancel?vendorId=' + encodeURIComponent(state.vendorId), {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: reason })
+              });
+              if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Cancellation blocked', 'error');
+              else showBanner('globalAlert', 'Ride cancelled and recorded against limit.', 'warn');
+              await loadFeed();
+            });
+          });
+          return;
+        }
+
+        var list = state.activeTab === 'completed' ? completed : cancelled;
+        if (!list.length) {
+          wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);">No ' + esc(state.activeTab) + ' rides yet</h3></div>';
+          return;
+        }
+        wrap.innerHTML = '<div class="cards-grid">' + list.map(function (r) {
+          return [
+            '<article class="ride-card">',
+            '  <div class="ride-top"><span class="ride-ref">' + esc(r.rideReference || r.id) + '</span><span class="ride-fare" style="font-size:18px;">₹' + Number(r.estimatedFareINR || 0).toLocaleString('en-IN') + '</span></div>',
+            '  <div style="font-size:13px;font-weight:700;">' + esc(r.pickupAddress) + ' &rarr; ' + esc(r.destinationAddress) + '</div>',
+            '  <div class="ride-meta-row"><span>' + Number(r.distanceKm || 0).toFixed(1) + ' km · ' + esc(r.status.replace(/_/g, ' ')) + '</span><span>' + esc(String(r.requestedAt || '').slice(0, 16).replace('T', ' ')) + '</span></div>',
+            (r.cancelReason ? '<div style="font-size:12px;color:var(--crimson);">Reason: ' + esc(r.cancelReason) + '</div>' : ''),
+            '</article>'
+          ].join('');
+        }).join('') + '</div>';
+      }
+
+      async function loadFeed() {
+        if (!state.token || !state.vendorId) return;
+        var res = await capFetch('/api/vendor/cab-feed?vendorId=' + encodeURIComponent(state.vendorId));
+        if (res.status === 401 || res.status === 403) {
+          clearAuth();
+          showLoginScreen();
+          showBanner('loginAlert', 'Session expired or suspended. Please sign in again.', 'error');
+          return;
+        }
+        if (res.ok && res.d && res.d.success) {
+          var nextIncoming = Array.isArray(res.d.incomingRequests) ? res.d.incomingRequests : [];
+          if (state.initialLoadDone) {
+            var hasBrandNew = nextIncoming.some(function (r) { return !state.prevIncomingIds.has(r.id); });
+            if (hasBrandNew) playAlertChime();
+          }
+          state.prevIncomingIds = new Set(nextIncoming.map(function (r) { return r.id; }));
+          state.initialLoadDone = true;
+          state.feed = res.d;
+          renderFeed();
+        }
+      }
+
+      function syncTabUI() {
+        document.querySelectorAll('#capDeskTabs [data-cap-tab]').forEach(function (t) {
+          t.classList.toggle('is-active', t.getAttribute('data-cap-tab') === state.activeTab);
+        });
+      }
+
+      document.getElementById('capDeskTabs').querySelectorAll('[data-cap-tab]').forEach(function (t) {
+        t.addEventListener('click', function () {
+          state.activeTab = t.getAttribute('data-cap-tab') || 'incoming';
+          syncTabUI();
+          renderFeed();
+        });
+      });
+
+      document.getElementById('onlineToggleBtn').addEventListener('click', async function () {
+        var isNow = state.feed && state.feed.driverProfile ? state.feed.driverProfile.isDriverOnline !== false : true;
+        await capFetch('/api/vendor/driver/status?vendorId=' + encodeURIComponent(state.vendorId), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isOnline: !isNow })
+        });
+        await loadFeed();
+      });
+
+      document.getElementById('refreshBtn').addEventListener('click', loadFeed);
+
+      document.getElementById('logoutBtn').addEventListener('click', async function () {
+        await capFetch('/api/auth/logout', { method: 'POST' }).catch(function () {});
+        clearAuth();
+        showLoginScreen();
+      });
+
+      document.getElementById('capLoginForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        showBanner('loginAlert', '');
+        var idVal = document.getElementById('capIdentifier').value.trim();
+        var pwVal = document.getElementById('capPassword').value;
+        var btn = document.getElementById('capLoginBtn');
+        btn.disabled = true; btn.textContent = 'Signing In...';
+        try {
+          var res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ identifier: idVal, password: pwVal })
+          });
+          var d = await res.json();
+          if (!res.ok) throw new Error(d.error || 'Invalid Captain credentials');
+          if (d.role !== 'vendor' || !d.vendor || !d.vendor.id) {
+            throw new Error('This account is not registered as a Cab Captain or Driver.');
+          }
+          saveAuth(d.token || d.sessionToken, d.vendor);
+          enterWorkspace();
+        } catch (err) {
+          showBanner('loginAlert', err.message, 'error');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Enter Captain Dashboard →';
+        }
+      });
+
+      // Boot session check
+      var saved = getSavedAuth();
+      if (saved.token && saved.vendorId) {
+        state.token = saved.token;
+        state.vendorId = saved.vendorId;
+        enterWorkspace();
+      } else {
+        capFetch('/api/auth/me').then(function (r) {
+          if (r.ok && r.d && r.d.authenticated && r.d.role === 'vendor' && r.d.vendor && r.d.vendor.id) {
+            saveAuth('', r.d.vendor);
+            enterWorkspace();
+          } else {
+            showLoginScreen();
+          }
+        }).catch(showLoginScreen);
+      }
+    })();
+  </script>
+</body>
+</html>

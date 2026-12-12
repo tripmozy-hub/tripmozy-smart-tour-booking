@@ -80,7 +80,10 @@ async function main() {
   const jsRes = await fetch(`${base}/assets/tripmozy-tour-guide.js`);
   assert.strictEqual(jsRes.status, 200);
   const jsText = await jsRes.text();
-  assert.ok(jsText.includes("params.get('guide') !== '1'"), 'Guide must remain strictly gated to ?guide=1');
+  assert.ok(jsText.includes("params.get('guide') === '1'"), 'Guide must support ?guide=1 preview trigger');
+  assert.ok(jsText.includes('/api/customer/demo-status'), 'Guide must check server-side demo eligibility');
+  assert.ok(jsText.includes('/api/customer/demo-consume'), 'Guide must atomically consume demo on backend');
+  assert.ok(!jsText.includes('tmTourGuideReplayPill'), 'Replay button must be removed');
 
   const chromeBin = findChromePath();
   if (!chromeBin) {
@@ -216,7 +219,7 @@ async function main() {
     }))()`);
     assert.strictEqual(afterSkip.spotlight, false);
     assert.strictEqual(afterSkip.tooltip, false);
-    assert.strictEqual(afterSkip.replayPill, true);
+    assert.strictEqual(afterSkip.replayPill, false);
     assert.strictEqual(afterSkip.activeClass, false);
 
     // 3. Mobile viewport (390x844) with ?guide=1: zero horizontal overflow and tooltip fits inside viewport

@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     role TEXT NOT NULL DEFAULT 'customer' CHECK(role IN ('customer', 'vendor', 'support', 'admin')),
     display_name TEXT NOT NULL,
     password_hash TEXT,
+    address TEXT,
+    city TEXT,
     status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'suspended', 'pending_verification')),
     is_phone_verified INTEGER NOT NULL DEFAULT 0,
     is_email_verified INTEGER NOT NULL DEFAULT 0,
@@ -35,6 +37,16 @@ CREATE TABLE IF NOT EXISTS vendor_accounts (
     agreement_signed_at TEXT,
     payout_details_reference TEXT,
     commission_rate_basis_points INTEGER NOT NULL DEFAULT 1500,
+    is_driver_online INTEGER NOT NULL DEFAULT 1,
+    vehicle_type TEXT DEFAULT 'AC Sedan',
+    vehicle_number TEXT,
+    license_number TEXT,
+    city TEXT DEFAULT 'India',
+    account_scope TEXT NOT NULL DEFAULT 'all',
+    driver_cancel_count INTEGER NOT NULL DEFAULT 0,
+    driver_cancel_limit INTEGER,
+    driver_cancel_blocked INTEGER NOT NULL DEFAULT 0,
+    last_driver_active_at TEXT,
     status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'suspended')),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -143,6 +155,9 @@ CREATE TABLE IF NOT EXISTS hotel_booking_requests (
     guest_phone TEXT NOT NULL,
     destination TEXT NOT NULL,
     destination_locality TEXT,
+    pickup_address TEXT,
+    booking_slot TEXT,
+    service_category TEXT NOT NULL DEFAULT 'tour',
     check_in_date TEXT NOT NULL,
     check_out_date TEXT NOT NULL,
     nights INTEGER NOT NULL CHECK (nights >= 1),
@@ -463,6 +478,12 @@ CREATE TABLE IF NOT EXISTS featured_tour_cards (
     overview TEXT,
     highlights_json TEXT,
     inclusions_json TEXT,
+    service_scope TEXT NOT NULL DEFAULT 'tour',
+    category TEXT DEFAULT 'Heritage',
+    start_date TEXT,
+    end_date TEXT,
+    discount_percent INTEGER NOT NULL DEFAULT 0,
+    discounted_rate_inr INTEGER,
     is_active INTEGER NOT NULL DEFAULT 1,
     display_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -475,6 +496,411 @@ CREATE TABLE IF NOT EXISTS _tm_sync_meta (
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- 29. CAB RIDES (Ola-style Ride Dispatch & Atomic First-Acceptance-Wins Tracking)
+CREATE TABLE IF NOT EXISTS cab_rides (
+    id TEXT PRIMARY KEY,
+    ride_reference TEXT NOT NULL UNIQUE,
+    customer_id TEXT REFERENCES user_profiles(id) ON DELETE SET NULL,
+    customer_name TEXT NOT NULL,
+    customer_phone TEXT NOT NULL,
+    customer_email TEXT,
+    pickup_address TEXT NOT NULL,
+    pickup_lat REAL NOT NULL,
+    pickup_lng REAL NOT NULL,
+    destination_address TEXT NOT NULL,
+    destination_lat REAL NOT NULL,
+    destination_lng REAL NOT NULL,
+    distance_km REAL NOT NULL,
+    duration_minutes INTEGER NOT NULL DEFAULT 0,
+    rate_per_km_inr REAL NOT NULL DEFAULT 20,
+    estimated_fare_inr INTEGER NOT NULL,
+    vehicle_type TEXT DEFAULT 'Standard Cab',
+    route_geojson TEXT,
+    status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN (
+        'requested', 'accepted', 'navigating_to_pickup', 'arrived_at_pickup',
+        'in_progress', 'navigating_to_destination', 'completed',
+        'cancelled_by_customer', 'cancelled_by_driver', 'cancelled_by_admin', 'disputed'
+    )),
+    assigned_driver_id TEXT REFERENCES vendor_accounts(id) ON DELETE SET NULL,
+    driver_name TEXT,
+    driver_phone TEXT,
+    vehicle_info TEXT,
+    driver_lat REAL,
+    driver_lng REAL,
+    driver_location_updated_at TEXT,
+    customer_rating INTEGER,
+    customer_feedback TEXT,
+    rated_at TEXT,
+    expires_at TEXT,
+    rejected_driver_ids_json TEXT NOT NULL DEFAULT '[]',
+    timeline_json TEXT NOT NULL DEFAULT '[]',
+    cancel_reason TEXT,
+    cancelled_by_role TEXT,
+    dispute_status TEXT DEFAULT 'none',
+    dispute_notes TEXT,
+    requested_at TEXT NOT NULL DEFAULT (datetime('now')),
+    accepted_at TEXT,
+    started_at TEXT,
+    completed_at TEXT,
+    cancelled_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_cab_rides_status_created ON cab_rides(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_cab_rides_customer ON cab_rides(customer_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_cab_rides_driver ON cab_rides(assigned_driver_id, status);
+
+-- 30. DRIVER CANCELLATION STRIKES & AUDITABLE LIMIT RESET HISTORY
+CREATE TABLE IF NOT EXISTS cab_driver_cancellations (
+    id TEXT PRIMARY KEY,
+    ride_id TEXT NOT NULL REFERENCES cab_rides(id) ON DELETE CASCADE,
+    ride_reference TEXT,
+    driver_id TEXT NOT NULL REFERENCES vendor_accounts(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL,
+    cancelled_at TEXT NOT NULL DEFAULT (datetime('now')),
+    is_active_strike INTEGER NOT NULL DEFAULT 1,
+    reset_by_admin_id TEXT,
+    reset_note TEXT,
+    reset_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_cab_driver_cancel_driver ON cab_driver_cancellations(driver_id, is_active_strike);
+
+-- 31. INDEPENDENT TRAVEL BOOKINGS (Dedicated Travel Desk & Operator Dispatch)
+CREATE TABLE IF NOT EXISTS travel_bookings (
+    id TEXT PRIMARY KEY,
+    booking_reference TEXT NOT NULL UNIQUE,
+    customer_id TEXT REFERENCES user_profiles(id) ON DELETE SET NULL,
+    passenger_name TEXT NOT NULL,
+    age INTEGER,
+    num_people INTEGER NOT NULL DEFAULT 1,
+    contact_number TEXT NOT NULL,
+    email TEXT,
+    pickup_address TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    travel_date TEXT NOT NULL,
+    booking_slot TEXT NOT NULL,
+    service_type TEXT NOT NULL,
+    additional_requirements TEXT,
+    assigned_operator_id TEXT REFERENCES vendor_accounts(id) ON DELETE SET NULL,
+    assigned_operator_name TEXT,
+    status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN (
+        'requested', 'assigned', 'confirmed', 'in_progress', 'completed', 'cancelled'
+    )),
+    operator_notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_travel_bookings_customer ON travel_bookings(customer_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_travel_bookings_status ON travel_bookings(status, created_at);
+
+-- 32. VACATION ESCAPE BOOKINGS (Dedicated Package Catalog & Instant Confirmation)
+CREATE TABLE IF NOT EXISTS vacation_bookings (
+    id TEXT PRIMARY KEY,
+    booking_reference TEXT NOT NULL UNIQUE,
+    customer_id TEXT REFERENCES user_profiles(id) ON DELETE SET NULL,
+    package_id TEXT NOT NULL,
+    package_title TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    category TEXT DEFAULT 'Beach',
+    duration_label TEXT DEFAULT '4 Nights / 5 Days',
+    nights INTEGER NOT NULL DEFAULT 4,
+    price_per_person_inr INTEGER NOT NULL,
+    num_travelers INTEGER NOT NULL DEFAULT 2,
+    total_amount_inr INTEGER NOT NULL,
+    travel_date TEXT NOT NULL,
+    return_date TEXT,
+    passenger_name TEXT NOT NULL,
+    age INTEGER,
+    contact_number TEXT NOT NULL,
+    email TEXT,
+    pickup_address TEXT NOT NULL,
+    special_requirements TEXT,
+    package_image TEXT,
+    assigned_operator_id TEXT REFERENCES vendor_accounts(id) ON DELETE SET NULL,
+    assigned_operator_name TEXT,
+    status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN (
+        'requested', 'confirmed', 'in_progress', 'completed', 'cancelled'
+    )),
+    cancel_reason TEXT,
+    cancelled_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_vacation_bookings_customer ON vacation_bookings(customer_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_vacation_bookings_status ON vacation_bookings(status, created_at);
+
+-- 33. ADMIN-MANAGED VACATION PACKAGES CATALOG
+CREATE TABLE IF NOT EXISTS vacation_packages (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Beach',
+    duration_label TEXT NOT NULL DEFAULT '4 Nights / 5 Days',
+    nights INTEGER NOT NULL DEFAULT 4,
+    days INTEGER NOT NULL DEFAULT 5,
+    price_per_person_inr INTEGER NOT NULL,
+    discount_percent INTEGER NOT NULL DEFAULT 0,
+    discount_badge TEXT DEFAULT '',
+    rating REAL NOT NULL DEFAULT 4.8,
+    reviews_label TEXT DEFAULT '1.2k+ reviews',
+    start_date TEXT,
+    end_date TEXT,
+    image_url TEXT,
+    overview TEXT,
+    inclusions_json TEXT NOT NULL DEFAULT '[]',
+    highlights_json TEXT NOT NULL DEFAULT '[]',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    display_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 34. ADMIN-MANAGED TREKKING EXPEDITIONS CATALOG
+CREATE TABLE IF NOT EXISTS trek_packages (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    difficulty TEXT NOT NULL DEFAULT 'Moderate',
+    altitude_ft TEXT DEFAULT '',
+    duration_label TEXT NOT NULL DEFAULT '4 Nights / 5 Days',
+    nights INTEGER NOT NULL DEFAULT 4,
+    days INTEGER NOT NULL DEFAULT 5,
+    price_per_person_inr INTEGER NOT NULL,
+    discount_percent INTEGER NOT NULL DEFAULT 0,
+    discount_badge TEXT DEFAULT '',
+    rating REAL NOT NULL DEFAULT 4.8,
+    reviews_label TEXT DEFAULT '1.2k+ reviews',
+    start_date TEXT,
+    end_date TEXT,
+    image_url TEXT,
+    overview TEXT,
+    inclusions_json TEXT NOT NULL DEFAULT '[]',
+    highlights_json TEXT NOT NULL DEFAULT '[]',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    display_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 35. ADMIN-MANAGED PWA OFFERS
+CREATE TABLE IF NOT EXISTS app_offers (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    badge TEXT DEFAULT '',
+    offer_price_inr INTEGER NOT NULL,
+    original_price_inr INTEGER,
+    image_url TEXT,
+    caption TEXT DEFAULT '',
+    cta_href TEXT DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    display_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 36. ADMIN-MANAGED APP LAUNCH AD POPUPS
+CREATE TABLE IF NOT EXISTS app_popups (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    subtitle TEXT DEFAULT '',
+    badge TEXT DEFAULT '',
+    image_url TEXT,
+    cta_label TEXT DEFAULT 'Explore Now',
+    cta_href TEXT DEFAULT '/smart-tour-booking?pwa=1',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 37. PWA SUPPORT INBOX MESSAGES
+CREATE TABLE IF NOT EXISTS support_messages (
+    id TEXT PRIMARY KEY,
+    ticket_id TEXT NOT NULL UNIQUE,
+    customer_name TEXT NOT NULL,
+    customer_email TEXT NOT NULL,
+    topic TEXT NOT NULL DEFAULT 'General Support',
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    admin_reply TEXT,
+    replied_by TEXT,
+    replied_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 38. FIRST-PARTY VISITOR ANALYTICS (PRIVACY-PRESERVING)
+CREATE TABLE IF NOT EXISTS analytics_visitors (
+    visitor_id TEXT PRIMARY KEY,
+    first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+    total_sessions INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS analytics_sessions (
+    session_id TEXT PRIMARY KEY,
+    visitor_id TEXT NOT NULL,
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_activity_at TEXT NOT NULL DEFAULT (datetime('now')),
+    landing_page TEXT NOT NULL DEFAULT '/',
+    exit_page TEXT NOT NULL DEFAULT '/',
+    application_source TEXT NOT NULL DEFAULT 'website',
+    visitor_type TEXT NOT NULL DEFAULT 'new',
+    device_category TEXT NOT NULL DEFAULT 'desktop',
+    browser_category TEXT NOT NULL DEFAULT 'other',
+    source TEXT NOT NULL DEFAULT 'Direct Traffic',
+    medium TEXT DEFAULT '',
+    campaign TEXT DEFAULT '',
+    utm_term TEXT DEFAULT '',
+    utm_content TEXT DEFAULT '',
+    referrer_host TEXT DEFAULT '',
+    country TEXT DEFAULT 'Unknown',
+    region TEXT DEFAULT '',
+    city TEXT DEFAULT '',
+    page_views_count INTEGER NOT NULL DEFAULT 0,
+    duration_seconds INTEGER NOT NULL DEFAULT 0,
+    converted INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_analytics_sessions_started ON analytics_sessions(started_at);
+CREATE INDEX IF NOT EXISTS idx_analytics_sessions_activity ON analytics_sessions(last_activity_at);
+CREATE INDEX IF NOT EXISTS idx_analytics_sessions_visitor ON analytics_sessions(visitor_id);
+CREATE INDEX IF NOT EXISTS idx_analytics_sessions_app ON analytics_sessions(application_source);
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+    id TEXT PRIMARY KEY,
+    event_name TEXT NOT NULL,
+    timestamp TEXT NOT NULL DEFAULT (datetime('now')),
+    session_id TEXT NOT NULL,
+    visitor_id TEXT NOT NULL,
+    user_id TEXT,
+    page_path TEXT NOT NULL DEFAULT '/',
+    page_title TEXT DEFAULT '',
+    referrer_host TEXT DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'Direct Traffic',
+    medium TEXT DEFAULT '',
+    campaign TEXT DEFAULT '',
+    utm_term TEXT DEFAULT '',
+    utm_content TEXT DEFAULT '',
+    device_category TEXT NOT NULL DEFAULT 'desktop',
+    browser_category TEXT NOT NULL DEFAULT 'other',
+    application_source TEXT NOT NULL DEFAULT 'website',
+    engagement_ms INTEGER NOT NULL DEFAULT 0,
+    consent_status TEXT NOT NULL DEFAULT 'granted',
+    meta_json TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_analytics_events_ts ON analytics_events(timestamp);
+CREATE INDEX IF NOT EXISTS idx_analytics_events_session ON analytics_events(session_id, event_name);
+CREATE INDEX IF NOT EXISTS idx_analytics_events_page ON analytics_events(page_path);
+
+-- 39. LIVE CAB TRACKING SESSIONS & LOCATION UPDATES
+CREATE TABLE IF NOT EXISTS trip_tracking_sessions (
+    id TEXT PRIMARY KEY,
+    ride_id TEXT NOT NULL UNIQUE,
+    vendor_id TEXT NOT NULL,
+    customer_id TEXT,
+    status TEXT NOT NULL DEFAULT 'active',
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    stopped_at TEXT,
+    last_update_at TEXT,
+    last_lat REAL,
+    last_lng REAL,
+    last_accuracy_m REAL,
+    last_speed_mps REAL,
+    last_heading REAL,
+    distance_remaining_km REAL,
+    eta_minutes INTEGER,
+    update_count INTEGER NOT NULL DEFAULT 0,
+    failed_update_count INTEGER NOT NULL DEFAULT 0,
+    is_stale INTEGER NOT NULL DEFAULT 0,
+    tracking_source TEXT DEFAULT 'foreground_pwa',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_tts_ride ON trip_tracking_sessions(ride_id);
+CREATE INDEX IF NOT EXISTS idx_tts_status ON trip_tracking_sessions(status, last_update_at);
+
+CREATE TABLE IF NOT EXISTS trip_location_updates (
+    id TEXT PRIMARY KEY,
+    ride_id TEXT NOT NULL,
+    vendor_id TEXT NOT NULL,
+    lat REAL NOT NULL,
+    lng REAL NOT NULL,
+    accuracy_m REAL,
+    speed_mps REAL,
+    heading REAL,
+    source TEXT DEFAULT 'gps',
+    recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_tlu_ride_time ON trip_location_updates(ride_id, recorded_at);
+
+-- 40. TRIP SAFETY & SOS EVENTS
+CREATE TABLE IF NOT EXISTS trip_safety_events (
+    id TEXT PRIMARY KEY,
+    ride_id TEXT,
+    booking_ref TEXT,
+    actor_role TEXT NOT NULL,
+    actor_id TEXT,
+    actor_name TEXT,
+    event_type TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'high',
+    lat REAL,
+    lng REAL,
+    notes TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    resolved_by TEXT,
+    resolved_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_tse_status ON trip_safety_events(status, created_at);
+
+-- 41. TEMPORARY TRIP SHARE TOKENS
+CREATE TABLE IF NOT EXISTS trip_share_tokens (
+    token TEXT PRIMARY KEY,
+    ride_id TEXT NOT NULL,
+    created_by_user_id TEXT,
+    expires_at TEXT NOT NULL,
+    revoked INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_tst_ride ON trip_share_tokens(ride_id);
+
+-- 42. SMART TRAVEL COMPANION CHECKLISTS & REVIEWS
+CREATE TABLE IF NOT EXISTS trip_companion_checklists (
+    id TEXT PRIMARY KEY,
+    booking_ref TEXT NOT NULL,
+    customer_id TEXT,
+    item_key TEXT NOT NULL,
+    label TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'packing',
+    is_done INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(booking_ref, item_key)
+);
+
+CREATE TABLE IF NOT EXISTS trip_reviews (
+    id TEXT PRIMARY KEY,
+    booking_ref TEXT NOT NULL,
+    customer_id TEXT,
+    target_type TEXT NOT NULL,
+    target_id TEXT,
+    target_name TEXT,
+    rating INTEGER NOT NULL,
+    comment TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_tr_booking ON trip_reviews(booking_ref);
 `;
 
 module.exports = { DDL_STATEMENTS };
