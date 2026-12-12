@@ -629,59 +629,6 @@ class TripMozyDatabase {
       for (const [k, v, d] of defaults) {
         insert.run(k, JSON.stringify(v), d);
       }
-
-      // Seed 2 Demo Cab Captains once in non-test runtimes (Admin can manage/remove in Cab Settings)
-      const capSeedFlag = this.db.prepare("SELECT value FROM system_settings WHERE key = 'demo_captains_seeded'").get();
-      if (!capSeedFlag && process.env.NODE_ENV !== 'test') {
-        const demoCaps = [
-          {
-            uid: 'cap_user_demo_01',
-            vid: 'cap_vendor_demo_01',
-            name: 'Amit Kumar',
-            biz: 'Amit Kumar (Cab Captain)',
-            phone: '+919876541001',
-            email: 'captain1@tripmozy.demo',
-            vehType: 'AC Sedan',
-            vehNo: 'WB01AX1234',
-            lic: 'DL-WB01-1001',
-            city: 'Kolkata',
-            pass: 'Captain@1001'
-          },
-          {
-            uid: 'cap_user_demo_02',
-            vid: 'cap_vendor_demo_02',
-            name: 'Vikram Das',
-            biz: 'Vikram Das (Cab Captain)',
-            phone: '+919876541002',
-            email: 'captain2@tripmozy.demo',
-            vehType: 'AC SUV',
-            vehNo: 'WB02CD5678',
-            lic: 'DL-WB02-1002',
-            city: 'Kolkata',
-            pass: 'Captain@1002'
-          }
-        ];
-
-        const uStmt = this.db.prepare(`
-          INSERT OR IGNORE INTO user_profiles (id, email, phone, role, display_name, password_hash, city, status, is_phone_verified, is_email_verified)
-          VALUES (?, ?, ?, 'vendor', ?, ?, ?, 'active', 1, 1)
-        `);
-        const vStmt = this.db.prepare(`
-          INSERT OR IGNORE INTO vendor_accounts (
-            id, user_id, business_name, contact_person, contact_phone, contact_email,
-            verification_status, agreement_signed_at, commission_rate_basis_points,
-            is_driver_online, vehicle_type, vehicle_number, license_number, city, account_scope, status
-          ) VALUES (?, ?, ?, ?, ?, ?, 'verified', datetime('now'), 0, 1, ?, ?, ?, ?, 'cab_only', 'active')
-        `);
-
-        for (const c of demoCaps) {
-          const pHash = hashPasswordScrypt(c.pass);
-          uStmt.run(c.uid, c.email, c.phone, c.name, pHash, c.city);
-          vStmt.run(c.vid, c.uid, c.biz, c.name, c.phone, c.email, c.vehType, c.vehNo, c.lic, c.city);
-        }
-
-        insert.run('demo_captains_seeded', JSON.stringify('1'), 'Initial demo Cab Captain accounts seeded once');
-      }
     } catch (e) {
       console.warn('[TripMozy DB] Seed warning:', e.message);
     }

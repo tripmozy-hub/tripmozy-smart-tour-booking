@@ -173,6 +173,10 @@ const appHandler = async (req, res) => {
 
   // Apply defense-in-depth security headers (HSTS, clickjacking, MIME sniffing, CSP) & dynamic CORS
   applySecurityHeaders(req, res);
+  if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/admin/')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+  }
 
   if (method === 'OPTIONS') {
     res.writeHead(204);
@@ -1769,6 +1773,12 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   }
 
   if (pathname === '/api/support-messages' && method === 'POST') {
+    const clientIp = getClientIp();
+    const supportLimit = rateLimiter.checkLimit(`support_ip:${clientIp}`, 10, 10 * 60 * 1000, 10 * 60 * 1000);
+    if (!supportLimit.allowed) {
+      sendJson(429, { error: `Too many support requests from this network. Please wait ${supportLimit.retryAfterSeconds} seconds.` });
+      return;
+    }
     readBody((err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON request body' });
       try {
@@ -1801,8 +1811,8 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
               'tripmozy@gmail.com',
               `[TripMozy Support ${ticketId}] ${topic} — ${name}`,
               `<div style="font-family:sans-serif;line-height:1.6;">
-                <h3>New Support Message (${ticketId})</h3>
-                <p><strong>Name:</strong> ${name}<br><strong>Email:</strong> ${email}<br><strong>Topic:</strong> ${topic}</p>
+                <h3>New Support Message (${escHtml(ticketId)})</h3>
+                <p><strong>Name:</strong> ${escHtml(name)}<br><strong>Email:</strong> ${escHtml(email)}<br><strong>Topic:</strong> ${escHtml(topic)}</p>
                 <p style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;">${message.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}</p>
               </div>`,
               { fromName: 'tripmozysupport' }
