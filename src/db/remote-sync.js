@@ -261,20 +261,36 @@ class RemoteSyncManager {
 
   _applyExternalOps(ops, nextCursor) {
     this.db.withSuppressedTracking(() => {
-      this.db.transaction((tx) => {
-        for (const op of ops) {
-          try {
-            tx.execute(op.sql, Array.isArray(op.params) ? op.params : []);
-          } catch (err) {
-            const msg = String(err.message || '');
-            if (msg.includes('UNIQUE constraint failed') || msg.includes('PRIMARYKEY')) {
-              continue;
+      if (this.db && this.db.rawDb) {
+        try { this.db.rawDb.exec('PRAGMA foreign_keys = OFF;'); } catch (_) {}
+      }
+      try {
+        this.db.transaction((tx) => {
+          for (const op of ops) {
+            try {
+              tx.execute(op.sql, Array.isArray(op.params) ? op.params : []);
+            } catch (err) {
+              const msg = String(err.message || '');
+              if (
+                msg.includes('UNIQUE constraint failed') ||
+                msg.includes('PRIMARYKEY') ||
+                msg.includes('FOREIGN KEY constraint failed') ||
+                msg.includes('constraint failed') ||
+                msg.includes('no such table') ||
+                msg.includes('no such column')
+              ) {
+                continue;
+              }
+              throw err;
             }
-            throw err;
           }
+          this.setLocalCursor(nextCursor);
+        });
+      } finally {
+        if (this.db && this.db.rawDb) {
+          try { this.db.rawDb.exec('PRAGMA foreign_keys = ON;'); } catch (_) {}
         }
-        this.setLocalCursor(nextCursor);
-      });
+      }
     });
   }
 

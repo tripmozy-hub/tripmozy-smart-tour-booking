@@ -137,7 +137,7 @@ class AuthService {
   }
 
   // Send 6-digit OTP code to Customer or Tour Operator
-  sendOtp({ identifier, email = null, phone = null, name = null, fullName = null, role = 'customer', mode = 'any', businessName = null, accountScope = 'all', vehicleType = null, vehicleNumber = null, city = null, restoreProfile = false }) {
+  sendOtp({ identifier, email = null, phone = null, name = null, fullName = null, password = null, role = 'customer', mode = 'any', businessName = null, accountScope = 'all', vehicleType = null, vehicleNumber = null, city = null, restoreProfile = false }) {
     let effAccountScope = accountScope === 'cab_only' ? 'cab_only' : 'all';
     if (String(role).toLowerCase() === 'captain') {
       role = 'vendor';
@@ -347,11 +347,14 @@ class AuthService {
 
     const hasEmail = !!(inputEmail || isEmail);
     const primaryTarget = inputEmail || (isEmail ? cleanId : (inputPhone || cleanId));
+    const cleanChallengePassword = password ? String(password).trim() : '';
+    const challengePasswordHash = cleanChallengePassword.length >= 6 ? hashPasswordScrypt(cleanChallengePassword) : null;
     const challengeToken = signPayloadToken({
       type: 'otp_challenge',
       id: cleanId,
       otpId: challengeOtpId,
       otpHash: challengeOtpHash,
+      passwordHash: challengePasswordHash,
       role,
       mode,
       email: inputEmail || (isEmail ? cleanId : null),
@@ -1114,7 +1117,7 @@ class AuthService {
     if (cleanPassword && cleanPassword.length < 8) {
       throw new Error('Password must be at least 8 characters long.');
     }
-    const scryptPasswordHash = cleanPassword ? hashPasswordScrypt(cleanPassword) : null;
+    const scryptPasswordHash = cleanPassword ? hashPasswordScrypt(cleanPassword) : (challenge && challenge.passwordHash ? String(challenge.passwordHash) : null);
 
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(); // 30 days
 
@@ -1162,7 +1165,8 @@ class AuthService {
           accountScope: effScope,
           vehicleType: effVehicleType,
           vehicleNumber: effVehicleNumber,
-          city: effCity
+          city: effCity,
+          passwordHash: scryptPasswordHash
         });
       }
 
@@ -1850,7 +1854,7 @@ class AuthService {
   }
 
   // Register a new Tour Operator Partner or Cab Captain account
-  registerNewVendor({ cleanId, isEmail, cleanDigits, name = null, fullName = null, phone = null, email = null, businessName = null, accountScope = 'all', vehicleType = null, vehicleNumber = null, city = null }) {
+  registerNewVendor({ cleanId, isEmail, cleanDigits, name = null, fullName = null, phone = null, email = null, businessName = null, accountScope = 'all', vehicleType = null, vehicleNumber = null, city = null, passwordHash = null }) {
     const isCaptainScope = accountScope === 'cab_only';
     return this.db.transaction((tx) => {
       const inputName = (name || fullName || '').trim();
@@ -1868,18 +1872,23 @@ class AuthService {
       if (!user) {
         const userId = tx.uuid();
         tx.execute(`
-          INSERT INTO user_profiles (id, email, phone, role, display_name, status, is_email_verified, is_phone_verified)
-          VALUES (?, ?, ?, 'vendor', ?, 'active', ?, ?)
+          INSERT INTO user_profiles (id, email, phone, role, display_name, password_hash, status, is_email_verified, is_phone_verified)
+          VALUES (?, ?, ?, 'vendor', ?, ?, 'active', ?, ?)
         `, [
           userId,
           userEmail,
           userPhone,
           displayName,
+          passwordHash || null,
           userEmail.includes('@') && !userEmail.includes('@tripmozy.local') ? 1 : 0,
           userPhone && !userPhone.includes('98765 43210') ? 1 : 0
         ]);
         user = tx.queryOne('SELECT * FROM user_profiles WHERE id = ?', [userId]);
       } else {
+        if (passwordHash && !user.password_hash) {
+          tx.execute('UPDATE user_profiles SET password_hash = ? WHERE id = ?', [passwordHash, user.id]);
+          user.password_hash = passwordHash;
+        }
         if (user.role !== 'vendor') {
           tx.execute("UPDATE user_profiles SET role = 'vendor' WHERE id = ?", [user.id]);
           user.role = 'vendor';
