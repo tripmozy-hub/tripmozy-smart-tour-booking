@@ -2006,7 +2006,13 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           destinationLng: body?.destinationLng,
           vehicleType: body?.vehicleType || 'Standard Cab'
         });
-        sendJson(201, { success: true, ride });
+        const rideToken = signPayloadToken({
+          type: 'cab_ride_access',
+          rideId: ride.id,
+          customerId: ride.customerId || null,
+          exp: Date.now() + 24 * 60 * 60 * 1000
+        }, getActionSecret());
+        sendJson(201, { success: true, ride, rideToken });
         cpanelSync.emit('cab_ride_created', ride.id, ride);
       } catch (e) {
         sendJson(400, { error: e.message });
@@ -2015,15 +2021,26 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  const resolveRideTokenUser = (rideId) => {
+    const rawRideToken = String(req.headers['x-ride-token'] || reqUrl.searchParams.get('rideToken') || '').trim();
+    if (!rawRideToken) return null;
+    const rideTok = verifyPayloadToken(rawRideToken, getActionSecret(), { expectedType: 'cab_ride_access' });
+    if (!rideTok || rideTok.rideId !== rideId) return null;
+    return { id: rideTok.customerId || rideId, role: 'customer' };
+  };
+
   if (pathname.match(/^\/api\/cab\/rides\/[^/]+$/) && method === 'GET') {
     const rideId = pathname.split('/')[4];
     const session = getVerifiedSession('customer') || getVerifiedSession();
-    if (!session || !session.authenticated || !session.user) {
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
       sendJson(401, { error: 'Sign in required to inspect ride status' });
       return;
     }
     try {
-      const ride = cabService.getRideForCustomer(rideId, { ...session.user, role: session.role });
+      const ride = cabService.getRideForCustomer(rideId, authUser);
       if (!ride) return sendJson(404, { error: 'Cab ride not found' });
       sendJson(200, { success: true, ride });
     } catch (e) {
@@ -2035,7 +2052,10 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/cancel$/) && method === 'POST') {
     const rideId = pathname.split('/')[4];
     const session = getVerifiedSession('customer') || getVerifiedSession();
-    if (!session || !session.authenticated || !session.user) {
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
       sendJson(401, { error: 'Sign in required to cancel a ride' });
       return;
     }
@@ -2044,7 +2064,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       try {
         const ride = cabService.customerCancelRide({
           rideId,
-          user: { ...session.user, role: session.role },
+          user: authUser,
           reason: body?.reason || 'Cancelled by customer'
         });
         trackingService.stopTrackingForRide(rideId, 'cancelled');
