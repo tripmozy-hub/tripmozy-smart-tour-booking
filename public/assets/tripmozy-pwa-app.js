@@ -324,7 +324,7 @@
       '  <section class="tma-quick-row" aria-label="Quick Actions">',
       '    <a class="tma-quick-item" href="/smart-tour-booking?pwa=1">',
       '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5V2.5h6V5"/><rect x="6" y="5" width="12" height="14" rx="2"/><path d="M10 9h4"/><path d="M10 13h4"/><circle cx="8.5" cy="20.5" r="1.5"/><circle cx="15.5" cy="20.5" r="1.5"/></svg></span>',
-      '      <span class="tma-quick-label">Auto Tour<br>&amp; Hotels</span>',
+      '      <span class="tma-quick-label">Auto Tour<br>Booking</span>',
       '    </a>',
       '    <a class="tma-quick-item" href="/cab-service?pwa=1">',
       '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M5 11l2-5h10l2 5"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></span>',
