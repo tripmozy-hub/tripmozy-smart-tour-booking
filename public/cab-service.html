@@ -772,8 +772,6 @@
       </a>
     </div>
 
-    <div class="rate-pill" id="cabRatePill">Flat ₹20 / Road Km</div>
-
     <nav class="top-nav-tabs" aria-label="Cab Navigation">
       <button type="button" class="top-tab-btn is-active" data-cab-nav="book">Book Cab</button>
       <button type="button" class="top-tab-btn" data-cab-nav="rides">My Rides</button>
@@ -2387,7 +2385,6 @@
       fetch('/api/cab/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
         if (c && c.ratePerKmINR) {
           state.ratePerKmINR = Number(c.ratePerKmINR);
-          document.getElementById('cabRatePill').textContent = 'Flat ₹' + state.ratePerKmINR + ' / Road Km';
           document.getElementById('heroRateBadge').textContent = 'Tap to Book';
           document.getElementById('infoRateBadge').textContent = '₹' + state.ratePerKmINR + ' per KM';
           document.getElementById('dispFormula').textContent = 'Road km × ₹' + state.ratePerKmINR;
