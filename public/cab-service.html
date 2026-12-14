@@ -535,9 +535,18 @@
       transition: all 0.15s;
     }
     .veh-card.is-selected {
-      border-color: var(--navy);
+      border-color: var(--orange);
       background: #FFFFFF;
-      box-shadow: 0 6px 14px rgba(11, 34, 57, 0.1);
+      box-shadow: 0 6px 14px rgba(255, 121, 0, 0.14);
+    }
+    .veh-img {
+      width: 100%;
+      height: 64px;
+      object-fit: contain;
+      background: #FFFFFF;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      display: block;
     }
     .veh-name { font-size: 13px; font-weight: 800; color: var(--navy); }
     .veh-sub { font-size: 11px; color: var(--muted); }
@@ -900,20 +909,24 @@
           <div class="sec-mini-title" style="margin-top:8px;">Select Vehicle Category</div>
           <div class="vehicle-grid" id="vehicleGrid">
             <div class="veh-card is-selected" data-vehicle="Standard Cab">
+              <img class="veh-img" src="/images/cab-mini.jpg" alt="Mini / Standard Cab">
               <div class="veh-name">Mini / Standard</div>
-              <div class="veh-sub" data-veh-rate>₹20/km · Up to 4 guests</div>
+              <div class="veh-sub">Up to 4 guests</div>
             </div>
             <div class="veh-card" data-vehicle="AC Sedan">
+              <img class="veh-img" src="/images/cab-sedan.jpg" alt="AC Sedan">
               <div class="veh-name">AC Sedan</div>
-              <div class="veh-sub" data-veh-rate>₹20/km · Dzire / Etios</div>
+              <div class="veh-sub">Dzire / Etios · 4 guests</div>
             </div>
             <div class="veh-card" data-vehicle="AC SUV">
+              <img class="veh-img" src="/images/cab-suv.jpg" alt="AC SUV">
               <div class="veh-name">AC SUV</div>
-              <div class="veh-sub" data-veh-rate>₹20/km · Crysta / Ertiga</div>
+              <div class="veh-sub">Crysta / Ertiga · 6–7 guests</div>
             </div>
             <div class="veh-card" data-vehicle="Hill Specialist Cab">
+              <img class="veh-img" src="/images/cab-hill.jpg" alt="Hill Specialist Cab">
               <div class="veh-name">Hill Specialist</div>
-              <div class="veh-sub" data-veh-rate>₹20/km · Mountain driver</div>
+              <div class="veh-sub">Mountain 4x4 driver</div>
             </div>
           </div>
 
@@ -2389,9 +2402,6 @@
           document.getElementById('infoRateBadge').textContent = '₹' + state.ratePerKmINR + ' per KM';
           document.getElementById('dispFormula').textContent = 'Road km × ₹' + state.ratePerKmINR;
           document.getElementById('infoPricingCopy').textContent = 'Fares are calculated using real road distance (OSRM / Geoapify routing) multiplied by our configured flat rate (currently ₹' + state.ratePerKmINR + ' per kilometer). Zero surge guesses and zero straight-line estimates.';
-          document.querySelectorAll('[data-veh-rate]').forEach(function (el) {
-            el.textContent = el.textContent.replace(/₹\d+\/km/, '₹' + state.ratePerKmINR + '/km');
-          });
         }
       }).catch(function () {});
 
