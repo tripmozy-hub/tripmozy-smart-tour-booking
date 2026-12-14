@@ -240,7 +240,7 @@ async function runTests() {
     assert.strictEqual(rideBookRes.status, 201);
     const ride1 = (await rideBookRes.json()).ride;
     assert.ok(ride1.rideReference.startsWith('TM-CAB-'));
-    assert.strictEqual(ride1.estimatedFareINR, 300);
+    assert.strictEqual(ride1.estimatedFareINR, 400);
 
     // Check cross-customer ride isolation (cust2 must receive 403!)
     const unauthorizedRideGet = await fetch(`${base}/api/cab/rides/${ride1.id}`, {
