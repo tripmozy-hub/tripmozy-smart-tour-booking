@@ -303,6 +303,26 @@
     }
     .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
     .footer-links a { color: #FCD34D; text-decoration: none; font-weight: 600; }
+
+    /* REACTIVE HOVER & POLISH */
+    .stat-card, .ride-card, .desk-tab, .btn-accept, .btn-reject, .btn-step, .btn-gps, .status-toggle, .btn-header {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.18s ease,
+                  border-color 0.18s ease,
+                  background-color 0.18s ease;
+    }
+    .stat-card:hover, .ride-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--orange);
+      box-shadow: 0 14px 30px rgba(6, 29, 85, 0.11);
+    }
+    .btn-accept:not(:disabled):hover, .btn-step:not(:disabled):hover, .status-toggle:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(6, 29, 85, 0.2);
+    }
+    .btn-reject:not(:disabled):hover, .btn-gps:not(:disabled):hover {
+      transform: translateY(-1px);
+    }
   </style>
 </head>
 <body>

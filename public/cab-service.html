@@ -769,6 +769,62 @@
       cursor: pointer; font-family: inherit; text-decoration: none;
     }
     .mob-nav-btn.is-active { color: var(--orange); }
+
+    /* REACTIVE HOVER & TACTILE MICRO-INTERACTIONS */
+    .veh-card, .qa-tile, .trip-mode-pill, .how-step, .metric-box,
+    .btn-amber, .btn-navy, .btn-outline, .btn-danger-outline,
+    .top-tab-btn, .back-home-btn, .swap-btn, .cab-hero-rate, .mob-nav-btn {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.18s ease,
+                  border-color 0.18s ease,
+                  background-color 0.18s ease;
+    }
+    .veh-img { transition: transform 0.22s ease; }
+    .veh-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--orange);
+      background: #FFFFFF;
+      box-shadow: 0 10px 22px rgba(255, 121, 0, 0.14);
+    }
+    .veh-card:hover .veh-img { transform: scale(1.05); }
+    .qa-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--orange);
+      background: #FFFBF5;
+      box-shadow: 0 8px 18px rgba(6, 29, 85, 0.08);
+    }
+    .how-step:hover {
+      transform: translateY(-2px);
+      border-color: var(--orange);
+      background: #FFFFFF;
+      box-shadow: 0 6px 14px rgba(6, 29, 85, 0.07);
+    }
+    .trip-mode-pill:not(.is-active):hover { color: var(--navy); background: rgba(255,255,255,0.6); }
+    .btn-amber:not(:disabled):hover, .cab-hero-rate:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(255, 121, 0, 0.36);
+    }
+    .btn-navy:not(:disabled):hover, .top-tab-btn:hover, .back-home-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(6, 29, 85, 0.22);
+    }
+    .btn-outline:hover {
+      transform: translateY(-1px);
+      border-color: var(--navy);
+      background: #F4F7FC;
+    }
+    .swap-btn:hover {
+      transform: translateY(-50%) rotate(180deg);
+      border-color: var(--orange);
+      color: var(--orange);
+    }
+    .route-inputs-box:focus-within {
+      border-color: var(--orange) !important;
+      box-shadow: 0 0 0 3px rgba(255, 121, 0, 0.14) !important;
+    }
+    .veh-card:active, .qa-tile:active, .btn-amber:active, .btn-navy:active, .btn-outline:active {
+      transform: scale(0.98);
+    }
   </style>
 </head>
 <body>
