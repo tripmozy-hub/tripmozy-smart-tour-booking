@@ -69,7 +69,7 @@
       'body.tm-pwa-app-active.tm-pwa-auth-locked #tmHelpRoot{bottom:20px !important;}',
       'body.tm-pwa-app-active.tm-pwa-auth-locked #tmPwaAppShell{opacity:0;pointer-events:none;max-height:100vh;overflow:hidden;}',
       '#tmaAuthGate{position:fixed;inset:0;z-index:2147482000;background:#F7F5F0;overflow-y:auto;display:none;flex-direction:column;font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#14171C;}',
-      'body.tm-pwa-auth-locked #tmaAuthGate{display:flex;}',
+      'body.tm-pwa-auth-locked #tmaAuthGate{display:flex !important;}',
       '.tma-auth-hero{position:relative;height:158px;background:#111317;overflow:hidden;display:flex;align-items:flex-end;justify-content:space-between;padding:18px 20px;flex-shrink:0;}',
       '.tma-auth-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(0.75) contrast(1.04);}',
       '.tma-auth-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,19,23,0.45) 0%,rgba(17,19,23,0.88) 100%);}',
@@ -286,6 +286,7 @@
     if (!document.body || document.getElementById('tmPwaAppShell')) return;
     injectAppStyles();
     document.body.classList.add('tm-pwa-app-active');
+    document.documentElement.classList.remove('tm-pwa-booting');
 
     var today = new Date().toISOString().split('T')[0];
     var shell = document.createElement('div');
