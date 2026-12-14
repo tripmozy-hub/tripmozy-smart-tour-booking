@@ -825,6 +825,24 @@
     .veh-card:active, .qa-tile:active, .btn-amber:active, .btn-navy:active, .btn-outline:active {
       transform: scale(0.98);
     }
+    body.tm-dark-mode {
+      background: linear-gradient(180deg, rgba(6,17,36,0.92), rgba(10,25,52,0.95)), url('/images/app-bg.jpg') center/cover no-repeat fixed !important;
+      color: #F8FAFC !important;
+    }
+    body.tm-dark-mode .cab-card, body.tm-dark-mode .veh-card, body.tm-dark-mode .qa-tile,
+    body.tm-dark-mode .how-step, body.tm-dark-mode .route-inputs-box, body.tm-dark-mode .metric-box,
+    body.tm-dark-mode .mobile-nav, body.tm-dark-mode .map-panel {
+      background: #0F1D36 !important;
+      color: #F8FAFC !important;
+      border-color: rgba(255,255,255,0.14) !important;
+    }
+    body.tm-dark-mode .cab-input, body.tm-dark-mode .solid-input, body.tm-dark-mode .veh-name,
+    body.tm-dark-mode .view-title, body.tm-dark-mode .sec-mini-title, body.tm-dark-mode .how-step {
+      color: #F8FAFC !important;
+    }
+    body.tm-dark-mode .solid-input { background: #0B172E !important; border-color: rgba(255,255,255,0.18) !important; }
+    body.tm-dark-mode .trip-mode-pills { background: #091428 !important; border-color: rgba(255,255,255,0.12) !important; }
+    body.tm-dark-mode .trip-mode-pill.is-active { background: #1E3A6D !important; color: #FFFFFF !important; }
   </style>
   <style id="tmAppBgStyle">body{background:#F4F7FC url('/images/app-bg.jpg') center/cover no-repeat fixed !important;}</style>
 </head>
@@ -845,7 +863,10 @@
       <button type="button" class="top-tab-btn" data-cab-nav="info">Cab Info &amp; FAQ</button>
       <a href="/?pwa-app=1#my-trips" class="top-tab-btn" id="cabMyTripsLink" style="text-decoration:none;">My Trips</a>
     </nav>
-    <button type="button" class="back-home-btn" id="topSupportIconBtn" title="TripMozy Help &amp; Support" aria-label="TripMozy Help" style="width:auto;padding:0 13px;font-size:12px;">Help</button>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button type="button" class="back-home-btn" id="cabThemeToggleBtn" title="Switch Dark / Bright Mode" aria-label="Switch Dark or Bright Mode" style="font-size:15px;">&#9790;</button>
+      <button type="button" class="back-home-btn" id="topSupportIconBtn" title="TripMozy Help &amp; Support" aria-label="TripMozy Help" style="width:auto;padding:0 13px;font-size:12px;">Help</button>
+    </div>
   </header>
 
   <main class="cab-shell">
@@ -1373,6 +1394,24 @@
         document.getElementById('cabBrandLink').href = homeHref;
         document.getElementById('mobHomeLink').href = homeHref;
         document.getElementById('cabMyTripsLink').href = '/?pwa-app=1#my-trips';
+      }
+
+      function applyCabTheme(mode) {
+        var isDark = mode === 'dark';
+        document.body.classList.toggle('tm-dark-mode', isDark);
+        var btn = document.getElementById('cabThemeToggleBtn');
+        if (btn) {
+          btn.innerHTML = isDark ? '&#9728;' : '&#9790;';
+          btn.title = isDark ? 'Switch to Bright Mode' : 'Switch to Dark Mode';
+        }
+        try { localStorage.setItem('tm_app_theme', isDark ? 'dark' : 'light'); } catch (_) {}
+      }
+      try { applyCabTheme(localStorage.getItem('tm_app_theme') || 'light'); } catch (_) {}
+      var cabThemeBtn = document.getElementById('cabThemeToggleBtn');
+      if (cabThemeBtn) {
+        cabThemeBtn.addEventListener('click', function () {
+          applyCabTheme(document.body.classList.contains('tm-dark-mode') ? 'light' : 'dark');
+        });
       }
 
       function esc(str) {

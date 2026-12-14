@@ -266,7 +266,18 @@
       '.tma-cap-btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}',
       '.tma-cap-accept{border:none;border-radius:10px;padding:11px 12px;font-size:13px;font-weight:800;cursor:pointer;background:#1B5E44;color:#FFFFFF;}',
       '.tma-cap-reject{border:1px solid #E5B7B7;border-radius:10px;padding:11px 12px;font-size:13px;font-weight:700;cursor:pointer;background:#FDF1F1;color:#9B2C2C;}',
-      '.tma-cap-step-btn{width:100%;border:none;border-radius:10px;padding:12px;font-size:13.5px;font-weight:800;cursor:pointer;background:#0B2239;color:#FFFFFF;margin-top:10px;}'
+      '.tma-cap-step-btn{width:100%;border:none;border-radius:10px;padding:12px;font-size:13.5px;font-weight:800;cursor:pointer;background:#0B2239;color:#FFFFFF;margin-top:10px;}',
+      'body.tm-dark-mode,html.tm-dark-mode body{background:#061124 !important;color:#F8FAFC !important;}',
+      'body.tm-dark-mode #tmPwaAppShell{background:linear-gradient(180deg,rgba(6,17,36,0.92),rgba(10,25,52,0.94)),url(\'/images/app-bg.jpg\') center/cover no-repeat fixed !important;color:#F8FAFC !important;}',
+      'body.tm-dark-mode .tma-header{background:rgba(8,19,40,0.94) !important;border-bottom-color:rgba(255,255,255,0.12) !important;}',
+      'body.tm-dark-mode .tma-brand-title,body.tm-dark-mode .tma-sec-title,body.tm-dark-mode .tma-service-title{color:#F8FAFC !important;}',
+      'body.tm-dark-mode .tma-brand-sub,body.tm-dark-mode .tma-sec-sub,body.tm-dark-mode .tma-service-desc,body.tm-dark-mode .tma-quick-label{color:#CBD5E1 !important;}',
+      'body.tm-dark-mode .tma-quick-icon,body.tm-dark-mode .tma-service-card,body.tm-dark-mode .tma-icon-btn,body.tm-dark-mode .tma-avatar-btn,body.tm-dark-mode .tma-vac-inc-item,body.tm-dark-mode .tma-cap-card{background:#0F1D36 !important;color:#F8FAFC !important;border-color:rgba(255,255,255,0.12) !important;}',
+      'body.tm-dark-mode #tmaBottomNav,body.tm-dark-mode .tma-nav{background:rgba(8,19,40,0.96) !important;border-top-color:rgba(255,255,255,0.12) !important;}',
+      'body.tm-dark-mode .tma-nav-btn{color:#94A3B8 !important;}',
+      'body.tm-dark-mode .tma-nav-btn.is-active{color:#FF7900 !important;}',
+      'body.tm-dark-mode details{background:#0F1D36 !important;color:#E2E8F0 !important;border-color:rgba(255,255,255,0.12) !important;}',
+      'body.tm-dark-mode input,body.tm-dark-mode select,body.tm-dark-mode textarea{background:#0B172E !important;color:#F8FAFC !important;border-color:rgba(255,255,255,0.18) !important;}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
   }
@@ -286,6 +297,7 @@
       '    <div class="tma-brand-sub">Memories Begin With a Booking</div>',
       '  </a>',
       '  <div class="tma-header-actions">',
+      '    <button type="button" class="tma-icon-btn" id="tmaThemeToggleBtn" aria-label="Switch Dark or Bright Mode" title="Switch Dark / Bright Mode" style="font-size:15px;">&#9790;</button>',
       '    <button type="button" class="tma-icon-btn" id="tmaBellBtn" aria-label="Offers & Notifications">',
       '      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
       '      <span class="tma-bell-dot"></span>',
@@ -3118,6 +3130,28 @@
     var aiCard = document.getElementById('tmaAiCardBtn');
     var aiCardWrap = document.getElementById('tmaAiCardWrap');
     if (aiQuick) aiQuick.addEventListener('click', function () { setTimeout(openAiPlanner, 480); });
+
+    function applyPwaTheme(mode) {
+      var isDark = mode === 'dark';
+      document.documentElement.classList.toggle('tm-dark-mode', isDark);
+      document.body.classList.toggle('tm-dark-mode', isDark);
+      var tBtn = document.getElementById('tmaThemeToggleBtn');
+      if (tBtn) {
+        tBtn.innerHTML = isDark ? '&#9728;' : '&#9790;';
+        tBtn.title = isDark ? 'Switch to Bright Mode' : 'Switch to Dark Mode';
+      }
+      try { localStorage.setItem('tm_app_theme', isDark ? 'dark' : 'light'); } catch (_) {}
+    }
+    var savedTheme = 'light';
+    try { savedTheme = localStorage.getItem('tm_app_theme') || 'light'; } catch (_) {}
+    applyPwaTheme(savedTheme);
+    var tToggle = document.getElementById('tmaThemeToggleBtn');
+    if (tToggle) {
+      tToggle.addEventListener('click', function () {
+        var next = document.body.classList.contains('tm-dark-mode') ? 'light' : 'dark';
+        applyPwaTheme(next);
+      });
+    }
 
     document.querySelectorAll('.tma-quick-item[data-qa-anim]').forEach(function (el) {
       el.addEventListener('click', function (e) {
