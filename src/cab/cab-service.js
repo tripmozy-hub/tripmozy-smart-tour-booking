@@ -92,12 +92,49 @@ class CabService {
     return Math.max(1, this.getSettingNumber('cab_rate_per_km_inr', 15));
   }
 
-  getRatePerKmForVehicle(vehicleType = 'Standard Cab') {
+  isHillRegionRoute(ctx = null) {
+    if (!ctx || typeof ctx !== 'object') return false;
+    const text = `${ctx.pickupAddress || ''} ${ctx.destinationAddress || ''}`.toLowerCase();
+    const hillKeywords = [
+      'shimla', 'simla', 'manali', 'darjeeling', 'gangtok', 'kullu', 'spiti', 'leh', 'ladakh',
+      'srinagar', 'arunachal', 'arunachan', 'meghalaya', 'shillong', 'cherrapunji', 'tripura',
+      'agartala', 'manipur', 'imphal', 'mizoram', 'mezoram', 'aizawl', 'nagaland', 'kohima',
+      'dimapur', 'bhutan', 'paro', 'thimphu', 'assam', 'guwahati', 'kaziranga', 'jorhat',
+      'dibrugarh', 'tezpur', 'silchar', 'uttarakhand', 'uttrakhand', 'dehradun', 'mussoorie',
+      'nainital', 'rishikesh', 'almora', 'auli', 'kedarnath', 'badrinath', 'himachal',
+      'dharamshala', 'mcleodganj', 'dalhousie', 'kasol', 'kasauli', 'kinnaur', 'kalpa',
+      'jammu', 'kashmir', 'gulmarg', 'pahalgam', 'sonamarg', 'katra', 'patnitop', 'sikkim',
+      'kalimpong', 'kurseong', 'tawang', 'pelling', 'lachung', 'kargil'
+    ];
+    if (hillKeywords.some(k => text.includes(k))) return true;
+
+    const coords = [
+      [Number(ctx.pickupLat), Number(ctx.pickupLng)],
+      [Number(ctx.destinationLat), Number(ctx.destinationLng)]
+    ];
+    return coords.some(([lat, lng]) => {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+      // J&K & Ladakh
+      if (lat >= 32.3 && lat <= 37.1 && lng >= 73.5 && lng <= 80.5) return true;
+      // Himachal Pradesh
+      if (lat >= 30.8 && lat <= 33.3 && lng >= 75.7 && lng <= 79.1) return true;
+      // Uttarakhand
+      if (lat >= 29.2 && lat <= 31.5 && lng >= 77.8 && lng <= 81.1) return true;
+      // Darjeeling & Sikkim hills
+      if (lat >= 26.65 && lat <= 28.2 && lng >= 87.9 && lng <= 89.0) return true;
+      // Bhutan & Northeast India (Assam, Arunachal, Meghalaya, Nagaland, Manipur, Mizoram, Tripura)
+      if (lat >= 21.9 && lat <= 29.5 && lng >= 89.7 && lng <= 97.5) return true;
+      return false;
+    });
+  }
+
+  getRatePerKmForVehicle(vehicleType = 'Standard Cab', hillContext = null) {
     const v = String(vehicleType || '').trim().toLowerCase();
-    if (v.includes('scorpio') || v.includes('bolero') || v.includes('hill')) return 30;
-    if (v.includes('suv')) return 25;
-    if (v.includes('sedan')) return 20;
-    return 15;
+    let base = 15;
+    if (v.includes('scorpio') || v.includes('bolero') || v.includes('hill')) base = 30;
+    else if (v.includes('suv')) base = 25;
+    else if (v.includes('sedan')) base = 20;
+    return base + (this.isHillRegionRoute(hillContext) ? 5 : 0);
   }
 
   async geocodeAddress(query) {
@@ -175,7 +212,7 @@ class CabService {
     };
   }
 
-  async calculateRoadRoute({ pickupLat, pickupLng, destinationLat, destinationLng, vehicleType = 'Standard Cab' }) {
+  async calculateRoadRoute({ pickupLat, pickupLng, destinationLat, destinationLng, vehicleType = 'Standard Cab', pickupAddress = '', destinationAddress = '' }) {
     const pLat = Number(pickupLat);
     const pLng = Number(pickupLng);
     const dLat = Number(destinationLat);
@@ -252,7 +289,9 @@ class CabService {
 
     const distanceKm = Math.round((distanceMeters / 1000) * 100) / 100;
     const durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
-    const ratePerKmINR = this.getRatePerKmForVehicle(vehicleType);
+    const hillContext = { pickupAddress, destinationAddress, pickupLat: pLat, pickupLng: pLng, destinationLat: dLat, destinationLng: dLng };
+    const isHillRegion = this.isHillRegionRoute(hillContext);
+    const ratePerKmINR = this.getRatePerKmForVehicle(vehicleType, hillContext);
     const estimatedFareINR = Math.round(distanceKm * ratePerKmINR * 2);
 
     return {
@@ -260,6 +299,8 @@ class CabService {
       distanceKm,
       durationMinutes,
       ratePerKmINR,
+      isHillRegion,
+      hillSurchargePerKmINR: isHillRegion ? 5 : 0,
       estimatedFareINR,
       routeGeojson: geometry
     };
@@ -294,7 +335,9 @@ class CabService {
       pickupLng,
       destinationLat,
       destinationLng,
-      vehicleType
+      vehicleType,
+      pickupAddress: cleanPickup,
+      destinationAddress: cleanDest
     });
 
     const ride = this.db.transaction((tx) => {

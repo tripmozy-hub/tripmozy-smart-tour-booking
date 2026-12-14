@@ -1782,14 +1782,46 @@
         'Scorpio & Bolero': 30
       };
 
+      function isHillRegionRoute() {
+        if (state.route && state.route.isHillRegion) return true;
+        var pLabel = (state.pickup && state.pickup.label) || '';
+        var dLabel = (state.destination && state.destination.label) || '';
+        var text = (pLabel + ' ' + dLabel).toLowerCase();
+        var hillKeywords = [
+          'shimla', 'simla', 'manali', 'darjeeling', 'gangtok', 'kullu', 'spiti', 'leh', 'ladakh',
+          'srinagar', 'arunachal', 'arunachan', 'meghalaya', 'shillong', 'cherrapunji', 'tripura',
+          'agartala', 'manipur', 'imphal', 'mizoram', 'mezoram', 'aizawl', 'nagaland', 'kohima',
+          'dimapur', 'bhutan', 'paro', 'thimphu', 'assam', 'guwahati', 'kaziranga', 'jorhat',
+          'dibrugarh', 'tezpur', 'silchar', 'uttarakhand', 'uttrakhand', 'dehradun', 'mussoorie',
+          'nainital', 'rishikesh', 'almora', 'auli', 'kedarnath', 'badrinath', 'himachal',
+          'dharamshala', 'mcleodganj', 'dalhousie', 'kasol', 'kasauli', 'kinnaur', 'kalpa',
+          'jammu', 'kashmir', 'gulmarg', 'pahalgam', 'sonamarg', 'katra', 'patnitop', 'sikkim',
+          'kalimpong', 'kurseong', 'tawang', 'pelling', 'lachung', 'kargil'
+        ];
+        if (hillKeywords.some(function (k) { return text.indexOf(k) !== -1; })) return true;
+        var pts = [state.pickup, state.destination];
+        return pts.some(function (pt) {
+          if (!pt) return false;
+          var lat = Number(pt.lat), lng = Number(pt.lng);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+          if (lat >= 32.3 && lat <= 37.1 && lng >= 73.5 && lng <= 80.5) return true;
+          if (lat >= 30.8 && lat <= 33.3 && lng >= 75.7 && lng <= 79.1) return true;
+          if (lat >= 29.2 && lat <= 31.5 && lng >= 77.8 && lng <= 81.1) return true;
+          if (lat >= 26.65 && lat <= 28.2 && lng >= 87.9 && lng <= 89.0) return true;
+          if (lat >= 21.9 && lat <= 29.5 && lng >= 89.7 && lng <= 97.5) return true;
+          return false;
+        });
+      }
+
       function refreshAllVehicleCardFares() {
         var dist = state.route && Number(state.route.distanceKm) > 0 ? Number(state.route.distanceKm) : 0;
+        var hillExtra = isHillRegionRoute() ? 5 : 0;
         document.getElementById('vehicleGrid').querySelectorAll('.veh-card').forEach(function (card) {
           var vType = card.getAttribute('data-vehicle') || 'Standard Cab';
           var fareEl = card.querySelector('[data-veh-fare]');
           if (!fareEl) return;
           if (dist > 0) {
-            var rate = VEHICLE_RATES_INR[vType] || 15;
+            var rate = (VEHICLE_RATES_INR[vType] || 15) + hillExtra;
             var fare = Math.round(dist * rate * 2);
             fareEl.textContent = '₹' + fare.toLocaleString('en-IN');
           } else {
@@ -1797,7 +1829,7 @@
           }
         });
         if (dist > 0) {
-          var vehRate = VEHICLE_RATES_INR[state.vehicleType] || 15;
+          var vehRate = (VEHICLE_RATES_INR[state.vehicleType] || 15) + hillExtra;
           var newFare = Math.round(dist * vehRate * 2);
           state.route.ratePerKmINR = vehRate;
           state.route.estimatedFareINR = newFare;
@@ -1857,8 +1889,10 @@
             body: JSON.stringify({
               pickupLat: state.pickup.lat,
               pickupLng: state.pickup.lng,
+              pickupAddress: state.pickup.label,
               destinationLat: state.destination.lat,
               destinationLng: state.destination.lng,
+              destinationAddress: state.destination.label,
               vehicleType: state.vehicleType
             })
           });
@@ -1870,7 +1904,7 @@
           document.getElementById('sumDestAddr').textContent = state.destination.label;
           document.getElementById('dispDistance').textContent = data.distanceKm + ' km';
           document.getElementById('dispDuration').textContent = 'Est. ' + data.durationMinutes + ' min drive';
-          document.getElementById('dispFormula').textContent = data.distanceKm + ' km road route · Bargain with vendors';
+          document.getElementById('dispFormula').textContent = data.distanceKm + ' km road route' + (data.isHillRegion ? ' · Hill/NE route' : '') + ' · Bargain with vendors';
           document.getElementById('dispFare').textContent = '₹' + Number(data.estimatedFareINR).toLocaleString('en-IN');
           var prefInp = document.getElementById('preferredPriceInput');
           if (prefInp && !prefInp.value) prefInp.value = String(Math.round(Number(data.estimatedFareINR || 0)));

@@ -257,7 +257,9 @@ class CabMarketplaceService {
       pickupLng,
       destinationLat,
       destinationLng,
-      vehicleType
+      vehicleType,
+      pickupAddress: cleanPickup,
+      destinationAddress: cleanDest
     });
 
     const serverEstimatedFare = Math.max(120, Math.round(route.estimatedFareINR));
