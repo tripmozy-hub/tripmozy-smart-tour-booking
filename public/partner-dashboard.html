@@ -1579,7 +1579,10 @@ function buildCard(r) {
   }
 
   const totalTourINR = r.total_budget_paise / 100;
+  const travelersCount = Math.max(1, Number(r.num_adults || 1));
+  const perPersonTourINR = Math.round(totalTourINR / travelersCount);
   const budgetINR = totalTourINR.toLocaleString('en-IN');
+  const perPersonBudgetStr = perPersonTourINR.toLocaleString('en-IN');
   const advanceBaseINR = Math.round(totalTourINR * 0.30);
   const advanceGstINR = Math.round(advanceBaseINR * 0.05);
   const payableNowINR = advanceBaseINR + advanceGstINR;
@@ -1626,10 +1629,15 @@ function buildCard(r) {
         </div>`;
     } else {
       footer = `
-        <div class="outcome-banner accepted">
-          <div class="outcome-text">
-            <div class="outcome-title" style="color:var(--sage);">Tour quote of &#8377;${budgetINR} sent successfully</div>
+        <div class="outcome-banner accepted" style="width:100%;">
+          <div class="outcome-text" style="width:100%;">
+            <div class="outcome-title" style="color:var(--sage);">Tour quote of &#8377;${budgetINR} (&#8377;${perPersonBudgetStr}/person) sent</div>
             <div class="outcome-sub">TripMozy Advance (30%+5% GST): &#8377;${payableNowINR.toLocaleString('en-IN')} · Operator Balance: &#8377;${remainingBalanceINR.toLocaleString('en-IN')}. Traveler is reviewing.</div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px solid rgba(27,94,68,0.18);">
+              <label for="accepted-pp-${r.recipient_id}" style="font-size:11.5px; font-weight:700; color:var(--ink);">Update Price / Person (&#8377;):</label>
+              <input type="number" id="accepted-pp-${r.recipient_id}" value="${perPersonTourINR}" min="500" step="100" style="padding:5px 8px; border:1px solid var(--hairline-strong); border-radius:2px; font-family:var(--font-mono); font-size:13px; font-weight:600; width:108px; background:#fff; color:var(--ink);">
+              <button type="button" class="btn btn-accept" style="padding:6px 12px; font-size:12px;" onclick="updateAcceptedPricePerPerson('${esc(r.recipient_id)}', ${travelersCount}, this)">Update Price</button>
+            </div>
           </div>
         </div>`;
     }
@@ -1646,16 +1654,22 @@ function buildCard(r) {
     footer = `<span style="color:var(--ink-muted);font-size:13px;padding:4px 0">This request expired without a response.</span>`;
   } else {
     footer = `
-      <div style="display:flex; flex-direction:column; gap:6px; width:100%; margin-bottom:12px; background:var(--ochre-soft); padding:12px 14px; border-radius:2px; border:1px solid rgba(158,107,48,0.28);">
+      <div style="display:flex; flex-direction:column; gap:8px; width:100%; margin-bottom:12px; background:var(--ochre-soft); padding:12px 14px; border-radius:2px; border:1px solid rgba(158,107,48,0.28);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <span style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ochre-dark);">Quote Workbench (INR)</span>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span style="font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--ink);">&#8377;</span>
-            <input type="number" id="quote-${r.recipient_id}" value="${totalTourINR}" min="1000" step="500" style="padding:6px 10px; border:1px solid var(--hairline-strong); border-radius:2px; font-family:var(--font-mono); font-size:15px; font-weight:600; width:134px; background:#fff; color:var(--ink);" oninput="updateCardPricing('${r.recipient_id}')">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <label style="display:flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; color:var(--ochre-dark);">
+              <span>&#8377;/Person</span>
+              <input type="number" id="quote-pp-${r.recipient_id}" value="${perPersonTourINR}" min="500" step="100" style="padding:6px 8px; border:1px solid var(--hairline-strong); border-radius:2px; font-family:var(--font-mono); font-size:14px; font-weight:600; width:104px; background:#fff; color:var(--ink);" oninput="updateCardPricingFromPerPerson('${r.recipient_id}', ${travelersCount})">
+            </label>
+            <label style="display:flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; color:var(--ink);">
+              <span>Total &#8377;</span>
+              <input type="number" id="quote-${r.recipient_id}" value="${totalTourINR}" min="1000" step="500" style="padding:6px 10px; border:1px solid var(--hairline-strong); border-radius:2px; font-family:var(--font-mono); font-size:15px; font-weight:600; width:120px; background:#fff; color:var(--ink);" oninput="updateCardPricing('${r.recipient_id}', ${travelersCount})">
+            </label>
           </div>
         </div>
         <div id="split-info-${r.recipient_id}" style="font-family:var(--font-mono); font-size:11px; color:var(--ochre-dark); line-height:1.45;">
-          TripMozy Advance: &#8377;${payableNowINR.toLocaleString('en-IN')} (30%+5% GST) · Operator Balance: &#8377;${remainingBalanceINR.toLocaleString('en-IN')}
+          &#8377;${perPersonBudgetStr}/person &times; ${travelersCount} · TripMozy Advance: &#8377;${payableNowINR.toLocaleString('en-IN')} (30%+5% GST) · Operator Balance: &#8377;${remainingBalanceINR.toLocaleString('en-IN')}
         </div>
       </div>
       <div style="display:flex; flex-direction:column; gap:8px; width:100%;">
@@ -1689,7 +1703,7 @@ function buildCard(r) {
         <div>
           <div class="detail-label">Traveler Budget</div>
           <div class="detail-value big">&#8377;${budgetINR}</div>
-          <div class="detail-sub">Target package ceiling</div>
+          <div class="detail-sub">&#8377;${perPersonBudgetStr} / person (${travelersCount} traveler${travelersCount > 1 ? 's' : ''})</div>
         </div>
         <div>
           <div class="detail-label">Tour Dates</div>
@@ -1740,16 +1754,62 @@ function buildCard(r) {
     </div>`;
 }
 
-function updateCardPricing(recipientId) {
+function updateCardPricingFromPerPerson(recipientId, travelersCount) {
+  const ppInput = document.getElementById(`quote-pp-${recipientId}`);
+  const totalInput = document.getElementById(`quote-${recipientId}`);
+  if (!ppInput || !totalInput) return;
+  const pp = parseFloat(ppInput.value) || 0;
+  const count = Math.max(1, Number(travelersCount || 1));
+  totalInput.value = String(Math.round(pp * count));
+  updateCardPricing(recipientId, count);
+}
+
+function updateCardPricing(recipientId, travelersCount) {
   const input = document.getElementById(`quote-${recipientId}`);
+  const ppInput = document.getElementById(`quote-pp-${recipientId}`);
   const label = document.getElementById(`split-info-${recipientId}`);
   if (!input || !label) return;
   const total = parseFloat(input.value) || 0;
+  const count = Math.max(1, Number(travelersCount || 1));
+  const perPerson = Math.round(total / count);
+  if (ppInput && document.activeElement !== ppInput) ppInput.value = String(perPerson);
   const advance = Math.round(total * 0.30);
   const gst = Math.round(advance * 0.05);
   const payableNow = advance + gst;
   const remaining = total - advance;
-  label.textContent = `(TripMozy Advance: ₹${payableNow.toLocaleString('en-IN')} · Operator Balance: ₹${remaining.toLocaleString('en-IN')})`;
+  label.textContent = `₹${perPerson.toLocaleString('en-IN')}/person × ${count} · TripMozy Advance: ₹${payableNow.toLocaleString('en-IN')} · Operator Balance: ₹${remaining.toLocaleString('en-IN')}`;
+}
+
+async function updateAcceptedPricePerPerson(recipientId, travelersCount, btn) {
+  const ppInput = document.getElementById(`accepted-pp-${recipientId}`);
+  const ppVal = ppInput ? parseFloat(ppInput.value) : 0;
+  if (!Number.isFinite(ppVal) || ppVal < 500) {
+    showToast('Please enter a valid price per person (minimum ₹500).', 'error');
+    return;
+  }
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Updating...';
+  try {
+    const res = await fetch(`/api/vendor/recipients/${encodeURIComponent(recipientId)}/update-price`, {
+      method: 'POST',
+      headers: getPartnerAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ perPersonPriceINR: Math.round(ppVal) })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not update price');
+    const r = allRequests.find(x => x.recipient_id === recipientId);
+    if (r) {
+      r.total_budget_paise = data.totalBudgetPaise;
+      r.total_budget_inr = data.totalTourINR;
+    }
+    showToast(`Price updated to ₹${data.perPersonPriceINR.toLocaleString('en-IN')}/person (Total: ₹${data.totalTourINR.toLocaleString('en-IN')})`, 'success');
+    renderPage();
+  } catch (e) {
+    showToast(e.message || 'Could not update price', 'error');
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
 }
 
 // ─── Accept ───────────────────────────────────────────────────────────────────

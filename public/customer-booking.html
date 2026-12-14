@@ -2818,7 +2818,13 @@ function renderPortal(data) {
         <div class="summary-cell">
           <div class="sum-label">Your Budget Target</div>
           <div class="sum-val budget">&#8377;${(req.total_budget_paise / 100).toLocaleString('en-IN')}</div>
-          <div class="sum-sub">Max total budget incl. GST</div>
+          <div class="sum-sub">&#8377;${Math.round((req.total_budget_paise / 100) / Math.max(1, Number(req.num_adults || 1))).toLocaleString('en-IN')} / person · ${Math.max(1, Number(req.num_adults || 1))} Adult${Number(req.num_adults || 1) > 1 ? 's' : ''}</div>
+          ${(!isBooked && !isCancelled) ? `
+            <div style="display:flex; align-items:center; gap:6px; margin-top:8px; flex-wrap:wrap;">
+              <input type="number" id="travelerBudgetPerPersonInput" value="${Math.round((req.total_budget_paise / 100) / Math.max(1, Number(req.num_adults || 1)))}" min="500" step="500" style="width:96px; padding:4px 7px; border:1px solid var(--hairline-strong); border-radius:2px; font-family:var(--font-mono); font-size:12px; font-weight:700; color:var(--ink); background:#fff;" aria-label="Update Budget Per Person">
+              <button type="button" onclick="updateTravelerBudgetPerPerson(this)" style="padding:4px 10px; border:1px solid var(--accent-dark); background:var(--accent-soft); color:var(--accent-dark); border-radius:2px; font-size:11px; font-weight:700; cursor:pointer;">Update / Person</button>
+            </div>
+          ` : ''}
         </div>
         <div class="summary-cell">
           <div class="sum-label">${hasOffers ? 'Assigned Operator' : 'Operators Contacted'}</div>
@@ -3067,7 +3073,7 @@ function renderOfferCard(o, req) {
         <div class="offer-pricing-box">
           <div>
             <div class="price-total" style="${isOfferExpired ? 'color:var(--ink-muted); text-decoration:line-through;' : ''}">&#8377;${totalINR.toLocaleString('en-IN')}</div>
-            <div class="price-sub">Total tour price for ${o.total_nights + 1} Days / ${o.total_nights} Nights (${o.total_rooms} vehicle/setup)</div>
+            <div class="price-sub">&#8377;${Math.round(totalINR / Math.max(1, Number(req.num_adults || 1))).toLocaleString('en-IN')} / person · ${o.total_nights + 1} Days / ${o.total_nights} Nights (${o.total_rooms} vehicle/setup)</div>
             <div style="font-family:var(--font-mono); font-size:14px; font-weight:700; color:${isOfferExpired ? 'var(--ink-muted)' : 'var(--sage)'}; margin-top:10px;">
               Payable Now: &#8377;${tp.payableNowINR.toLocaleString('en-IN')}
             </div>
@@ -4006,6 +4012,36 @@ function openCancelModal() {
 function closeCancelModal() {
   const modal = document.getElementById('cancelModal');
   if (modal) modal.classList.add('hidden');
+}
+
+async function updateTravelerBudgetPerPerson(btn) {
+  if (!requestId) return;
+  const input = document.getElementById('travelerBudgetPerPersonInput');
+  const ppVal = input ? parseFloat(input.value) : 0;
+  if (!Number.isFinite(ppVal) || ppVal < 500) {
+    showToast('Please enter a valid budget per person (minimum ₹500).');
+    return;
+  }
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  try {
+    const curToken = activeRequestTokenOverride || new URLSearchParams(window.location.search).get('token') || localStorage.getItem('tm_latest_request_token') || getCookie('tm_latest_request_token') || '';
+    const res = await fetch(`/api/requests/${encodeURIComponent(requestId)}/budget`, {
+      method: 'POST',
+      headers: getCustomerRequestHeaders({ 'Content-Type': 'application/json' }, curToken),
+      body: JSON.stringify({ perPersonBudgetINR: Math.round(ppVal), token: curToken })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not update budget');
+    showToast(`Budget updated to ₹${data.perPersonBudgetINR.toLocaleString('en-IN')}/person (Total: ₹${data.totalBudgetINR.toLocaleString('en-IN')})`);
+    if (typeof loadRequest === 'function') await loadRequest();
+    else window.location.reload();
+  } catch (e) {
+    showToast(e.message || 'Could not update budget');
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
 }
 
 async function executeCancelRequest() {

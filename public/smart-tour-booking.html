@@ -1381,10 +1381,22 @@
                 <div style="font-size: 13px; font-weight: 700; color: var(--ink);">Maximum Tour Budget (INR)</div>
                 <div class="budget-disclosure">Must cover stays, dedicated cab, permits, and applicable taxes</div>
               </div>
-              <div class="budget-amount" id="budgetDisplay">&#8377;15,000</div>
+              <div style="text-align:right;">
+                <div class="budget-amount" id="budgetDisplay">&#8377;15,000</div>
+                <div id="budgetPerPersonText" style="font-size:12px; font-weight:700; color:var(--accent-dark); margin-top:2px;">&#8377;7,500 / person</div>
+              </div>
             </div>
 
             <input type="range" id="budgetSlider" class="editorial-range" min="3000" max="150000" step="1000" value="15000">
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:12px; padding:10px 12px; background:var(--paper-pure); border:1px solid var(--hairline); border-radius:2px;">
+              <label for="budgetPerPersonInput" style="font-size:12px; font-weight:700; color:var(--ink);">Budget Per Person (&#8377;):</label>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-weight:700; color:var(--ink);">&#8377;</span>
+                <input type="number" id="budgetPerPersonInput" min="1000" max="150000" step="500" value="7500" style="width:120px; padding:6px 10px; border:1px solid var(--hairline-strong); border-radius:2px; font-family:var(--font-mono); font-size:14px; font-weight:700; color:var(--ink); background:#fff;">
+                <span style="font-size:11.5px; color:var(--ink-muted);">/ person</span>
+              </div>
+            </div>
 
             <div class="budget-chips">
               <div class="chip" onclick="setBudget(8000)">&#8377;8,000 Explorer</div>
@@ -1695,8 +1707,14 @@
       }
       const stEl = document.getElementById('liveBriefStyle');
       if (stEl && styleSel.selectedOptions[0]) stEl.textContent = styleSel.selectedOptions[0].textContent;
+      const adultsCount = Math.max(1, parseInt(adults || '1', 10) || 1);
+      const perPerson = Math.round(total / adultsCount);
+      const ppText = document.getElementById('budgetPerPersonText');
+      if (ppText) ppText.textContent = '₹' + perPerson.toLocaleString('en-IN') + ' / person (' + adultsCount + ' traveler' + (adultsCount > 1 ? 's' : '') + ')';
+      const ppInput = document.getElementById('budgetPerPersonInput');
+      if (ppInput && document.activeElement !== ppInput) ppInput.value = String(perPerson);
       const totEl = document.getElementById('liveBriefTotal');
-      if (totEl) totEl.textContent = '₹' + total.toLocaleString('en-IN');
+      if (totEl) totEl.textContent = '₹' + total.toLocaleString('en-IN') + ' (₹' + perPerson.toLocaleString('en-IN') + '/person)';
       const advEl = document.getElementById('liveBriefAdvance');
       if (advEl) advEl.textContent = '₹' + advTotal.toLocaleString('en-IN');
       const balEl = document.getElementById('liveBriefBalance');
@@ -1752,6 +1770,19 @@
       document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
       syncLiveDossier();
     });
+
+    const ppBudgetInput = document.getElementById('budgetPerPersonInput');
+    if (ppBudgetInput) {
+      ppBudgetInput.addEventListener('input', () => {
+        const ppVal = Math.max(500, parseInt(ppBudgetInput.value || '0', 10) || 0);
+        const adultsCount = Math.max(1, parseInt(document.getElementById('numAdults').value || '1', 10) || 1);
+        const newTotal = Math.min(150000, Math.max(3000, ppVal * adultsCount));
+        slider.value = String(newTotal);
+        budgetDisplay.textContent = '₹' + newTotal.toLocaleString('en-IN');
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        syncLiveDossier();
+      });
+    }
 
     updateNights();
     syncLiveDossier();

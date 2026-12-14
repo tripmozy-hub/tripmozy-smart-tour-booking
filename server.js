@@ -2796,6 +2796,49 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname.startsWith('/api/requests/') && pathname.endsWith('/budget') && method === 'POST') {
+    const parts = pathname.split('/');
+    const id = parts[3];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON request body' });
+      const cookieReqTok = readCookieValue('tm_latest_request_token') || readCookieValue('tm_latest_booking_token');
+      const rawToken = (body && body.token) || reqUrl.searchParams.get('token') || req.headers['x-request-token'] || cookieReqTok || '';
+      if (rawToken) {
+        try { reqService.rehydrateRequestFromToken(rawToken, id); } catch (_) {}
+      }
+      const authz = authorizeTargetAccess(id, rawToken, { allowVendor: false });
+      if (!authz.authorized) {
+        return sendJson(authz.status || 401, { error: authz.error || 'Not authorized to update this tour budget.' });
+      }
+      const reqRow = db.queryOne('SELECT id, num_adults, status, total_budget_paise FROM hotel_booking_requests WHERE id = ?', [id]);
+      if (!reqRow) return sendJson(404, { error: 'Tour request not found' });
+      if (reqRow.status === 'booked' || reqRow.status === 'cancelled') {
+        return sendJson(400, { error: 'Cannot update budget after tour is booked or cancelled.' });
+      }
+      const adults = Math.max(1, Number(reqRow.num_adults || 1));
+      const perPersonINR = Number(body && body.perPersonBudgetINR);
+      const totalINR = Number(body && body.totalBudgetINR);
+      let newTotalINR = 0;
+      if (Number.isFinite(perPersonINR) && perPersonINR >= 500) {
+        newTotalINR = Math.round(perPersonINR * adults);
+      } else if (Number.isFinite(totalINR) && totalINR >= 1000) {
+        newTotalINR = Math.round(totalINR);
+      } else {
+        return sendJson(400, { error: 'Please enter a valid budget per person (minimum ₹500).' });
+      }
+      const newTotalPaise = newTotalINR * 100;
+      db.execute('UPDATE hotel_booking_requests SET total_budget_paise = ? WHERE id = ?', [newTotalPaise, id]);
+      return sendJson(200, {
+        success: true,
+        totalBudgetPaise: newTotalPaise,
+        totalBudgetINR: newTotalINR,
+        perPersonBudgetINR: Math.round(newTotalINR / adults),
+        numAdults: adults
+      });
+    });
+    return;
+  }
+
   // Payment Gateway Configuration (Supports Live Razorpay & Paused Demo Sandbox)
   if (pathname === '/api/payment/config' && method === 'GET') {
     const isPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
@@ -3669,6 +3712,60 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           accountExists: e.accountExists
         });
       }
+    });
+    return;
+  }
+
+  // POST /api/vendor/recipients/:id/update-price — Operator updates price per person / total quote before booking
+  if (pathname.match(/^\/api\/vendor\/recipients\/[^/]+\/update-price$/) && method === 'POST') {
+    const recipientId = pathname.split('/')[4];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      const recipient = db.queryOne(`
+        SELECT r.id, r.request_id, r.vendor_id, r.property_id, r.response_status,
+               req.num_adults, req.nights, req.status AS request_status, req.total_budget_paise
+        FROM booking_request_recipients r
+        JOIN hotel_booking_requests req ON r.request_id = req.id
+        WHERE r.id = ?
+      `, [recipientId]);
+      if (!recipient) return sendJson(404, { error: 'Recipient not found' });
+
+      const rawActionToken = (body && body.token) || req.headers['x-request-token'] || '';
+      const authz = authorizeRecipientActor(recipient, rawActionToken);
+      if (!authz.authorized) {
+        return sendJson(authz.status || 401, { error: authz.error });
+      }
+      if (recipient.request_status === 'booked' || recipient.request_status === 'cancelled') {
+        return sendJson(400, { error: 'Cannot update price after tour is booked or cancelled.' });
+      }
+      const adults = Math.max(1, Number(recipient.num_adults || 1));
+      const nights = Math.max(1, Number(recipient.nights || 1));
+      const perPersonINR = Number(body && body.perPersonPriceINR);
+      const customTotalPaiseRaw = Number(body && body.customTotalPaise);
+      let newTotalPaise = 0;
+      if (Number.isFinite(perPersonINR) && perPersonINR >= 500) {
+        newTotalPaise = Math.round(perPersonINR * adults * 100);
+      } else if (Number.isFinite(customTotalPaiseRaw) && customTotalPaiseRaw >= 100000) {
+        newTotalPaise = Math.round(customTotalPaiseRaw);
+      } else {
+        return sendJson(400, { error: 'Please enter a valid price per person (minimum ₹500).' });
+      }
+
+      const nightlyPaise = Math.round(newTotalPaise / nights);
+      db.execute('UPDATE offers SET total_payable_paise = ?, nightly_rate_paise = ? WHERE request_id = ? AND vendor_id = ?', [
+        newTotalPaise, nightlyPaise, recipient.request_id, recipient.vendor_id
+      ]);
+      db.execute('UPDATE hotel_booking_requests SET total_budget_paise = ? WHERE id = ?', [
+        newTotalPaise, recipient.request_id
+      ]);
+      const newTotalINR = Math.round(newTotalPaise / 100);
+      return sendJson(200, {
+        success: true,
+        totalBudgetPaise: newTotalPaise,
+        totalTourINR: newTotalINR,
+        perPersonPriceINR: Math.round(newTotalINR / adults),
+        numAdults: adults
+      });
     });
     return;
   }
