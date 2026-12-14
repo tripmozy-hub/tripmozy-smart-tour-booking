@@ -245,7 +245,7 @@ class CabService {
     const distanceKm = Math.round((distanceMeters / 1000) * 100) / 100;
     const durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
     const ratePerKmINR = this.getRatePerKmINR();
-    const estimatedFareINR = Math.round(distanceKm * ratePerKmINR);
+    const estimatedFareINR = Math.round(distanceKm * ratePerKmINR * 2);
 
     return {
       provider,

@@ -259,8 +259,7 @@ class CabMarketplaceService {
       destinationLng
     });
 
-    const roundTripMultiplier = (returnJourney || cleanTripType === 'round_trip') ? 1.85 : 1;
-    const serverEstimatedFare = Math.max(120, Math.round(route.estimatedFareINR * roundTripMultiplier));
+    const serverEstimatedFare = Math.max(120, Math.round(route.estimatedFareINR));
     const parsedPreferred = preferredPriceINR !== null && preferredPriceINR !== undefined && preferredPriceINR !== ''
       ? Math.max(100, Math.round(Number(preferredPriceINR)))
       : serverEstimatedFare;
