@@ -139,7 +139,9 @@
       '.tma-quick-item:hover .tma-quick-icon{transform:translateY(-2px);border-color:#FF7900;box-shadow:0 8px 18px rgba(255,121,0,0.16);}',
       '@keyframes tmaFlyUp{0%{transform:translateY(0) scale(1);opacity:1;}55%{transform:translateY(-16px) scale(1.15);opacity:0.9;}100%{transform:translateY(-24px) scale(0.95);opacity:0;}}',
       '@keyframes tmaDriveForward{0%{transform:translateX(0);}40%{transform:translateX(-4px);}100%{transform:translateX(26px);opacity:0.2;}}',
-      '@keyframes tmaBlast{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,121,0,0.55);}50%{transform:scale(1.24);box-shadow:0 0 0 12px rgba(255,121,0,0);}100%{transform:scale(1);box-shadow:0 0 0 18px rgba(255,121,0,0);}}',
+      '@keyframes tmaBlast{0%{transform:scale(1);background:#FFFFFF;}35%{transform:scale(1.28);background:#FFF3E0;box-shadow:0 0 0 10px rgba(255,121,0,0.45);}70%{transform:scale(1.12);box-shadow:0 0 0 18px rgba(255,121,0,0);}100%{transform:scale(1);background:#FFFFFF;box-shadow:0 0 0 24px rgba(255,121,0,0);}}',
+      '@keyframes tmaSpark{0%{transform:translate(0,0) scale(1);opacity:1;}100%{transform:translate(var(--tx),var(--ty)) scale(0.2);opacity:0;}}',
+      '.tma-blast-spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#FF7900;pointer-events:none;animation:tmaSpark 0.36s ease-out forwards;}',
       '@keyframes tmaCrack{0%,100%{transform:rotate(0) scale(1);}20%{transform:rotate(-10deg) scale(1.08);}45%{transform:rotate(9deg) scale(1.1);}70%{transform:rotate(-7deg) scale(1.04);}85%{transform:rotate(4deg);}}',
       '@keyframes tmaVibrate{0%,100%{transform:translate(0,0);}20%{transform:translate(-3px,1px);}40%{transform:translate(3px,-1px);}60%{transform:translate(-3px,-1px);}80%{transform:translate(3px,1px);}}',
       '@keyframes tmaPop{0%{transform:scale(1);}50%{transform:scale(1.22);}100%{transform:scale(1);}}',
@@ -2510,7 +2512,12 @@
     shell.querySelectorAll('[data-tma-tab]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
-        setTab(btn.getAttribute('data-tma-tab'));
+        var tabTarget = btn.getAttribute('data-tma-tab');
+        if (btn.hasAttribute('data-qa-anim')) {
+          setTimeout(function () { setTab(tabTarget); }, 300);
+        } else {
+          setTab(tabTarget);
+        }
       });
     });
 
@@ -3102,7 +3109,7 @@
     var aiQuick = document.getElementById('tmaAiQuickBtn');
     var aiCard = document.getElementById('tmaAiCardBtn');
     var aiCardWrap = document.getElementById('tmaAiCardWrap');
-    if (aiQuick) aiQuick.addEventListener('click', openAiPlanner);
+    if (aiQuick) aiQuick.addEventListener('click', function () { setTimeout(openAiPlanner, 280); });
 
     document.querySelectorAll('.tma-quick-item[data-qa-anim]').forEach(function (el) {
       el.addEventListener('click', function (e) {
@@ -3113,11 +3120,26 @@
         iconEl.classList.remove(cls);
         void iconEl.offsetWidth;
         iconEl.classList.add(cls);
-        setTimeout(function () { iconEl.classList.remove(cls); }, 440);
+        if (anim === 'blast') {
+          iconEl.style.overflow = 'visible';
+          var dirs = [[-22,-18],[22,-18],[-24,12],[24,12],[0,-26],[0,24]];
+          dirs.forEach(function (d) {
+            var sp = document.createElement('span');
+            sp.className = 'tma-blast-spark';
+            sp.style.setProperty('--tx', d[0] + 'px');
+            sp.style.setProperty('--ty', d[1] + 'px');
+            iconEl.appendChild(sp);
+            setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 380);
+          });
+        }
+        setTimeout(function () {
+          iconEl.classList.remove(cls);
+          if (anim === 'blast') iconEl.style.overflow = 'hidden';
+        }, 440);
         if (el.tagName === 'A' && el.getAttribute('href')) {
           e.preventDefault();
           var targetHref = el.getAttribute('href');
-          setTimeout(function () { window.location.href = targetHref; }, 240);
+          setTimeout(function () { window.location.href = targetHref; }, 260);
         }
       });
     });
