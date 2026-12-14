@@ -17,6 +17,28 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="TripMozy">
+  <script>
+    (function () {
+      try {
+        var qs = new URLSearchParams(window.location.search);
+        var forceWeb = qs.get('web') === '1';
+        if (forceWeb) {
+          sessionStorage.removeItem('tm_pwa_shell_mode');
+          return;
+        }
+        var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+        var isPwaQuery = qs.get('pwa-app') === '1' || qs.get('pwa') === '1';
+        if (isStandalone || isPwaQuery || sessionStorage.getItem('tm_pwa_shell_mode') === '1') {
+          if (isPwaQuery || isStandalone) sessionStorage.setItem('tm_pwa_shell_mode', '1');
+          document.documentElement.classList.add('tm-pwa-booting');
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    html.tm-pwa-booting body > *:not(#tmPwaAppShell) { display: none !important; }
+    html.tm-pwa-booting body { background: #F7F5F0 !important; min-height: 100vh; }
+  </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
