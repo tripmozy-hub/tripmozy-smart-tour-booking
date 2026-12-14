@@ -1118,6 +1118,36 @@
           </div>
         </section>
 
+        <!-- SCREEN 3B: 30% PAID CELEBRATION & CAPTAIN DETAILS -->
+        <section class="cab-view" id="viewPaidConfirmed">
+          <div style="background:linear-gradient(135deg,#065F46,#047857);color:#fff;border-radius:16px;padding:18px 16px;margin-bottom:14px;text-align:center;">
+            <div style="font-size:28px;line-height:1;margin-bottom:8px;">&#127881;</div>
+            <div style="font-size:17px;font-weight:800;line-height:1.35;">Yay! The Cab Captain accepted your request — he will arrive on time!</div>
+            <div style="font-size:13px;color:#D1FAE5;margin-top:6px;font-weight:600;">Thank you for booking with TripMozy! Your cab is confirmed.</div>
+          </div>
+
+          <div class="driver-hero-card" style="margin-bottom:12px;">
+            <div style="display:flex;align-items:center;gap:11px;min-width:0;">
+              <div class="drv-avatar" id="paidDrvInitial">C</div>
+              <div style="min-width:0;">
+                <div style="font-size:11px;font-weight:800;color:#047857;text-transform:uppercase;">Cab Vendor Details Unlocked</div>
+                <div style="font-size:15px;font-weight:800;color:var(--navy);" id="paidDrvName">Cab Captain</div>
+                <div style="font-size:12px;color:#B45309;font-weight:700;" id="paidDrvRating">&#9733; 4.8 Verified</div>
+                <div style="font-size:12px;color:var(--muted);" id="paidDrvVehicle">Verified Cab</div>
+                <div style="font-size:12px;color:var(--navy);font-weight:700;margin-top:2px;" id="paidDrvPhone"></div>
+              </div>
+            </div>
+            <div class="drv-actions">
+              <a href="#" class="drv-icon-btn" id="paidCallBtn" title="Call Captain" aria-label="Call Captain">&#128222;</a>
+              <a href="#" class="drv-icon-btn" id="paidMsgBtn" target="_blank" rel="noopener" title="WhatsApp Captain" aria-label="WhatsApp Captain">&#128172;</a>
+            </div>
+          </div>
+
+          <div id="paidSummaryCard" style="background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:12px;font-size:12.5px;margin-bottom:14px;display:grid;gap:4px;"></div>
+
+          <button type="button" class="btn-amber" id="goTrackCabBtn" style="background:#FF7900;color:#fff;margin-top:0;">Track Cab &rarr;</button>
+        </section>
+
         <!-- SCREEN 4 & 5: DRIVER ACCEPTED & LIVE RIDE TRACKING -->
         <section class="cab-view" id="viewTracking">
           <div class="view-bar">
@@ -2079,7 +2109,8 @@
           payWrap.style.display = 'block';
           payWrap.innerHTML = [
             '<div style="background:#FFFBEB;border:1.5px solid #F59E0B;border-radius:14px;padding:14px;font-size:13px;">',
-            '  <div style="font-weight:800;color:#0B2239;font-size:15px;margin-bottom:6px;">Fare Agreed with ' + esc(ride.driverName || 'Cab Vendor') + '</div>',
+            '  <div style="font-weight:800;color:#0B2239;font-size:15px;margin-bottom:4px;">Fare Agreed — Complete 30% Payment</div>',
+            '  <div style="font-size:11.5px;color:#92400E;margin-bottom:8px;">Pay the 30% TripMozy confirmation amount below to unlock Cab Vendor &amp; Captain contact details.</div>',
             '  <div style="display:grid;gap:4px;margin-bottom:10px;">',
             '    <div style="display:flex;justify-content:space-between;"><span>Final Agreed Fare</span><strong>₹' + agreed.toLocaleString('en-IN') + '</strong></div>',
             '    <div style="display:flex;justify-content:space-between;color:#047857;"><span>30% Booking Confirmation Payment (Now)</span><strong>₹' + dep.toLocaleString('en-IN') + '</strong></div>',
@@ -2114,6 +2145,7 @@
                 });
                 var vData = await vRes.json();
                 if (!vRes.ok) throw new Error(vData.error || 'Payment verification failed');
+                state.showPaidConfirmation = true;
                 renderActiveRide(vData.ride, []);
               };
 
@@ -2157,17 +2189,19 @@
             return '<div style="font-size:11px;color:#475569;">' + esc(h.actor_role) + ' (' + esc(h.action_type) + '): <strong>₹' + Number(h.amount_inr || 0).toLocaleString('en-IN') + '</strong></div>';
           }).join('');
           var canAccept = o.lastActor === 'vendor' && (o.status === 'pending' || o.status === 'countered');
+          var dep30 = Math.round(Number(o.offeredPriceINR || 0) * 0.30);
           return [
             '<div style="background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:12px;font-size:12.5px;">',
             '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">',
-            '    <strong>' + esc(o.vendorName) + ' (' + (o.verificationStatus === 'verified' ? 'Verified' : 'Pending') + ')</strong>',
+            '    <strong>Verified Cab Partner (' + (o.verificationStatus === 'verified' ? 'Verified' : 'Active') + ')</strong>',
             '    <strong style="font-size:16px;color:#047857;">₹' + Number(o.offeredPriceINR).toLocaleString('en-IN') + '</strong>',
             '  </div>',
-            '  <div style="color:var(--muted);font-size:11.5px;margin-bottom:6px;">' + esc(o.vehicleSummary) + ' · &#9733; ' + esc(String(o.rating || 4.8)) + (o.etaMinutes ? (' · ETA ' + o.etaMinutes + ' min') : '') + ' · Status: <strong>' + esc(o.status) + '</strong></div>',
+            '  <div style="color:var(--muted);font-size:11.5px;margin-bottom:4px;">' + esc(o.vehicleSummary) + ' · &#9733; ' + esc(String(o.rating || 4.8)) + (o.etaMinutes ? (' · ETA ' + o.etaMinutes + ' min') : '') + ' · Status: <strong>' + esc(o.status) + '</strong></div>',
+            '  <div style="font-size:11px;color:#92400E;margin-bottom:6px;">Captain name &amp; phone unlock after 30% booking payment (₹' + dep30.toLocaleString('en-IN') + ').</div>',
             (histHtml ? '<div style="background:#F8FAFC;padding:6px 8px;border-radius:8px;margin-bottom:8px;">' + histHtml + '</div>' : ''),
             (o.status === 'pending' || o.status === 'countered' ? [
               '  <div style="display:flex;gap:6px;flex-wrap:wrap;">',
-              (canAccept ? '<button type="button" class="btn-amber" style="padding:7px 10px;font-size:12px;margin-top:0;width:auto;" data-trv-accept="' + esc(o.id) + '">&#10003; Accept ₹' + Number(o.offeredPriceINR) + '</button>' : ''),
+              (canAccept ? '<button type="button" class="btn-amber" style="padding:7px 10px;font-size:12px;margin-top:0;width:auto;" data-trv-accept="' + esc(o.id) + '">&#10003; Accept &amp; Pay 30% (₹' + dep30.toLocaleString('en-IN') + ')</button>' : ''),
               '    <button type="button" class="btn-outline" style="padding:7px 10px;font-size:12px;width:auto;" data-trv-counter="' + esc(o.id) + '" data-cur="' + Number(o.offeredPriceINR) + '">Counteroffer</button>',
               '    <button type="button" class="btn-danger-outline" style="padding:7px 10px;font-size:12px;width:auto;" data-trv-reject="' + esc(o.id) + '">Reject</button>',
               '  </div>'
@@ -2319,6 +2353,28 @@
           ? ('https://wa.me/' + cleanPhone.replace(/\+/g, '') + '?text=' + encodeURIComponent('Hi ' + drvNm + ', regarding TripMozy Ride ' + (ride.rideReference || '')))
           : '#';
 
+        if (state.showPaidConfirmation && ride.paymentStatus === 'paid') {
+          state.showPaidConfirmation = false;
+          document.getElementById('paidDrvInitial').textContent = drvNm.charAt(0).toUpperCase();
+          document.getElementById('paidDrvName').textContent = drvNm;
+          document.getElementById('paidDrvRating').innerHTML = '&#9733; ' + esc(String(ride.driverRating || 4.8)) + ' Verified Captain';
+          document.getElementById('paidDrvVehicle').textContent = ride.vehicleInfo || ride.vehicleType || 'Verified Cab';
+          document.getElementById('paidDrvPhone').textContent = cleanPhone ? ('Phone: ' + cleanPhone) : '';
+          document.getElementById('paidCallBtn').href = cleanPhone ? ('tel:' + cleanPhone) : '#';
+          document.getElementById('paidMsgBtn').href = cleanPhone
+            ? ('https://wa.me/' + cleanPhone.replace(/\+/g, '') + '?text=' + encodeURIComponent('Hi ' + drvNm + ', regarding TripMozy Ride ' + (ride.rideReference || '')))
+            : '#';
+          document.getElementById('paidSummaryCard').innerHTML = [
+            '<div style="display:flex;justify-content:space-between;"><span>Booking ID</span><strong>' + esc(ride.rideReference || ride.id) + '</strong></div>',
+            '<div style="display:flex;justify-content:space-between;"><span>Agreed Fare</span><strong>₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + '</strong></div>',
+            '<div style="display:flex;justify-content:space-between;color:#047857;"><span>30% Paid Online</span><strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></div>',
+            '<div style="display:flex;justify-content:space-between;color:#64748B;"><span>70% Remaining Balance</span><strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong></div>'
+          ].join('');
+          document.getElementById('goTrackCabBtn').onclick = function () { setView('viewTracking'); };
+          setView('viewPaidConfirmed');
+          return;
+        }
+
         document.getElementById('trkRouteSummary').textContent = ride.pickupAddress + ' → ' + ride.destinationAddress;
 
         if (typeof ride.driverLat === 'number' && typeof ride.driverLng === 'number') {
@@ -2357,6 +2413,10 @@
         } else {
           if (recBox) recBox.style.display = 'none';
           if (paySumBox) paySumBox.style.display = 'none';
+        }
+        var paidView = document.getElementById('viewPaidConfirmed');
+        if (paidView && paidView.classList.contains('is-active') && ride.status === 'accepted') {
+          return;
         }
         setView('viewTracking');
       }
