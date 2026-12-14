@@ -15,23 +15,23 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     :root {
-      --navy: #0B2239;
-      --navy-mid: #14395B;
-      --bg: #F3F5F9;
+      --navy: #061D55;
+      --navy-mid: #001747;
+      --bg: #F4F7FC;
       --surface: #FFFFFF;
       --surface-soft: #F8FAFC;
       --ink: #0F172A;
       --muted: #64748B;
-      --border: #E2E8F0;
-      --amber: #F59E0B;
-      --orange: #EA580C;
+      --border: #DCE5F5;
+      --amber: #FF8A00;
+      --orange: #FF7900;
       --gold: #9E6B30;
-      --emerald: #10B981;
-      --emerald-deep: #047857;
+      --emerald: #16A34A;
+      --emerald-deep: #16A34A;
       --emerald-soft: #ECFDF5;
       --danger: #B91C1C;
       --danger-soft: #FEF2F2;
-      --shadow: 0 12px 30px rgba(11, 34, 57, 0.09);
+      --shadow: 0 12px 30px rgba(6, 29, 85, 0.09);
       --radius: 18px;
     }
 
@@ -721,9 +721,11 @@
     <nav class="top-nav-tabs" aria-label="Cab Navigation">
       <button type="button" class="top-tab-btn is-active" data-cab-nav="book">Book Cab</button>
       <button type="button" class="top-tab-btn" data-cab-nav="rides">My Rides</button>
+      <button type="button" class="top-tab-btn" data-cab-nav="support">Support</button>
       <button type="button" class="top-tab-btn" data-cab-nav="info">Cab Info &amp; FAQ</button>
       <a href="/?pwa-app=1#my-trips" class="top-tab-btn" id="cabMyTripsLink" style="text-decoration:none;">My Trips</a>
     </nav>
+    <button type="button" class="back-home-btn" id="topSupportIconBtn" title="TripMozy Support" aria-label="TripMozy Support" style="font-size:14px;">?</button>
   </header>
 
   <main class="cab-shell">
@@ -909,7 +911,7 @@
             <input type="text" id="additionalReqInput" class="solid-input" placeholder="Child seat, roof carrier, airport terminal, etc.">
           </div>
 
-          <button type="button" class="btn-amber" id="bookRideBtn" disabled>Send Request to Cab Vendors &rarr;</button>
+          <button type="button" class="btn-amber" id="bookRideBtn" disabled style="background:#FF7900;color:#FFFFFF;">Find Cab &rarr;</button>
         </section>
 
         <!-- SCREEN 3: BOOKING REQUEST SENT (WAITING FOR DRIVER ACCEPTANCE) -->
@@ -1040,9 +1042,13 @@
           </div>
 
           <button type="button" class="btn-outline" id="toggleReceiptBtn" style="margin-bottom:10px;">View Receipt</button>
-          <div id="receiptBox" style="display:none;background:#FFFBEB;border:1px dashed #D97706;border-radius:14px;padding:14px;font-size:12.5px;margin-bottom:14px;">
-            <div style="font-weight:800;color:var(--navy);margin-bottom:8px;">TripMozy Official Cab Receipt</div>
-            <div id="receiptBody" style="display:grid;gap:5px;"></div>
+          <div id="receiptBox" style="display:none;background:#FFFFFF;border:1.5px solid #DCE5F5;border-radius:16px;padding:16px;font-size:12.5px;margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <div style="font-weight:800;color:#061D55;">TripMozy Official Cab Receipt</div>
+              <span style="background:#ECFDF5;color:#16A34A;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">CONFIRMED</span>
+            </div>
+            <div id="receiptBody" style="display:grid;gap:5px;margin-bottom:10px;"></div>
+            <div id="receiptQrBox" style="display:flex;align-items:center;gap:12px;padding:10px;background:#F4F7FC;border-radius:12px;border:1px solid #DCE5F5;"></div>
           </div>
 
           <div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px;">
@@ -1120,11 +1126,64 @@
 
           <div style="background:var(--navy);color:#fff;border-radius:16px;padding:16px;text-align:center;margin-top:12px;">
             <div style="font-size:14px;font-weight:800;">Need Urgent Cab Assistance?</div>
-            <div style="font-size:12px;color:rgba(255,255,255,0.8);margin:4px 0 12px;">24/7 Dispatch Desk · +91 98765 43210</div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.8);margin:4px 0 12px;">24/7 Dispatch Desk · +91 96418 66181</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <a href="tel:+919876543210" class="btn-amber" style="padding:10px;font-size:13px;text-decoration:none;">Call Support</a>
-              <a href="/booking" class="btn-outline" style="padding:10px;font-size:13px;">Help Center</a>
+              <a href="tel:+919641866181" class="btn-amber" style="padding:10px;font-size:13px;text-decoration:none;">Call Support</a>
+              <button type="button" class="btn-outline" onclick="setView('viewSupport')" style="padding:10px;font-size:13px;background:#fff;">Help Center</button>
             </div>
+          </div>
+        </section>
+
+        <!-- SCREEN 9: TRIPMOZY SUPPORT SCREEN -->
+        <section class="cab-view" id="viewSupport">
+          <div class="view-bar">
+            <button type="button" class="back-circle" id="backFromSupportBtn" aria-label="Back to Cab Home">&larr;</button>
+            <div>
+              <div class="view-title">TripMozy Support</div>
+              <div style="font-size:11.5px;color:var(--muted);">24/7 Traveler &amp; Cab Marketplace Assistance</div>
+            </div>
+          </div>
+
+          <div style="background:linear-gradient(135deg,#061D55 0%,#001747 100%);color:#FFFFFF;border-radius:18px;padding:18px;margin-bottom:14px;display:flex;align-items:center;gap:14px;">
+            <div style="width:48px;height:48px;border-radius:50%;background:#FF7900;color:#FFFFFF;display:grid;place-items:center;font-weight:800;font-size:20px;flex-shrink:0;">TM</div>
+            <div>
+              <div style="font-size:16px;font-weight:800;">How can we help you today?</div>
+              <div style="font-size:12px;color:rgba(255,255,255,0.82);margin-top:2px;">TripMozy Support · tripmozy@gmail.com · +91 96418 66181</div>
+            </div>
+          </div>
+
+          <div class="qa-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:14px;">
+            <a class="qa-tile" href="mailto:tripmozy@gmail.com?subject=TripMozy%20Cab%20Support" style="text-decoration:none;">
+              <span class="qa-icon" style="background:#EFF6FF;color:#061D55;">@</span>
+              <span class="qa-tile-label">Chat / Email Support</span>
+            </a>
+            <a class="qa-tile" href="tel:+919641866181" style="text-decoration:none;">
+              <span class="qa-icon" style="background:#FFF7ED;color:#FF7900;">&#9742;</span>
+              <span class="qa-tile-label">Call Support</span>
+            </a>
+            <a class="qa-tile" href="https://wa.me/919641866181?text=Hi%20TripMozy%20Support" target="_blank" style="text-decoration:none;">
+              <span class="qa-icon" style="background:#ECFDF5;color:#16A34A;">WA</span>
+              <span class="qa-tile-label">WhatsApp Support</span>
+            </a>
+            <button type="button" class="qa-tile" id="supQuickCancelBtn">
+              <span class="qa-icon" style="background:#FEF2F2;color:#B91C1C;">&#10005;</span>
+              <span class="qa-tile-label">Report / Cancel Booking</span>
+            </button>
+          </div>
+
+          <div style="background:#FFFFFF;border:1.5px solid #DCE5F5;border-radius:16px;padding:14px;display:grid;gap:10px;">
+            <div style="font-size:13.5px;font-weight:800;color:#061D55;">Raise a Support Ticket</div>
+            <input type="text" id="supScrBookingRef" class="solid-input" placeholder="Booking ID (e.g. TM-CAB-...)" />
+            <select id="supScrCategory" class="solid-input">
+              <option value="Booking Issue">Booking Issue</option>
+              <option value="Payment Issue">Payment Issue</option>
+              <option value="Vendor Issue">Vendor / Driver Issue</option>
+              <option value="Cancel Booking">Cancel Booking Request</option>
+            </select>
+            <input type="text" id="supScrName" class="solid-input" placeholder="Your Name *" />
+            <input type="email" id="supScrEmail" class="solid-input" placeholder="Your Email *" />
+            <textarea id="supScrMsg" class="solid-input" rows="3" placeholder="Describe your issue..."></textarea>
+            <button type="button" class="btn-amber" id="raiseSupportTicketBtn" style="background:#FF7900;color:#FFFFFF;margin-top:0;">Raise a Support Ticket &rarr;</button>
           </div>
         </section>
       </div>
@@ -1230,7 +1289,7 @@
         document.querySelectorAll('.cab-view').forEach(function (v) {
           v.classList.toggle('is-active', v.id === viewId);
         });
-        var navGroup = (viewId === 'viewMyRides') ? 'rides' : (viewId === 'viewInfo' ? 'info' : 'book');
+        var navGroup = (viewId === 'viewMyRides') ? 'rides' : (viewId === 'viewSupport' ? 'support' : (viewId === 'viewInfo' ? 'info' : 'book'));
         document.querySelectorAll('[data-cab-nav]').forEach(function (btn) {
           btn.classList.toggle('is-active', btn.getAttribute('data-cab-nav') === navGroup);
         });
@@ -1242,6 +1301,7 @@
         btn.addEventListener('click', function () {
           var t = btn.getAttribute('data-cab-nav');
           if (t === 'rides') { setView('viewMyRides'); loadMyRides(); }
+          else if (t === 'support') { setView('viewSupport'); }
           else if (t === 'info') { setView('viewInfo'); }
           else {
             if (state.activeRide && ['requested'].includes(state.activeRide.status)) setView('viewRequested');
@@ -1864,12 +1924,29 @@
           document.getElementById('compDrvName').textContent = ride.driverName || 'TripMozy Captain';
           document.getElementById('receiptBody').innerHTML = [
             '<div><strong>Ride Reference:</strong> ' + esc(ride.rideReference) + '</div>',
+            '<div><strong>Receipt No:</strong> ' + esc(ride.paymentReceiptNumber || 'TM-CAB') + '</div>',
             '<div><strong>Pickup:</strong> ' + esc(ride.pickupAddress) + '</div>',
             '<div><strong>Destination:</strong> ' + esc(ride.destinationAddress) + '</div>',
             '<div><strong>Distance &amp; Rate:</strong> ' + esc(String(ride.distanceKm)) + ' km × ₹' + esc(String(ride.ratePerKmINR || state.ratePerKmINR)) + '/km</div>',
             '<div><strong>Driver:</strong> ' + esc(ride.driverName || 'Verified Driver') + ' (' + esc(ride.vehicleInfo || 'Cab') + ')</div>',
-            '<div><strong>Total Charged:</strong> ₹' + Number(ride.estimatedFareINR || 0).toLocaleString('en-IN') + '</div>'
+            '<div><strong>Agreed Fare:</strong> ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + ' (30% Paid: ₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + ' · Balance: ₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + ')</div>',
+            '<div style="color:#92400E;font-weight:700;margin-top:4px;">Reminder: Please call the assigned driver at least 24 hours before pickup time to reconfirm your booking.</div>'
           ].join('');
+          var qrWrap = document.getElementById('receiptQrBox');
+          if (qrWrap) {
+            var verUrl = window.location.origin + '/cab-service?rideId=' + encodeURIComponent(ride.rideReference || ride.id);
+            var seed = String(ride.rideReference || ride.id);
+            var cells = '';
+            for (var r = 0; r < 9; r++) {
+              for (var c = 0; c < 9; c++) {
+                var isFinder = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
+                var ch = seed.charCodeAt((r * 9 + c) % seed.length) || 65;
+                var on = isFinder || ((ch + r * 7 + c * 11) % 2 === 0);
+                if (on) cells += '<rect x="' + (c * 6) + '" y="' + (r * 6) + '" width="5" height="5" fill="#061D55"/>';
+              }
+            }
+            qrWrap.innerHTML = '<svg width="54" height="54" viewBox="0 0 54 54" aria-label="Booking Verification QR">' + cells + '</svg><div style="font-size:11px;color:#475569;"><strong>Verifiable Booking Ref:</strong><br>' + esc(ride.rideReference || ride.id) + '<br><a href="' + esc(verUrl) + '" style="color:#061D55;font-weight:700;">Verify Booking &rarr;</a></div>';
+          }
           if (ride.customerRating) {
             state.selectedStars = Number(ride.customerRating);
             paintStars(state.selectedStars);
@@ -1982,6 +2059,49 @@
         pollOnce();
         state.pollTimer = setInterval(pollOnce, 3000);
       }
+
+      document.getElementById('topSupportIconBtn').addEventListener('click', function () {
+        if (state.activeRide && state.activeRide.rideReference) {
+          var refInp = document.getElementById('supScrBookingRef');
+          if (refInp) refInp.value = state.activeRide.rideReference;
+        }
+        setView('viewSupport');
+      });
+      document.getElementById('backFromSupportBtn').addEventListener('click', function () { setView('viewHome'); });
+      document.getElementById('supQuickCancelBtn').addEventListener('click', function () {
+        var cat = document.getElementById('supScrCategory');
+        if (cat) cat.value = 'Cancel Booking';
+        var msg = document.getElementById('supScrMsg');
+        if (msg) msg.focus();
+      });
+      document.getElementById('raiseSupportTicketBtn').addEventListener('click', async function () {
+        var bRef = document.getElementById('supScrBookingRef').value.trim();
+        var cat = document.getElementById('supScrCategory').value;
+        var nm = document.getElementById('supScrName').value.trim();
+        var em = document.getElementById('supScrEmail').value.trim();
+        var msg = document.getElementById('supScrMsg').value.trim();
+        if (nm.length < 2 || !em.includes('@') || msg.length < 5) {
+          showAlert('Please enter your name, valid email, and support message.', true);
+          return;
+        }
+        var res = await fetch('/api/support-messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: nm,
+            email: em,
+            topic: '[' + (bRef || 'Cab Service') + '] ' + cat,
+            message: msg
+          })
+        });
+        var d = await res.json();
+        if (res.ok) {
+          showAlert('Support ticket ' + (d.ticketId || '') + ' submitted! Our team will email you shortly.', false);
+          document.getElementById('supScrMsg').value = '';
+        } else {
+          showAlert(d.error || 'Could not submit support ticket', true);
+        }
+      });
 
       document.getElementById('trkDownloadPdfBtn').addEventListener('click', function () {
         if (!state.activeRideId) return;
