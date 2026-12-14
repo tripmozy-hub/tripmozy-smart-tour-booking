@@ -104,7 +104,7 @@ class CabService {
       'nainital', 'rishikesh', 'almora', 'auli', 'kedarnath', 'badrinath', 'himachal',
       'dharamshala', 'mcleodganj', 'dalhousie', 'kasol', 'kasauli', 'kinnaur', 'kalpa',
       'jammu', 'kashmir', 'gulmarg', 'pahalgam', 'sonamarg', 'katra', 'patnitop', 'sikkim',
-      'kalimpong', 'kurseong', 'tawang', 'pelling', 'lachung', 'kargil'
+      'kalimpong', 'kurseong', 'tawang', 'pelling', 'lachung', 'kargil', 'ajodhya', 'ayodhya hill', 'ayodhya pahar'
     ];
     if (hillKeywords.some(k => text.includes(k))) return true;
 
@@ -124,6 +124,8 @@ class CabService {
       if (lat >= 26.65 && lat <= 28.2 && lng >= 87.9 && lng <= 89.0) return true;
       // Bhutan & Northeast India (Assam, Arunachal, Meghalaya, Nagaland, Manipur, Mizoram, Tripura)
       if (lat >= 21.9 && lat <= 29.5 && lng >= 89.7 && lng <= 97.5) return true;
+      // Ajodhya Hill (Purulia)
+      if (lat >= 23.13 && lat <= 23.28 && lng >= 85.98 && lng <= 86.20) return true;
       return false;
     });
   }
