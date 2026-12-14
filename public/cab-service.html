@@ -1437,7 +1437,18 @@
         return headers;
       }
 
+      function isCustomerSignedIn() {
+        if (state.isAuthenticated) return true;
+        try {
+          if (window.sessionStorage.getItem('tm_customer_auth_ok') === '1' || window.localStorage.getItem('tm_customer_auth_ok') === '1') {
+            return Boolean(window.sessionStorage.getItem('tm_customer_session_token') || window.localStorage.getItem('tm_customer_session_token'));
+          }
+        } catch (_) {}
+        return false;
+      }
+
       var state = {
+        isAuthenticated: false,
         ratePerKmINR: 20,
         mapMode: 'pickup',
         pickup: null,
@@ -1950,6 +1961,22 @@
       // BOOK RIDE SUBMISSION
       document.getElementById('bookRideBtn').addEventListener('click', async function () {
         clearAlert();
+        if (!isCustomerSignedIn()) {
+          try {
+            window.localStorage.setItem('tm_pending_cab_booking', JSON.stringify({
+              pickup: state.pickup,
+              destination: state.destination,
+              vehicleType: state.vehicleType,
+              savedAt: Date.now()
+            }));
+          } catch (_) {}
+          showAlert('Please sign in or log in first to book a cab.', true);
+          var retUrl = encodeURIComponent('/cab-service' + (isPwaMode ? '?pwa=1' : ''));
+          setTimeout(function () {
+            window.location.href = '/login?mode=login&returnUrl=' + retUrl;
+          }, 500);
+          return;
+        }
         var name = document.getElementById('custNameInput').value.trim();
         var phone = document.getElementById('custPhoneInput').value.trim();
         if (name.length < 2) { showAlert('Please enter passenger name.', true); return; }
@@ -2627,12 +2654,29 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           if (d && d.authenticated && d.user) {
+            state.isAuthenticated = true;
             if (d.user.displayName && !document.getElementById('custNameInput').value) {
               document.getElementById('custNameInput').value = d.user.displayName;
             }
             if (d.user.phone && !document.getElementById('custPhoneInput').value) {
               document.getElementById('custPhoneInput').value = d.user.phone;
             }
+            try {
+              var pendingCabRaw = window.localStorage.getItem('tm_pending_cab_booking');
+              if (pendingCabRaw) {
+                window.localStorage.removeItem('tm_pending_cab_booking');
+                var pendingCab = JSON.parse(pendingCabRaw);
+                if (pendingCab && (!pendingCab.savedAt || Date.now() - pendingCab.savedAt < 30 * 60 * 1000)) {
+                  if (pendingCab.pickup) setPickup(pendingCab.pickup);
+                  if (pendingCab.destination) setDestination(pendingCab.destination);
+                  if (pendingCab.pickup && pendingCab.destination) {
+                    setTimeout(function () { calculateRoute(); }, 250);
+                  }
+                }
+              }
+            } catch (_) {}
+          } else {
+            state.isAuthenticated = false;
           }
         }).catch(function () {});
 

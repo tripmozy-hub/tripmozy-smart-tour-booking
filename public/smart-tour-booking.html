@@ -2335,14 +2335,14 @@
         return;
       }
 
-      if (!IS_PWA_MODE && !isCustomerLoggedIn()) {
+      if (!isCustomerLoggedIn()) {
         try {
           localStorage.setItem('tm_pending_tour_request', JSON.stringify({ ...payload, savedAt: Date.now() }));
         } catch (_) {}
         btn.disabled = true;
         btn.innerHTML = '<span>Redirecting to Sign In...</span>';
         showToast('Please sign in or log in first before requesting tour quotes.');
-        const returnTarget = encodeURIComponent('/smart-tour-booking?action=submit');
+        const returnTarget = encodeURIComponent('/smart-tour-booking' + (IS_PWA_MODE ? '?pwa=1&action=submit' : '?action=submit'));
         setTimeout(() => {
           window.location.href = `/login?mode=login&returnUrl=${returnTarget}`;
         }, 450);

@@ -2908,6 +2908,15 @@
           e.preventDefault();
           var al = document.getElementById('tmaVacBookAlert');
           if (al) { al.className = 'tma-auth-alert'; al.textContent = ''; }
+          if (!isSessionAuthenticated && !hasCachedCustomerAuth()) {
+            if (al) {
+              al.className = 'tma-auth-alert is-error';
+              al.textContent = 'Please sign in or log in first to confirm your booking.';
+            }
+            openSignInPage();
+            showAuthAlert('Please sign in or log in first to confirm your booking.', 'info');
+            return;
+          }
           var btn = document.getElementById('tmaVacConfirmBtn');
           btn.disabled = true;
           btn.textContent = 'Confirming Booking...';
