@@ -1,0 +1,158 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const os = require('node:os');
+const path = require('node:path');
+const fs = require('node:fs');
+
+test('Cab Vendor Marketplace: advance booking, two-way bargaining, 30% payment, PDF receipt, 24h reconfirm & admin controls', async () => {
+  process.env.NODE_ENV = 'test';
+  process.env.PAYMENT_GATEWAY_PAUSED = 'true';
+  const tmpDb = path.join(os.tmpdir(), `tm_cab_mkt_test_${Date.now()}.sqlite`);
+  process.env.DATABASE_FILE = tmpDb;
+
+  const { TripMozyDatabase } = require('../src/db/database');
+  const { CabService } = require('../src/cab/cab-service');
+  const { CabMarketplaceService } = require('../src/cab/cab-marketplace-service');
+  const { NotificationService } = require('../src/notifications/notification-service');
+  const { SecurityContext, ROLES } = require('../src/auth/roles');
+
+  const db = new TripMozyDatabase(tmpDb);
+  await db.ready;
+  const notif = new NotificationService(db);
+  const cab = new CabService(db, notif, {
+    routeFetcher: async () => ({ provider: 'mock', distanceMeters: 50000, durationSeconds: 4500, geometry: null })
+  });
+  const mkt = new CabMarketplaceService(db, cab, notif, null);
+
+  // Create 2 cab vendors
+  const u1 = db.uuid();
+  const v1 = db.uuid();
+  const u2 = db.uuid();
+  const v2 = db.uuid();
+  db.execute("INSERT INTO user_profiles (id, email, phone, role, display_name, status) VALUES (?, 'v1@test.com', '+919900001111', 'vendor', 'Vendor One', 'active')", [u1]);
+  db.execute("INSERT INTO vendor_accounts (id, user_id, business_name, contact_person, contact_phone, contact_email, verification_status, account_scope, vehicle_type, vehicle_number, seating_capacity, is_driver_online, status) VALUES (?, ?, 'Vendor One Cabs', 'Vendor One', '+919900001111', 'v1@test.com', 'verified', 'cab_only', 'AC Sedan', 'WB01T1111', 4, 1, 'active')", [v1, u1]);
+  db.execute("INSERT INTO user_profiles (id, email, phone, role, display_name, status) VALUES (?, 'v2@test.com', '+919900002222', 'vendor', 'Vendor Two', 'active')", [u2]);
+  db.execute("INSERT INTO vendor_accounts (id, user_id, business_name, contact_person, contact_phone, contact_email, verification_status, account_scope, vehicle_type, vehicle_number, seating_capacity, is_driver_online, status) VALUES (?, ?, 'Vendor Two Cabs', 'Vendor Two', '+919900002222', 'v2@test.com', 'verified', 'cab_only', 'AC SUV', 'WB02T2222', 6, 1, 'active')", [v2, u2]);
+
+  const v1Ctx = new SecurityContext({ user: { id: u1, role: ROLES.VENDOR }, role: ROLES.VENDOR, vendorId: v1 });
+  const v2Ctx = new SecurityContext({ user: { id: u2, role: ROLES.VENDOR }, role: ROLES.VENDOR, vendorId: v2 });
+  const adminCtx = new SecurityContext({ user: { id: 'admin_1', role: ROLES.ADMIN }, role: ROLES.ADMIN });
+
+  // 1. Past-date rejection
+  await assert.rejects(
+    () => mkt.createMarketplaceRequest({
+      customerName: 'Aarav Sen',
+      customerPhone: '+919876500000',
+      pickupAddress: 'Kolkata Airport',
+      pickupLat: 22.65, pickupLng: 88.44,
+      destinationAddress: 'Durgapur City Center',
+      destinationLat: 23.52, destinationLng: 87.31,
+      pickupDate: '2020-01-01',
+      pickupTime: '10:00',
+      vehicleType: 'AC Sedan'
+    }),
+    /past/i
+  );
+
+  // 2. Valid future advance booking
+  const futureDate = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const futureTime = '18:30';
+  const reqRes = await mkt.createMarketplaceRequest({
+    customerName: 'Aarav Sen',
+    customerPhone: '+919876500000',
+    alternatePhone: '+919876500009',
+    customerEmail: 'aarav@example.com',
+    pickupAddress: 'Kolkata Airport',
+    pickupLat: 22.65, pickupLng: 88.44,
+    destinationAddress: 'Durgapur City Center',
+    destinationLat: 23.52, destinationLng: 87.31,
+    pickupDate: futureDate,
+    pickupTime: futureTime,
+    passengerCount: 3,
+    luggageInfo: '2 suitcases',
+    vehicleType: 'AC Sedan',
+    tripType: 'one_way',
+    preferredPriceINR: 900
+  });
+  assert.ok(reqRes.ride.id);
+  assert.equal(reqRes.ride.marketplaceStatus, 'REQUESTED');
+  assert.ok(reqRes.distributedCount >= 1);
+
+  const custUser = { id: reqRes.ride.customerId, role: 'customer' };
+
+  // 3. Two-way bargaining: v1 counteroffers 1200 -> traveler counters 1000 -> v1 accepts 1000
+  const o1 = mkt.vendorRespondToRequest({
+    rideId: reqRes.ride.id,
+    vendorId: v1,
+    action: 'counteroffer',
+    counterPriceINR: 1200,
+    etaMinutes: 15,
+    actorContext: v1Ctx
+  });
+  assert.equal(o1.offeredPriceINR, 1200);
+
+  const o2 = mkt.vendorRespondToRequest({
+    rideId: reqRes.ride.id,
+    vendorId: v2,
+    action: 'counteroffer',
+    counterPriceINR: 1300,
+    etaMinutes: 20,
+    actorContext: v2Ctx
+  });
+  assert.equal(o2.offeredPriceINR, 1300);
+
+  const trvCounter = mkt.travelerRespondToOffer({
+    rideId: reqRes.ride.id,
+    offerId: o1.offerId,
+    action: 'counter',
+    counterPriceINR: 1000,
+    user: custUser
+  });
+  assert.equal(trvCounter.offeredPriceINR, 1000);
+
+  const agreedRide = mkt.vendorAcceptTravelerCounter({
+    rideId: reqRes.ride.id,
+    offerId: o1.offerId,
+    vendorId: v1,
+    actorContext: v1Ctx
+  });
+  assert.equal(agreedRide.marketplaceStatus, 'PRICE_AGREED');
+  assert.equal(agreedRide.agreedFareINR, 1000);
+  assert.equal(agreedRide.depositAmountINR, 300);
+  assert.equal(agreedRide.remainingBalanceINR, 700);
+
+  // Concurrent/duplicate acceptance blocked
+  assert.throws(
+    () => mkt.travelerRespondToOffer({ rideId: reqRes.ride.id, offerId: o2.offerId, action: 'accept', user: custUser }),
+    /already|no longer/i
+  );
+
+  // 4. 30% confirmation payment order & server-side verification
+  const order = await mkt.createDepositPaymentOrder({ rideId: reqRes.ride.id, user: custUser });
+  assert.equal(order.amountINR, 300);
+  const confirmed = mkt.verifyDepositPayment({
+    rideId: reqRes.ride.id,
+    orderId: order.orderId,
+    paymentId: 'pay_test_300',
+    signature: 'demo_verified',
+    user: custUser
+  });
+  assert.equal(confirmed.paymentStatus, 'paid');
+  assert.ok(confirmed.paymentReceiptNumber.startsWith('TM-RCP-'));
+  assert.ok(['CONFIRMED', 'RECONFIRMATION_PENDING'].includes(confirmed.marketplaceStatus));
+
+  // 5. PDF Receipt generation
+  const pdf = mkt.generateReceiptPdfBuffer(reqRes.ride.id, custUser);
+  assert.ok(pdf.buffer.toString('utf8', 0, 8).startsWith('%PDF-1.4'));
+
+  // 6. 24h Reconfirmation
+  const reconf = mkt.reconfirmBooking({ rideId: reqRes.ride.id, action: 'reconfirm', user: custUser });
+  assert.equal(reconf.reconfirmationStatus, 'reconfirmed');
+  assert.equal(reconf.marketplaceStatus, 'RECONFIRMED');
+
+  // 7. Admin controls
+  const adminOverview = mkt.getAdminMarketplaceOverview(adminCtx, { bookingId: confirmed.rideReference });
+  assert.equal(adminOverview.rides.length, 1);
+
+  try { fs.unlinkSync(tmpDb); } catch (_) {}
+});

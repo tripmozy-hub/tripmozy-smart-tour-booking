@@ -1543,7 +1543,8 @@
       <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
         <button type="button" class="filter-pill active" id="cabSetBtnDrivers" onclick="switchCabSettingsSub('drivers')">Option 1: Drivers (Add / Remove &amp; Details)</button>
         <button type="button" class="filter-pill" id="cabSetBtnRate" onclick="switchCabSettingsSub('rate')">Option 2: Cab Per-Km Rate</button>
-        <a href="/captain-dashboard" target="_blank" rel="noopener" class="filter-pill" style="text-decoration:none;border-color:rgba(212,175,55,0.45);color:#1D4ED8;">Open Captain Dashboard &rarr;</a>
+        <button type="button" class="filter-pill" id="cabSetBtnMarketplace" onclick="switchCabSettingsSub('marketplace')">Option 3: Cab Marketplace &amp; Advance Bookings</button>
+        <a href="/cab-vendor-dashboard" target="_blank" rel="noopener" class="filter-pill" style="text-decoration:none;border-color:rgba(212,175,55,0.45);color:#1D4ED8;">Open Cab Vendor Dashboard &rarr;</a>
       </div>
 
       <div id="cabSettingsSubDrivers">
@@ -1582,6 +1583,40 @@
             <button type="button" class="btn-action-gold" onclick="saveAdminCabRate()">Update Cab Rate (₹/km)</button>
           </div>
           <div id="adminCabRateMsg" style="margin-top:10px;font-size:13px;color:#34d399;display:none;"></div>
+        </div>
+      </div>
+
+      <div id="cabSettingsSubMarketplace" style="display:none;">
+        <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <div>
+              <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;">Cab Marketplace Settings &amp; Policies</h3>
+              <p style="font-size:12.5px;color:var(--text-muted);">Configure 30% booking deposit, service fees, lead time, negotiation expiry, and trigger 24-hour driver contact reminders.</p>
+            </div>
+            <button type="button" class="btn-action-gold" onclick="triggerAdmin24hReminders()">Run 24h Reconfirmation Reminders</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px;">
+            <div><label style="font-size:11px;font-weight:700;">Deposit %</label><input type="number" id="mktDepositPct" class="form-input-lux" value="30" min="5" max="100"></div>
+            <div><label style="font-size:11px;font-weight:700;">Service Fee %</label><input type="number" id="mktServiceFeePct" class="form-input-lux" value="0" min="0" max="30"></div>
+            <div><label style="font-size:11px;font-weight:700;">Min Lead Time (mins)</label><input type="number" id="mktLeadMins" class="form-input-lux" value="0" min="0"></div>
+            <div><label style="font-size:11px;font-weight:700;">Negotiation Expiry (mins)</label><input type="number" id="mktExpMins" class="form-input-lux" value="30" min="5"></div>
+          </div>
+          <div style="margin-bottom:10px;"><label style="font-size:11px;font-weight:700;">Cancellation &amp; Refund Policy</label><input type="text" id="mktCancelPolicy" class="form-input-lux" value="Free cancellation before pickup; 30% booking deposit is refundable on approved cancellations prior to 24 hours before pickup."></div>
+          <button type="button" class="btn-action-gold" onclick="saveAdminMarketplaceSettings()">Save Marketplace Settings</button>
+          <span id="mktSettingsMsg" style="margin-left:10px;font-size:12.5px;color:#059669;"></span>
+        </div>
+
+        <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:16px;">
+          <h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Marketplace Bookings, Negotiations &amp; Payments</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px;">
+            <input type="text" id="mktFilterBookingId" class="form-input-lux" placeholder="Booking ID (TM-CAB-...)">
+            <input type="text" id="mktFilterLocation" class="form-input-lux" placeholder="Location">
+            <input type="date" id="mktFilterDate" class="form-input-lux">
+            <select id="mktFilterPayStatus" class="form-input-lux"><option value="">All Payment Status</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="failed">Failed</option><option value="unpaid">Unpaid</option><option value="refund_pending">Refund Pending</option><option value="refunded">Refunded</option></select>
+            <select id="mktFilterStatus" class="form-input-lux"><option value="">All Booking Status</option><option value="REQUESTED">REQUESTED</option><option value="NEGOTIATING">NEGOTIATING</option><option value="PRICE_AGREED">PRICE_AGREED</option><option value="CONFIRMED">CONFIRMED</option><option value="RECONFIRMATION_PENDING">RECONFIRMATION_PENDING</option><option value="RECONFIRMED">RECONFIRMED</option><option value="COMPLETED">COMPLETED</option><option value="CANCELLED">CANCELLED</option></select>
+            <button type="button" class="btn-action-gold" onclick="loadAdminCabMarketplace()">Apply Filters</button>
+          </div>
+          <div id="adminCabMarketplaceBody">Loading marketplace data...</div>
         </div>
       </div>
     </div>
@@ -4999,12 +5034,112 @@
   function switchCabSettingsSub(sub) {
     const drvEl = document.getElementById('cabSettingsSubDrivers');
     const rateEl = document.getElementById('cabSettingsSubRate');
+    const mktEl = document.getElementById('cabSettingsSubMarketplace');
     const b1 = document.getElementById('cabSetBtnDrivers');
     const b2 = document.getElementById('cabSetBtnRate');
+    const b3 = document.getElementById('cabSetBtnMarketplace');
     if (drvEl) drvEl.style.display = sub === 'drivers' ? 'block' : 'none';
     if (rateEl) rateEl.style.display = sub === 'rate' ? 'block' : 'none';
+    if (mktEl) mktEl.style.display = sub === 'marketplace' ? 'block' : 'none';
     if (b1) b1.classList.toggle('active', sub === 'drivers');
     if (b2) b2.classList.toggle('active', sub === 'rate');
+    if (b3) b3.classList.toggle('active', sub === 'marketplace');
+    if (sub === 'marketplace') loadAdminCabMarketplace();
+  }
+
+  async function loadAdminCabMarketplace() {
+    const bodyEl = document.getElementById('adminCabMarketplaceBody');
+    if (!bodyEl) return;
+    const qs = new URLSearchParams({
+      bookingId: document.getElementById('mktFilterBookingId')?.value || '',
+      location: document.getElementById('mktFilterLocation')?.value || '',
+      date: document.getElementById('mktFilterDate')?.value || '',
+      paymentStatus: document.getElementById('mktFilterPayStatus')?.value || '',
+      status: document.getElementById('mktFilterStatus')?.value || ''
+    });
+    const res = await fetch('/api/admin/cab-marketplace/overview?' + qs.toString(), { headers: getAdminHeaders() });
+    const d = await res.json();
+    if (!res.ok) { bodyEl.innerHTML = `<div style="color:#b91c1c;">${esc(d.error || 'Could not load marketplace')}</div>`; return; }
+
+    if (d.config) {
+      if (document.getElementById('mktDepositPct')) document.getElementById('mktDepositPct').value = d.config.depositPercent ?? 30;
+      if (document.getElementById('mktServiceFeePct')) document.getElementById('mktServiceFeePct').value = d.config.serviceFeePercent ?? 0;
+      if (document.getElementById('mktLeadMins')) document.getElementById('mktLeadMins').value = d.config.minLeadTimeMinutes ?? 0;
+      if (document.getElementById('mktExpMins')) document.getElementById('mktExpMins').value = d.config.negotiationExpiryMinutes ?? 30;
+      if (document.getElementById('mktCancelPolicy')) document.getElementById('mktCancelPolicy').value = d.config.cancellationPolicy || '';
+    }
+
+    const ridesHtml = (d.rides || []).map(r => `
+      <div style="border:1px solid #E2E8F0;border-radius:10px;padding:12px;margin-bottom:8px;font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <strong>${esc(r.rideReference)} · ${esc(r.marketplaceStatus)} · Pay: ${esc(r.paymentStatus)}</strong>
+          <strong>Agreed: ₹${Number(r.agreedFareINR || r.estimatedFareINR || 0).toLocaleString('en-IN')} (30%: ₹${Number(r.depositAmountINR || 0).toLocaleString('en-IN')})</strong>
+        </div>
+        <div style="color:#475569;margin:4px 0;">${esc(r.pickupAddress)} &rarr; ${esc(r.destinationAddress)} · Schedule: ${r.pickupDate ? esc(r.pickupDate + ' ' + (r.pickupTime || '')) : 'Immediate'} · Reconfirm: <strong>${esc(r.reconfirmationStatus || 'not_required')}</strong></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <a href="/api/cab/rides/${encodeURIComponent(r.id)}/receipt.pdf" target="_blank" style="padding:5px 10px;border-radius:6px;background:#EFF6FF;color:#1D4ED8;font-weight:700;text-decoration:none;font-size:11.5px;">PDF Receipt</a>
+          ${r.paymentStatus === 'paid' || r.paymentStatus === 'refund_pending' ? `<button type="button" onclick="adminProcessCabRefund('${esc(r.id)}')" style="padding:5px 10px;border-radius:6px;border:none;background:#FEF2F2;color:#B91C1C;font-weight:700;cursor:pointer;font-size:11.5px;">Approve Refund</button>` : ''}
+        </div>
+      </div>
+    `).join('') || '<div style="color:#64748B;">No matching cab marketplace rides.</div>';
+
+    const negsHtml = (d.activeNegotiations || []).map(n => `<div style="font-size:12px;padding:6px 0;border-bottom:1px dashed #E2E8F0;"><strong>${esc(n.ride_reference)}</strong> · ${esc(n.business_name)} quoted <strong>₹${Number(n.offered_price_inr).toLocaleString('en-IN')}</strong> (${esc(n.status)}, last: ${esc(n.last_actor)})</div>`).join('') || '<div style="color:#64748B;font-size:12px;">No active negotiations.</div>';
+
+    const vendorsHtml = (d.vendors || []).map(v => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #E2E8F0;font-size:12.5px;flex-wrap:wrap;gap:8px;">
+        <div><strong>${esc(v.business_name)}</strong> (${esc(v.vehicle_type || 'Cab')} ${esc(v.vehicle_number || '')}) · Status: <strong>${esc(v.status)}</strong> · Verified: <strong>${v.vehicle_verified ? 'Yes' : 'Pending'}</strong></div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" onclick="adminManageCabVendor('${esc(v.id)}', 'active', true)" style="padding:4px 9px;border-radius:6px;border:none;background:#ECFDF5;color:#047857;font-weight:700;cursor:pointer;font-size:11.5px;">Approve &amp; Verify</button>
+          <button type="button" onclick="adminManageCabVendor('${esc(v.id)}', 'suspended', false)" style="padding:4px 9px;border-radius:6px;border:none;background:#FEF2F2;color:#B91C1C;font-weight:700;cursor:pointer;font-size:11.5px;">Suspend</button>
+        </div>
+      </div>
+    `).join('');
+
+    bodyEl.innerHTML = `<h4 style="margin:8px 0;color:#0F172A;">Active Negotiations (${(d.activeNegotiations || []).length})</h4><div style="margin-bottom:14px;">${negsHtml}</div><h4 style="margin:8px 0;color:#0F172A;">Rides &amp; Advance Bookings (${(d.rides || []).length})</h4><div style="margin-bottom:14px;">${ridesHtml}</div><h4 style="margin:8px 0;color:#0F172A;">Cab Vendors (${(d.vendors || []).length})</h4><div>${vendorsHtml}</div>`;
+  }
+
+  async function saveAdminMarketplaceSettings() {
+    const res = await fetch('/api/admin/cab-marketplace/settings', {
+      method: 'POST',
+      headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        cab_deposit_percent: Number(document.getElementById('mktDepositPct').value || 30),
+        cab_service_fee_percent: Number(document.getElementById('mktServiceFeePct').value || 0),
+        cab_min_lead_time_minutes: Number(document.getElementById('mktLeadMins').value || 0),
+        cab_negotiation_expiry_minutes: Number(document.getElementById('mktExpMins').value || 30),
+        cab_cancellation_policy: document.getElementById('mktCancelPolicy').value.trim()
+      })
+    });
+    const msgEl = document.getElementById('mktSettingsMsg');
+    if (res.ok) { if (msgEl) msgEl.textContent = 'Marketplace settings saved!'; }
+    else { const d = await res.json(); if (msgEl) msgEl.textContent = d.error || 'Failed to save'; }
+  }
+
+  async function triggerAdmin24hReminders() {
+    const res = await fetch('/api/admin/cab-marketplace/process-24h-reminders', { method: 'POST', headers: getAdminHeaders() });
+    const d = await res.json();
+    alert(res.ok ? `Processed 24h reminders: ${d.remindedCount || 0} booking(s) reminded.` : (d.error || 'Failed'));
+    loadAdminCabMarketplace();
+  }
+
+  async function adminManageCabVendor(vendorId, status, vehicleVerified) {
+    const res = await fetch('/api/admin/cab-marketplace/vendors/' + encodeURIComponent(vendorId), {
+      method: 'POST',
+      headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ status, verificationStatus: status === 'active' ? 'verified' : 'rejected', vehicleVerified })
+    });
+    if (res.ok) loadAdminCabMarketplace();
+  }
+
+  async function adminProcessCabRefund(rideId) {
+    const note = window.prompt('Refund approval note:', 'Approved by Admin');
+    if (note === null) return;
+    const res = await fetch('/api/admin/cab-marketplace/rides/' + encodeURIComponent(rideId) + '/refund', {
+      method: 'POST',
+      headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ refundStatus: 'refunded', notes: note })
+    });
+    if (res.ok) loadAdminCabMarketplace();
   }
 
   function renderAdminCabSettings() {

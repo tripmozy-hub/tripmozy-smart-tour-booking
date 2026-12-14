@@ -49,6 +49,7 @@ const { NotificationService } = require('./src/notifications/notification-servic
 const { AdminService } = require('./src/admin/admin-service');
 const { AuthService } = require('./src/auth/auth-service');
 const { CabService } = require('./src/cab/cab-service');
+const { CabMarketplaceService } = require('./src/cab/cab-marketplace-service');
 const { TravelService } = require('./src/travel/travel-service');
 const { VacationService } = require('./src/vacation/vacation-service');
 const { TrekService } = require('./src/trek/trek-service');
@@ -102,6 +103,7 @@ const paymentAdapter = new PaymentGatewayAdapter(db, {
 });
 const adminService = new AdminService(db);
 const cabService = new CabService(db, notifService);
+const cabMarketplaceService = new CabMarketplaceService(db, cabService, notifService, paymentAdapter);
 const travelService = new TravelService(db, notifService);
 const vacationService = new VacationService(db, notifService);
 const trekService = new TrekService(db, notifService);
@@ -557,7 +559,10 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     pathname === '/captain' ||
     pathname === '/captain-dashboard' ||
     pathname === '/captain/dashboard' ||
-    pathname === '/driver-dashboard'
+    pathname === '/driver-dashboard' ||
+    pathname === '/cab-vendor' ||
+    pathname === '/cab-vendor-dashboard' ||
+    pathname === '/cab-vendor/dashboard'
   ) {
     sendHtml(path.join(__dirname, 'public', 'captain-dashboard.html'));
     return;
@@ -2076,6 +2081,256 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  // --------------------------------------------------------------------------
+  // CAB VENDOR MARKETPLACE, BARGAINING, ADVANCE BOOKING, 30% DEPOSIT & PDF RECEIPT
+  // --------------------------------------------------------------------------
+  if (pathname === '/api/cab/marketplace/requests' && method === 'POST') {
+    const clientIp = getClientIp();
+    const cabLimit = rateLimiter.checkLimit(`cab_mkt_ip:${clientIp}`, 20, 10 * 60 * 1000, 10 * 60 * 1000);
+    if (!cabLimit.allowed) {
+      sendJson(429, { error: `Too many cab requests. Please wait ${cabLimit.retryAfterSeconds}s.` });
+      return;
+    }
+    readBody(async (err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON request body' });
+      try {
+        const session = getVerifiedSession('customer') || getVerifiedSession();
+        const customerId = (session && session.authenticated && session.user && session.user.id) ? session.user.id : null;
+        const result = await cabMarketplaceService.createMarketplaceRequest({
+          customerId,
+          customerName: body?.customerName || session?.user?.displayName,
+          customerPhone: body?.customerPhone || session?.user?.phone,
+          alternatePhone: body?.alternatePhone || null,
+          customerEmail: body?.customerEmail || session?.user?.email || null,
+          pickupAddress: body?.pickupAddress,
+          pickupLat: body?.pickupLat,
+          pickupLng: body?.pickupLng,
+          destinationAddress: body?.destinationAddress,
+          destinationLat: body?.destinationLat,
+          destinationLng: body?.destinationLng,
+          pickupDate: body?.pickupDate || null,
+          pickupTime: body?.pickupTime || null,
+          returnJourney: Boolean(body?.returnJourney),
+          returnDate: body?.returnDate || null,
+          returnTime: body?.returnTime || null,
+          passengerCount: body?.passengerCount || 2,
+          luggageInfo: body?.luggageInfo || null,
+          vehicleType: body?.vehicleType || 'Standard Cab',
+          tripType: body?.tripType || 'one_way',
+          additionalRequirements: body?.additionalRequirements || null,
+          preferredPriceINR: body?.preferredPriceINR
+        });
+        const rideToken = signPayloadToken({
+          type: 'cab_ride_access',
+          rideId: result.ride.id,
+          customerId: result.ride.customerId || null,
+          exp: Date.now() + 30 * 24 * 60 * 60 * 1000
+        }, getActionSecret());
+        sendJson(201, { success: true, ...result, rideToken });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/marketplace$/) && method === 'GET') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
+      sendJson(401, { error: 'Sign in or valid booking token required' });
+      return;
+    }
+    try {
+      const data = cabMarketplaceService.getRideWithOffersForCustomer(rideId, authUser);
+      if (!data) return sendJson(404, { error: 'Cab booking not found' });
+      sendJson(200, { success: true, ...data });
+    } catch (e) {
+      sendJson(e.statusCode || 403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/offers\/[^/]+\/respond$/) && method === 'POST') {
+    const parts = pathname.split('/');
+    const rideId = parts[4];
+    const offerId = parts[6];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
+      sendJson(401, { error: 'Sign in or valid booking token required' });
+      return;
+    }
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const result = cabMarketplaceService.travelerRespondToOffer({
+          rideId,
+          offerId,
+          action: body?.action,
+          counterPriceINR: body?.counterPriceINR,
+          note: body?.note || '',
+          user: authUser
+        });
+        sendJson(200, { success: true, result });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/payment-order$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
+      sendJson(401, { error: 'Sign in or valid booking token required' });
+      return;
+    }
+    readBody(async (err) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const order = await cabMarketplaceService.createDepositPaymentOrder({ rideId, user: authUser, paymentAdapter });
+        sendJson(200, { success: true, order });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/payment-verify$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
+      sendJson(401, { error: 'Sign in or valid booking token required' });
+      return;
+    }
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = cabMarketplaceService.verifyDepositPayment({
+          rideId,
+          orderId: body?.orderId || body?.razorpay_order_id,
+          paymentId: body?.paymentId || body?.razorpay_payment_id,
+          signature: body?.signature || body?.razorpay_signature || '',
+          user: authUser,
+          paymentAdapter
+        });
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/payment-failed$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) return sendJson(401, { error: 'Authorization required' });
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = cabMarketplaceService.markPaymentFailed({ rideId, reason: body?.reason, user: authUser });
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/receipt\.pdf$/) && method === 'GET') {
+    const rideId = pathname.split('/')[4];
+    const adminSession = getVerifiedSession('admin');
+    const vendorSession = getVerifiedSession('vendor');
+    const custSession = getVerifiedSession('customer') || getVerifiedSession();
+    let actor = null;
+    if (adminSession && adminSession.authenticated) actor = { ...adminSession.user, role: 'admin' };
+    else if (vendorSession && vendorSession.authenticated) actor = { ...vendorSession.user, role: 'vendor', vendorId: vendorSession.vendorId };
+    else if (custSession && custSession.authenticated) actor = { ...custSession.user, role: custSession.role };
+    else actor = resolveRideTokenUser(rideId);
+    if (!actor) {
+      sendJson(401, { error: 'Authentication required to download receipt' });
+      return;
+    }
+    try {
+      const pdf = cabMarketplaceService.generateReceiptPdfBuffer(rideId, actor);
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${pdf.filename}"`,
+        'Cache-Control': 'no-store'
+      });
+      res.end(pdf.buffer);
+    } catch (e) {
+      sendJson(e.statusCode || 403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/reconfirm$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) return sendJson(401, { error: 'Authentication required' });
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = cabMarketplaceService.reconfirmBooking({
+          rideId,
+          action: body?.action || 'reconfirm',
+          note: body?.note || '',
+          user: authUser
+        });
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/support$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) return sendJson(401, { error: 'Authentication required' });
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ticket = cabMarketplaceService.submitBookingSupportTicket({
+          rideId,
+          category: body?.category || 'Booking Issue',
+          message: body?.message,
+          user: authUser
+        });
+        sendJson(200, { success: true, ticket });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
   if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/rate$/) && method === 'POST') {
     const rideId = pathname.split('/')[4];
     const session = getVerifiedSession('customer') || getVerifiedSession();
@@ -2093,6 +2348,256 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           feedback: body?.feedback || ''
         });
         sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  // --------------------------------------------------------------------------
+  // CAB VENDOR MARKETPLACE, BARGAINING, ADVANCE BOOKING, 30% DEPOSIT & PDF RECEIPT
+  // --------------------------------------------------------------------------
+  if (pathname === '/api/cab/marketplace/requests' && method === 'POST') {
+    const clientIp = getClientIp();
+    const cabLimit = rateLimiter.checkLimit(`cab_mkt_ip:${clientIp}`, 20, 10 * 60 * 1000, 10 * 60 * 1000);
+    if (!cabLimit.allowed) {
+      sendJson(429, { error: `Too many cab requests. Please wait ${cabLimit.retryAfterSeconds}s.` });
+      return;
+    }
+    readBody(async (err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON request body' });
+      try {
+        const session = getVerifiedSession('customer') || getVerifiedSession();
+        const customerId = (session && session.authenticated && session.user && session.user.id) ? session.user.id : null;
+        const result = await cabMarketplaceService.createMarketplaceRequest({
+          customerId,
+          customerName: body?.customerName || session?.user?.displayName,
+          customerPhone: body?.customerPhone || session?.user?.phone,
+          alternatePhone: body?.alternatePhone || null,
+          customerEmail: body?.customerEmail || session?.user?.email || null,
+          pickupAddress: body?.pickupAddress,
+          pickupLat: body?.pickupLat,
+          pickupLng: body?.pickupLng,
+          destinationAddress: body?.destinationAddress,
+          destinationLat: body?.destinationLat,
+          destinationLng: body?.destinationLng,
+          pickupDate: body?.pickupDate || null,
+          pickupTime: body?.pickupTime || null,
+          returnJourney: Boolean(body?.returnJourney),
+          returnDate: body?.returnDate || null,
+          returnTime: body?.returnTime || null,
+          passengerCount: body?.passengerCount || 2,
+          luggageInfo: body?.luggageInfo || null,
+          vehicleType: body?.vehicleType || 'Standard Cab',
+          tripType: body?.tripType || 'one_way',
+          additionalRequirements: body?.additionalRequirements || null,
+          preferredPriceINR: body?.preferredPriceINR
+        });
+        const rideToken = signPayloadToken({
+          type: 'cab_ride_access',
+          rideId: result.ride.id,
+          customerId: result.ride.customerId || null,
+          exp: Date.now() + 30 * 24 * 60 * 60 * 1000
+        }, getActionSecret());
+        sendJson(201, { success: true, ...result, rideToken });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/marketplace$/) && method === 'GET') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
+      sendJson(401, { error: 'Sign in or valid booking token required' });
+      return;
+    }
+    try {
+      const data = cabMarketplaceService.getRideWithOffersForCustomer(rideId, authUser);
+      if (!data) return sendJson(404, { error: 'Cab booking not found' });
+      sendJson(200, { success: true, ...data });
+    } catch (e) {
+      sendJson(e.statusCode || 403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/offers\/[^/]+\/respond$/) && method === 'POST') {
+    const parts = pathname.split('/');
+    const rideId = parts[4];
+    const offerId = parts[6];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
+      sendJson(401, { error: 'Sign in or valid booking token required' });
+      return;
+    }
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const result = cabMarketplaceService.travelerRespondToOffer({
+          rideId,
+          offerId,
+          action: body?.action,
+          counterPriceINR: body?.counterPriceINR,
+          note: body?.note || '',
+          user: authUser
+        });
+        sendJson(200, { success: true, result });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/payment-order$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
+      sendJson(401, { error: 'Sign in or valid booking token required' });
+      return;
+    }
+    readBody(async (err) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const order = await cabMarketplaceService.createDepositPaymentOrder({ rideId, user: authUser, paymentAdapter });
+        sendJson(200, { success: true, order });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/payment-verify$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) {
+      sendJson(401, { error: 'Sign in or valid booking token required' });
+      return;
+    }
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = cabMarketplaceService.verifyDepositPayment({
+          rideId,
+          orderId: body?.orderId || body?.razorpay_order_id,
+          paymentId: body?.paymentId || body?.razorpay_payment_id,
+          signature: body?.signature || body?.razorpay_signature || '',
+          user: authUser,
+          paymentAdapter
+        });
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/payment-failed$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) return sendJson(401, { error: 'Authorization required' });
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = cabMarketplaceService.markPaymentFailed({ rideId, reason: body?.reason, user: authUser });
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/receipt\.pdf$/) && method === 'GET') {
+    const rideId = pathname.split('/')[4];
+    const adminSession = getVerifiedSession('admin');
+    const vendorSession = getVerifiedSession('vendor');
+    const custSession = getVerifiedSession('customer') || getVerifiedSession();
+    let actor = null;
+    if (adminSession && adminSession.authenticated) actor = { ...adminSession.user, role: 'admin' };
+    else if (vendorSession && vendorSession.authenticated) actor = { ...vendorSession.user, role: 'vendor', vendorId: vendorSession.vendorId };
+    else if (custSession && custSession.authenticated) actor = { ...custSession.user, role: custSession.role };
+    else actor = resolveRideTokenUser(rideId);
+    if (!actor) {
+      sendJson(401, { error: 'Authentication required to download receipt' });
+      return;
+    }
+    try {
+      const pdf = cabMarketplaceService.generateReceiptPdfBuffer(rideId, actor);
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${pdf.filename}"`,
+        'Cache-Control': 'no-store'
+      });
+      res.end(pdf.buffer);
+    } catch (e) {
+      sendJson(e.statusCode || 403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/reconfirm$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) return sendJson(401, { error: 'Authentication required' });
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = cabMarketplaceService.reconfirmBooking({
+          rideId,
+          action: body?.action || 'reconfirm',
+          note: body?.note || '',
+          user: authUser
+        });
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/cab\/rides\/[^/]+\/support$/) && method === 'POST') {
+    const rideId = pathname.split('/')[4];
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    const authUser = (session && session.authenticated && session.user)
+      ? { ...session.user, role: session.role }
+      : resolveRideTokenUser(rideId);
+    if (!authUser) return sendJson(401, { error: 'Authentication required' });
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ticket = cabMarketplaceService.submitBookingSupportTicket({
+          rideId,
+          category: body?.category || 'Booking Issue',
+          message: body?.message,
+          user: authUser
+        });
+        sendJson(200, { success: true, ticket });
       } catch (e) {
         sendJson(e.statusCode || 400, { error: e.message });
       }
@@ -3370,6 +3875,91 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/api/vendor/cab-marketplace/feed' && method === 'GET') {
+    const scope = verifyVendorScopeAuth();
+    if (scope.forbidden) return sendJson(scope.status || 403, { error: scope.error });
+    try {
+      cabMarketplaceService.process24HourReconfirmations();
+      const feed = cabMarketplaceService.getMarketplaceFeedForVendor(scope.vendorId, scope.actorContext);
+      sendJson(200, { success: true, ...feed });
+    } catch (e) {
+      sendJson(e.statusCode || 400, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname.match(/^\/api\/vendor\/cab-marketplace\/requests\/[^/]+\/respond$/) && method === 'POST') {
+    const scope = verifyVendorScopeAuth();
+    if (scope.forbidden) return sendJson(scope.status || 403, { error: scope.error });
+    const rideId = pathname.split('/')[5];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const result = cabMarketplaceService.vendorRespondToRequest({
+          rideId,
+          vendorId: scope.vendorId,
+          action: body?.action,
+          counterPriceINR: body?.counterPriceINR,
+          etaMinutes: body?.etaMinutes,
+          note: body?.note || '',
+          actorContext: scope.actorContext
+        });
+        sendJson(200, { success: true, ...result });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/vendor\/cab-marketplace\/requests\/[^/]+\/offers\/[^/]+\/accept-counter$/) && method === 'POST') {
+    const scope = verifyVendorScopeAuth();
+    if (scope.forbidden) return sendJson(scope.status || 403, { error: scope.error });
+    const parts = pathname.split('/');
+    const rideId = parts[5];
+    const offerId = parts[7];
+    readBody((err) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = cabMarketplaceService.vendorAcceptTravelerCounter({
+          rideId,
+          offerId,
+          vendorId: scope.vendorId,
+          actorContext: scope.actorContext
+        });
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname === '/api/vendor/cab-marketplace/profile' && method === 'POST') {
+    const scope = verifyVendorScopeAuth();
+    if (scope.forbidden) return sendJson(scope.status || 403, { error: scope.error });
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const vendor = cabMarketplaceService.updateVendorProfileAndAvailability({
+          vendorId: scope.vendorId,
+          seatingCapacity: body?.seatingCapacity,
+          serviceLocations: body?.serviceLocations,
+          bookingPreferences: body?.bookingPreferences,
+          vehicleType: body?.vehicleType,
+          vehicleNumber: body?.vehicleNumber,
+          city: body?.city,
+          isOnline: body?.isOnline,
+          actorContext: scope.actorContext
+        });
+        sendJson(200, { success: true, vendor });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
   if (pathname === '/api/vendor/travel-bookings' && method === 'GET') {
     const scope = verifyVendorScopeAuth();
     if (scope.forbidden) return sendJson(scope.status || 403, { error: scope.error });
@@ -4177,6 +4767,97 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/api/admin/cab-marketplace/overview' && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const filters = {
+        bookingId: reqUrl.searchParams.get('bookingId') || '',
+        vendorId: reqUrl.searchParams.get('vendorId') || '',
+        paymentStatus: reqUrl.searchParams.get('paymentStatus') || '',
+        status: reqUrl.searchParams.get('status') || '',
+        location: reqUrl.searchParams.get('location') || '',
+        date: reqUrl.searchParams.get('date') || ''
+      };
+      const data = cabMarketplaceService.getAdminMarketplaceOverview(adminCtx, filters);
+      sendJson(200, { success: true, ...data });
+    } catch (e) {
+      sendJson(400, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/admin/cab-marketplace/settings' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const config = cabMarketplaceService.adminUpdateMarketplaceSettings(body || {}, adminCtx);
+        sendJson(200, { success: true, config });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/admin\/cab-marketplace\/vendors\/[^/]+$/) && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    const vendorId = pathname.split('/')[5];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const vendor = cabMarketplaceService.adminManageVendor({
+          vendorId,
+          status: body?.status,
+          verificationStatus: body?.verificationStatus,
+          vehicleVerified: body?.vehicleVerified,
+          actorContext: adminCtx
+        });
+        sendJson(200, { success: true, vendor });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/admin\/cab-marketplace\/rides\/[^/]+\/refund$/) && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    const rideId = pathname.split('/')[5];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = cabMarketplaceService.adminProcessRefund({
+          rideId,
+          refundStatus: body?.refundStatus || 'refunded',
+          refundAmountINR: body?.refundAmountINR,
+          notes: body?.notes || '',
+          actorContext: adminCtx
+        });
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname === '/api/admin/cab-marketplace/process-24h-reminders' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const resData = cabMarketplaceService.process24HourReconfirmations();
+      sendJson(200, { success: true, ...resData });
+    } catch (e) {
+      sendJson(400, { error: e.message });
+    }
+    return;
+  }
+
   if (pathname.match(/^\/api\/admin\/drivers\/[^/]+\/reset-cancellations$/) && method === 'POST') {
     const adminCtx = verifyAdminAuth();
     if (!adminCtx) return;
@@ -4455,6 +5136,7 @@ appHandler.db = db;
 appHandler.notifService = notifService;
 appHandler.remoteSync = remoteSync;
 appHandler.cabService = cabService;
+appHandler.cabMarketplaceService = cabMarketplaceService;
 appHandler.travelService = travelService;
 appHandler.vacationService = vacationService;
 appHandler.adminService = adminService;
