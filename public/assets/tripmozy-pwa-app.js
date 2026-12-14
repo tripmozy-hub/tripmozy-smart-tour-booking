@@ -135,7 +135,20 @@
       '.tma-hero-dot.is-active{width:18px;background:#FFFFFF;}',
       '.tma-quick-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 6px;margin-bottom:20px;}',
       '.tma-quick-item{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:none;padding:2px;cursor:pointer;text-decoration:none;color:#14171C;}',
-      '.tma-quick-icon{width:48px;height:48px;border-radius:14px;background:#FFFFFF;border:1px solid rgba(20,23,28,0.06);box-shadow:0 4px 12px rgba(20,23,28,0.05);display:grid;place-items:center;color:#9E6B30;}',
+      '.tma-quick-icon{width:48px;height:48px;border-radius:14px;background:#FFFFFF;border:1px solid rgba(20,23,28,0.06);box-shadow:0 4px 12px rgba(20,23,28,0.05);display:grid;place-items:center;color:#9E6B30;overflow:hidden;position:relative;transition:transform 0.18s ease,border-color 0.18s ease,box-shadow 0.18s ease;}',
+      '.tma-quick-item:hover .tma-quick-icon{transform:translateY(-2px);border-color:#FF7900;box-shadow:0 8px 18px rgba(255,121,0,0.16);}',
+      '@keyframes tmaFlyUp{0%{transform:translateY(0) scale(1);opacity:1;}55%{transform:translateY(-16px) scale(1.15);opacity:0.9;}100%{transform:translateY(-24px) scale(0.95);opacity:0;}}',
+      '@keyframes tmaDriveForward{0%{transform:translateX(0);}40%{transform:translateX(-4px);}100%{transform:translateX(26px);opacity:0.2;}}',
+      '@keyframes tmaBlast{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,121,0,0.55);}50%{transform:scale(1.24);box-shadow:0 0 0 12px rgba(255,121,0,0);}100%{transform:scale(1);box-shadow:0 0 0 18px rgba(255,121,0,0);}}',
+      '@keyframes tmaCrack{0%,100%{transform:rotate(0) scale(1);}20%{transform:rotate(-10deg) scale(1.08);}45%{transform:rotate(9deg) scale(1.1);}70%{transform:rotate(-7deg) scale(1.04);}85%{transform:rotate(4deg);}}',
+      '@keyframes tmaVibrate{0%,100%{transform:translate(0,0);}20%{transform:translate(-3px,1px);}40%{transform:translate(3px,-1px);}60%{transform:translate(-3px,-1px);}80%{transform:translate(3px,1px);}}',
+      '@keyframes tmaPop{0%{transform:scale(1);}50%{transform:scale(1.22);}100%{transform:scale(1);}}',
+      '.tma-anim-fly-up svg{animation:tmaFlyUp 0.36s cubic-bezier(0.22,1,0.36,1) forwards;}',
+      '.tma-anim-drive-forward svg{animation:tmaDriveForward 0.36s cubic-bezier(0.22,1,0.36,1) forwards;}',
+      '.tma-anim-blast{animation:tmaBlast 0.42s ease-out forwards;}',
+      '.tma-anim-crack svg{animation:tmaCrack 0.4s ease-in-out forwards;}',
+      '.tma-anim-vibrate svg{animation:tmaVibrate 0.32s linear infinite;}',
+      '.tma-anim-pop svg{animation:tmaPop 0.32s ease-out forwards;}',
       '.tma-quick-icon.is-gold{background:#F6EFE6;color:#7D5220;border-color:rgba(158,107,48,0.22);}',
       '.tma-quick-label{font-size:11px;font-weight:600;line-height:1.2;text-align:center;color:#2B2F36;}',
       '.tma-sec-head{display:flex;align-items:baseline;justify-content:space-between;margin:20px 2px 10px;}',
@@ -322,27 +335,27 @@
       '  </section>',
 
       '  <section class="tma-quick-row" aria-label="Quick Actions">',
-      '    <a class="tma-quick-item" href="/smart-tour-booking?pwa=1">',
+      '    <a class="tma-quick-item" href="/smart-tour-booking?pwa=1" data-qa-anim="fly-up">',
       '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5V2.5h6V5"/><rect x="6" y="5" width="12" height="14" rx="2"/><path d="M10 9h4"/><path d="M10 13h4"/><circle cx="8.5" cy="20.5" r="1.5"/><circle cx="15.5" cy="20.5" r="1.5"/></svg></span>',
       '      <span class="tma-quick-label">Auto Tour<br>Booking</span>',
       '    </a>',
-      '    <a class="tma-quick-item" href="/cab-service?pwa=1">',
+      '    <a class="tma-quick-item" href="/cab-service?pwa=1" data-qa-anim="drive-forward">',
       '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M5 11l2-5h10l2 5"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></span>',
       '      <span class="tma-quick-label">Cab<br>Service</span>',
       '    </a>',
-      '    <button type="button" class="tma-quick-item" data-tma-tab="vacation-escape">',
+      '    <button type="button" class="tma-quick-item" data-tma-tab="vacation-escape" data-qa-anim="blast">',
       '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></span>',
       '      <span class="tma-quick-label">Vacation<br>Escape</span>',
       '    </button>',
-      '    <button type="button" class="tma-quick-item" data-tma-tab="trekkings">',
+      '    <button type="button" class="tma-quick-item" data-tma-tab="trekkings" data-qa-anim="crack">',
       '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg></span>',
       '      <span class="tma-quick-label">Trekkings</span>',
       '    </button>',
-      '    <button type="button" class="tma-quick-item" id="tmaAiQuickBtn">',
+      '    <button type="button" class="tma-quick-item" id="tmaAiQuickBtn" data-qa-anim="vibrate">',
       '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="10" rx="4"/><path d="M12 2v6"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/></svg></span>',
       '      <span class="tma-quick-label">AI Trip<br>Planner</span>',
       '    </button>',
-      '    <button type="button" class="tma-quick-item" data-tma-tab="offers">',
+      '    <button type="button" class="tma-quick-item" data-tma-tab="offers" data-qa-anim="pop">',
       '      <span class="tma-quick-icon is-gold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></span>',
       '      <span class="tma-quick-label">Offers</span>',
       '    </button>',
@@ -3090,6 +3103,24 @@
     var aiCard = document.getElementById('tmaAiCardBtn');
     var aiCardWrap = document.getElementById('tmaAiCardWrap');
     if (aiQuick) aiQuick.addEventListener('click', openAiPlanner);
+
+    document.querySelectorAll('.tma-quick-item[data-qa-anim]').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        var anim = el.getAttribute('data-qa-anim');
+        var iconEl = el.querySelector('.tma-quick-icon');
+        if (!iconEl || !anim) return;
+        var cls = 'tma-anim-' + anim;
+        iconEl.classList.remove(cls);
+        void iconEl.offsetWidth;
+        iconEl.classList.add(cls);
+        setTimeout(function () { iconEl.classList.remove(cls); }, 440);
+        if (el.tagName === 'A' && el.getAttribute('href')) {
+          e.preventDefault();
+          var targetHref = el.getAttribute('href');
+          setTimeout(function () { window.location.href = targetHref; }, 240);
+        }
+      });
+    });
     if (aiCard) aiCard.addEventListener('click', function (e) { e.stopPropagation(); openAiPlanner(); });
     if (aiCardWrap) aiCardWrap.addEventListener('click', openAiPlanner);
 
