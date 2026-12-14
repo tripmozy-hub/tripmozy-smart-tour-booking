@@ -152,6 +152,8 @@
       '.tma-crack-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}',
       '.tma-crack-overlay path{stroke:#FF7900;stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:tmaCrackLine 0.42s ease-out forwards;}',
       '.tma-anim-crack svg:first-child{animation:tmaCrack 0.38s ease-in-out forwards;}',
+      '@keyframes tmaRobotHi{0%{opacity:0;transform:translate(-50%,4px) scale(0.7);}30%{opacity:1;transform:translate(-50%,-4px) scale(1.08);}80%{opacity:1;transform:translate(-50%,-6px) scale(1);}100%{opacity:0;transform:translate(-50%,-10px) scale(0.9);}}',
+      '.tma-robot-hi-bubble{position:absolute;top:-16px;left:50%;transform:translateX(-50%);background:#061D55;color:#FFFFFF;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 10px rgba(6,29,85,0.28);pointer-events:none;z-index:20;animation:tmaRobotHi 0.55s ease-out forwards;}',
       '.tma-anim-vibrate svg{animation:tmaVibrate 0.32s linear infinite;}',
       '.tma-anim-pop svg{animation:tmaPop 0.32s ease-out forwards;}',
       '.tma-quick-icon.is-gold{background:#F6EFE6;color:#7D5220;border-color:rgba(158,107,48,0.22);}',
@@ -357,7 +359,7 @@
       '      <span class="tma-quick-label">Trekkings</span>',
       '    </button>',
       '    <button type="button" class="tma-quick-item" id="tmaAiQuickBtn" data-qa-anim="vibrate">',
-      '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="10" rx="4"/><path d="M12 2v6"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/></svg></span>',
+      '      <span class="tma-quick-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3"/><circle cx="12" cy="2" r="1"/><rect x="6" y="5" width="12" height="8" rx="3"/><circle cx="9.5" cy="9" r="1"/><circle cx="14.5" cy="9" r="1"/><rect x="7" y="14" width="10" height="7" rx="2"/><path d="M7 16l-3-2"/><path d="M17 16l3-3"/><path d="M10 21v1M14 21v1"/></svg></span>',
       '      <span class="tma-quick-label">AI Trip<br>Planner</span>',
       '    </button>',
       '    <button type="button" class="tma-quick-item" data-tma-tab="offers" data-qa-anim="pop">',
@@ -3112,7 +3114,7 @@
     var aiQuick = document.getElementById('tmaAiQuickBtn');
     var aiCard = document.getElementById('tmaAiCardBtn');
     var aiCardWrap = document.getElementById('tmaAiCardWrap');
-    if (aiQuick) aiQuick.addEventListener('click', function () { setTimeout(openAiPlanner, 280); });
+    if (aiQuick) aiQuick.addEventListener('click', function () { setTimeout(openAiPlanner, 480); });
 
     document.querySelectorAll('.tma-quick-item[data-qa-anim]').forEach(function (el) {
       el.addEventListener('click', function (e) {
@@ -3123,6 +3125,17 @@
         iconEl.classList.remove(cls);
         void iconEl.offsetWidth;
         iconEl.classList.add(cls);
+        if (anim === 'vibrate') {
+          iconEl.style.overflow = 'visible';
+          var hi = document.createElement('span');
+          hi.className = 'tma-robot-hi-bubble';
+          hi.textContent = 'Hi!';
+          iconEl.appendChild(hi);
+          setTimeout(function () {
+            if (hi.parentNode) hi.parentNode.removeChild(hi);
+            iconEl.style.overflow = 'hidden';
+          }, 560);
+        }
         if (anim === 'crack') {
           var crackSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
           crackSvg.setAttribute('viewBox', '0 0 48 48');
