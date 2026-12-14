@@ -211,7 +211,7 @@ async function runTests() {
     assert.strictEqual(routeRes.status, 200);
     assert.strictEqual(routeJson.distanceKm, 10);
     assert.strictEqual(routeJson.ratePerKmINR, 20);
-    assert.strictEqual(routeJson.estimatedFareINR, 400);
+    assert.strictEqual(routeJson.estimatedFareINR, 300);
 
     // Reject same-point route
     const badRouteRes = await fetch(`${base}/api/cab/route`, {
@@ -240,7 +240,7 @@ async function runTests() {
     assert.strictEqual(rideBookRes.status, 201);
     const ride1 = (await rideBookRes.json()).ride;
     assert.ok(ride1.rideReference.startsWith('TM-CAB-'));
-    assert.strictEqual(ride1.estimatedFareINR, 400);
+    assert.strictEqual(ride1.estimatedFareINR, 300);
 
     // Check cross-customer ride isolation (cust2 must receive 403!)
     const unauthorizedRideGet = await fetch(`${base}/api/cab/rides/${ride1.id}`, {

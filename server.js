@@ -1961,7 +1961,8 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           pickupLat: body?.pickupLat,
           pickupLng: body?.pickupLng,
           destinationLat: body?.destinationLat,
-          destinationLng: body?.destinationLng
+          destinationLng: body?.destinationLng,
+          vehicleType: body?.vehicleType || 'Standard Cab'
         });
         sendJson(200, { success: true, ...route });
       } catch (e) {

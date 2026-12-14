@@ -1001,10 +1001,10 @@
               <div class="veh-name">AC SUV</div>
               <div class="veh-sub">Crysta / Ertiga · 6–7 guests</div>
             </div>
-            <div class="veh-card" data-vehicle="Hill Specialist Cab">
-              <img class="veh-img" src="/images/cab-hill.jpg" alt="Hill Specialist Cab">
-              <div class="veh-name">Hill Specialist</div>
-              <div class="veh-sub">Mountain 4x4 driver</div>
+            <div class="veh-card" data-vehicle="Scorpio &amp; Bolero">
+              <img class="veh-img" src="/images/cab-hill.jpg" alt="Scorpio and Bolero">
+              <div class="veh-name">Scorpio &amp; Bolero</div>
+              <div class="veh-sub">7–9 guests · Rugged SUV</div>
             </div>
           </div>
 
@@ -1771,12 +1771,31 @@
         loadMyRides();
       });
 
+      var VEHICLE_RATES_INR = {
+        'Standard Cab': 15,
+        'AC Sedan': 20,
+        'AC SUV': 25,
+        'Scorpio & Bolero': 30
+      };
+
       // VEHICLE SELECTION
       document.getElementById('vehicleGrid').querySelectorAll('.veh-card').forEach(function (card) {
         card.addEventListener('click', function () {
           document.querySelectorAll('.veh-card').forEach(function (c) { c.classList.remove('is-selected'); });
           card.classList.add('is-selected');
           state.vehicleType = card.getAttribute('data-vehicle') || 'Standard Cab';
+          if (state.route && state.route.distanceKm > 0) {
+            var vehRate = VEHICLE_RATES_INR[state.vehicleType] || 15;
+            var newFare = Math.round(Number(state.route.distanceKm) * vehRate * 2);
+            state.route.ratePerKmINR = vehRate;
+            state.route.estimatedFareINR = newFare;
+            document.getElementById('dispFare').textContent = '₹' + newFare.toLocaleString('en-IN');
+            var badge = document.getElementById('mapDistanceBadge');
+            if (badge) badge.textContent = state.route.distanceKm + ' km · ₹' + newFare.toLocaleString('en-IN');
+            var prefInp = document.getElementById('preferredPriceInput');
+            if (prefInp) prefInp.value = String(newFare);
+            updateBookBtnState();
+          }
         });
       });
 
@@ -1818,7 +1837,8 @@
               pickupLat: state.pickup.lat,
               pickupLng: state.pickup.lng,
               destinationLat: state.destination.lat,
-              destinationLng: state.destination.lng
+              destinationLng: state.destination.lng,
+              vehicleType: state.vehicleType
             })
           });
           var data = await res.json();

@@ -89,7 +89,15 @@ class CabService {
   }
 
   getRatePerKmINR() {
-    return Math.max(1, this.getSettingNumber('cab_rate_per_km_inr', 20));
+    return Math.max(1, this.getSettingNumber('cab_rate_per_km_inr', 15));
+  }
+
+  getRatePerKmForVehicle(vehicleType = 'Standard Cab') {
+    const v = String(vehicleType || '').trim().toLowerCase();
+    if (v.includes('scorpio') || v.includes('bolero') || v.includes('hill')) return 30;
+    if (v.includes('suv')) return 25;
+    if (v.includes('sedan')) return 20;
+    return 15;
   }
 
   async geocodeAddress(query) {
@@ -167,7 +175,7 @@ class CabService {
     };
   }
 
-  async calculateRoadRoute({ pickupLat, pickupLng, destinationLat, destinationLng }) {
+  async calculateRoadRoute({ pickupLat, pickupLng, destinationLat, destinationLng, vehicleType = 'Standard Cab' }) {
     const pLat = Number(pickupLat);
     const pLng = Number(pickupLng);
     const dLat = Number(destinationLat);
@@ -244,7 +252,7 @@ class CabService {
 
     const distanceKm = Math.round((distanceMeters / 1000) * 100) / 100;
     const durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
-    const ratePerKmINR = this.getRatePerKmINR();
+    const ratePerKmINR = this.getRatePerKmForVehicle(vehicleType);
     const estimatedFareINR = Math.round(distanceKm * ratePerKmINR * 2);
 
     return {
@@ -280,12 +288,13 @@ class CabService {
     if (cleanPickup.length < 2) throw new Error('Pickup location is required');
     if (cleanDest.length < 2) throw new Error('Destination location is required');
 
-    // Compute authoritative server-side road route & ₹20/km fare
+    // Compute authoritative server-side road route & vehicle-tier fare
     const route = await this.calculateRoadRoute({
       pickupLat,
       pickupLng,
       destinationLat,
-      destinationLng
+      destinationLng,
+      vehicleType
     });
 
     const ride = this.db.transaction((tx) => {
