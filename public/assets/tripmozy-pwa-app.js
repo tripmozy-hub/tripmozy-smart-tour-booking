@@ -155,6 +155,9 @@
       '@keyframes tmaRobotHi{0%{opacity:0;transform:translate(-50%,4px) scale(0.7);}30%{opacity:1;transform:translate(-50%,-4px) scale(1.08);}80%{opacity:1;transform:translate(-50%,-6px) scale(1);}100%{opacity:0;transform:translate(-50%,-10px) scale(0.9);}}',
       '.tma-robot-hi-bubble{position:absolute;top:-16px;left:50%;transform:translateX(-50%);background:#061D55;color:#FFFFFF;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 10px rgba(6,29,85,0.28);pointer-events:none;z-index:20;animation:tmaRobotHi 0.55s ease-out forwards;}',
       '.tma-anim-vibrate svg{animation:tmaVibrate 0.32s linear infinite;}',
+      '@keyframes tmaGiftLidOpen{0%{transform:translateY(0) rotate(0);}45%{transform:translateY(-6px) rotate(-16deg);}75%{transform:translateY(-5px) rotate(-12deg);}100%{transform:translateY(0) rotate(0);}}',
+      '.tma-gift-lid{transform-origin:4px 11px;transition:transform 0.25s ease;}',
+      '.tma-anim-open-box .tma-gift-lid{animation:tmaGiftLidOpen 0.42s cubic-bezier(0.22,1,0.36,1) forwards;}',
       '.tma-anim-pop svg{animation:tmaPop 0.32s ease-out forwards;}',
       '.tma-quick-icon.is-gold{background:#F6EFE6;color:#7D5220;border-color:rgba(158,107,48,0.22);}',
       '.tma-quick-label{font-size:11px;font-weight:600;line-height:1.2;text-align:center;color:#2B2F36;}',
@@ -362,8 +365,8 @@
       '      <span class="tma-quick-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3"/><circle cx="12" cy="2" r="1"/><rect x="6" y="5" width="12" height="8" rx="3"/><circle cx="9.5" cy="9" r="1"/><circle cx="14.5" cy="9" r="1"/><rect x="7" y="14" width="10" height="7" rx="2"/><path d="M7 16l-3-2"/><path d="M17 16l3-3"/><path d="M10 21v1M14 21v1"/></svg></span>',
       '      <span class="tma-quick-label">AI Trip<br>Planner</span>',
       '    </button>',
-      '    <button type="button" class="tma-quick-item" data-tma-tab="offers" data-qa-anim="pop">',
-      '      <span class="tma-quick-icon is-gold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></span>',
+      '    <button type="button" class="tma-quick-item" data-tma-tab="offers" data-qa-anim="open-box">',
+      '      <span class="tma-quick-icon is-gold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><line x1="12" y1="22" x2="12" y2="12"/><g class="tma-gift-lid"><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="12" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></g></svg></span>',
       '      <span class="tma-quick-label">Offers</span>',
       '    </button>',
       '  </section>',
@@ -3146,9 +3149,9 @@
           iconEl.appendChild(crackSvg);
           setTimeout(function () { if (crackSvg.parentNode) crackSvg.parentNode.removeChild(crackSvg); }, 430);
         }
-        if (anim === 'blast') {
+        if (anim === 'blast' || anim === 'open-box') {
           iconEl.style.overflow = 'visible';
-          var dirs = [[-22,-18],[22,-18],[-24,12],[24,12],[0,-26],[0,24]];
+          var dirs = anim === 'open-box' ? [[-14,-20],[14,-20],[0,-24]] : [[-22,-18],[22,-18],[-24,12],[24,12],[0,-26],[0,24]];
           dirs.forEach(function (d) {
             var sp = document.createElement('span');
             sp.className = 'tma-blast-spark';
@@ -3160,7 +3163,7 @@
         }
         setTimeout(function () {
           iconEl.classList.remove(cls);
-          if (anim === 'blast') iconEl.style.overflow = 'hidden';
+          if (anim === 'blast' || anim === 'open-box') iconEl.style.overflow = 'hidden';
         }, 440);
         if (el.tagName === 'A' && el.getAttribute('href')) {
           e.preventDefault();
