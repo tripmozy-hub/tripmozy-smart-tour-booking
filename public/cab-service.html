@@ -1419,8 +1419,18 @@
         alertEl.textContent = '';
       }
 
-      function setView(viewId) {
+      var currentCabView = 'viewHome';
+      var cabViewStack = ['viewHome'];
+      try {
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({ cabView: 'viewHome' }, '', window.location.href);
+        }
+      } catch (_) {}
+
+      function setView(viewId, opts) {
         clearAlert();
+        var prevView = currentCabView;
+        currentCabView = viewId;
         document.querySelectorAll('.cab-view').forEach(function (v) {
           v.classList.toggle('is-active', v.id === viewId);
         });
@@ -1428,8 +1438,47 @@
         document.querySelectorAll('[data-cab-nav]').forEach(function (btn) {
           btn.classList.toggle('is-active', btn.getAttribute('data-cab-nav') === navGroup);
         });
+        if ((!opts || !opts.fromPopstate) && viewId !== prevView) {
+          if (viewId === 'viewHome') {
+            cabViewStack = ['viewHome'];
+          } else {
+            cabViewStack.push(viewId);
+            try {
+              if (window.history && window.history.pushState) {
+                window.history.pushState({ cabView: viewId }, '', window.location.href);
+              }
+            } catch (_) {}
+          }
+        }
         if (map) { setTimeout(function () { map.invalidateSize(); }, 120); }
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      window.addEventListener('popstate', function (ev) {
+        var targetView = (ev.state && ev.state.cabView) ? ev.state.cabView : null;
+        if (!targetView && cabViewStack.length > 1) {
+          cabViewStack.pop();
+          targetView = cabViewStack[cabViewStack.length - 1] || 'viewHome';
+        }
+        if (targetView && targetView !== currentCabView) {
+          setView(targetView, { fromPopstate: true });
+        }
+      });
+
+      var topBackAnchor = document.getElementById('cabHomeLink');
+      if (topBackAnchor) {
+        topBackAnchor.addEventListener('click', function (e) {
+          if (currentCabView && currentCabView !== 'viewHome') {
+            e.preventDefault();
+            if (cabViewStack.length > 1) {
+              cabViewStack.pop();
+              var prev = cabViewStack[cabViewStack.length - 1] || 'viewHome';
+              setView(prev, { fromPopstate: true });
+            } else {
+              setView('viewHome', { fromPopstate: true });
+            }
+          }
+        });
       }
 
       document.querySelectorAll('[data-cab-nav]').forEach(function (btn) {
