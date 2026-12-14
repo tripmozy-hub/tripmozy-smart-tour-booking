@@ -687,7 +687,7 @@ class TripMozyDatabase {
         ['cab_deposit_percent', '30', 'Percentage of agreed cab fare payable online to confirm booking'],
         ['cab_service_fee_percent', '0', 'Optional platform service fee percentage on cab marketplace bookings'],
         ['cab_min_lead_time_minutes', '0', 'Minimum advance notice in minutes for scheduled cab bookings (0 allows immediate)'],
-        ['cab_negotiation_expiry_minutes', '30', 'Minutes before a cab marketplace request or offer expires'],
+        ['cab_negotiation_expiry_minutes', '5', 'Minutes before a cab marketplace request or offer expires'],
         ['cab_cancellation_policy', 'Free cancellation before pickup; 30% booking deposit is refundable on approved cancellations prior to 24 hours before pickup.', 'Cab marketplace cancellation & refund policy text']
       ];
 

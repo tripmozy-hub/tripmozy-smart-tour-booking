@@ -121,7 +121,7 @@ class CabMarketplaceService {
       depositPercent: Number(this.getSetting('cab_deposit_percent', 30)) || 30,
       serviceFeePercent: Math.max(0, Number(this.getSetting('cab_service_fee_percent', 0)) || 0),
       minLeadTimeMinutes: Math.max(0, Number(this.getSetting('cab_min_lead_time_minutes', 0)) || 0),
-      negotiationExpiryMinutes: Math.max(5, Number(this.getSetting('cab_negotiation_expiry_minutes', 30)) || 30),
+      negotiationExpiryMinutes: Math.max(5, Number(this.getSetting('cab_negotiation_expiry_minutes', 5)) || 5),
       cancellationPolicy: String(this.getSetting(
         'cab_cancellation_policy',
         'Free cancellation before pickup; 30% booking deposit is refundable on approved cancellations prior to 24 hours before pickup.'
@@ -266,9 +266,7 @@ class CabMarketplaceService {
       : serverEstimatedFare;
 
     const cfg = this.getMarketplaceConfig();
-    const expiryMinutes = schedule.isScheduled
-      ? Math.max(cfg.negotiationExpiryMinutes, 120)
-      : cfg.negotiationExpiryMinutes;
+    const expiryMinutes = cfg.negotiationExpiryMinutes;
     const expiresAtIso = new Date(Date.now() + expiryMinutes * 60 * 1000).toISOString();
 
     const result = this.db.transaction((tx) => {
@@ -1327,7 +1325,7 @@ class CabMarketplaceService {
       cab_deposit_percent: v => Math.max(5, Math.min(100, Number(v) || 30)),
       cab_service_fee_percent: v => Math.max(0, Math.min(30, Number(v) || 0)),
       cab_min_lead_time_minutes: v => Math.max(0, Number(v) || 0),
-      cab_negotiation_expiry_minutes: v => Math.max(5, Number(v) || 30),
+      cab_negotiation_expiry_minutes: v => Math.max(5, Number(v) || 5),
       cab_cancellation_policy: v => String(v || '').trim().slice(0, 500)
     };
     for (const [k, normalize] of Object.entries(allowed)) {
