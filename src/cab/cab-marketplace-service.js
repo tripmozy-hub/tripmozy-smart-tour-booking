@@ -1177,9 +1177,12 @@ class CabMarketplaceService {
       }
     }
 
-    const notifications = vendor.contact_email
-      ? this.db.query('SELECT id, event_type, template_name, status, payload_json, created_at FROM notifications WHERE LOWER(recipient_destination) = LOWER(?) ORDER BY created_at DESC LIMIT 25', [vendor.contact_email])
-      : [];
+    let notifications = [];
+    if (vendor.contact_email) {
+      try {
+        notifications = this.db.query('SELECT id, event_type, template_code, status, payload_json, created_at FROM notifications WHERE LOWER(recipient_destination) = LOWER(?) ORDER BY created_at DESC LIMIT 25', [vendor.contact_email]);
+      } catch (_) {}
+    }
 
     return {
       driverProfile: baseFeed.driverProfile,
