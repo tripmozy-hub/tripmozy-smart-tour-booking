@@ -395,7 +395,7 @@
       '      <img class="tma-service-img" src="/images/service-cab.jpg" alt="Cab Service">',
       '      <div class="tma-service-body">',
       '        <div class="tma-service-title">Cab Service</div>',
-      '        <div class="tma-service-desc">Live map pickup, real road distance &amp; flat ₹20/km chauffeur rides.</div>',
+      '        <div class="tma-service-desc">Live map pickup, real road distance &amp; two-way cab fare bargaining.</div>',
       '        <a class="tma-service-link" href="/cab-service?pwa=1">Book a cab &rarr;</a>',
       '      </div>',
       '    </div>',

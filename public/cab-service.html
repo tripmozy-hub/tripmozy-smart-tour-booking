@@ -958,7 +958,7 @@
             <div class="metric-box" style="background:#FFFBEB;border-color:#FDE68A;">
               <span class="metric-lbl" style="color:#92400E;">Estimated Fare</span>
               <span class="metric-val" style="color:#B45309;" id="dispFare">₹0</span>
-              <span class="metric-sub" id="dispFormula" style="color:#92400E;font-weight:700;">Road km × ₹20</span>
+              <span class="metric-sub" id="dispFormula" style="color:#92400E;font-weight:700;">Marketplace estimate</span>
             </div>
           </div>
 
@@ -1237,14 +1237,14 @@
             <div class="cab-hero-copy">
               <div class="cab-hero-h1" style="font-size:23px;">Ride with TripMozy</div>
               <p class="cab-hero-sub">Safe · Reliable · Transparent Road Billing</p>
-              <div class="cab-hero-rate" id="infoRateBadge">&#8377;20 per KM</div>
+              <div class="cab-hero-rate" id="infoRateBadge">Bargain &amp; Book</div>
             </div>
             <img class="cab-hero-img" src="/images/service-cab.jpg" alt="TripMozy Verified Fleet">
           </div>
 
           <details class="faq-item" open>
             <summary>Pricing &amp; Road Distance Calculation</summary>
-            <p id="infoPricingCopy">Fares are calculated using real road distance (OSRM / Geoapify routing) multiplied by our configured flat rate (currently ₹20 per kilometer). Zero surge guesses and zero straight-line estimates.</p>
+            <p id="infoPricingCopy">Fares are calculated using real road distance (OSRM / Geoapify routing) with two-way bargaining between you and verified cab vendors. Pay only 30% online to confirm.</p>
           </details>
           <details class="faq-item">
             <summary>Safety &amp; Verified Chauffeurs</summary>
@@ -1789,7 +1789,7 @@
           document.getElementById('sumDestAddr').textContent = state.destination.label;
           document.getElementById('dispDistance').textContent = data.distanceKm + ' km';
           document.getElementById('dispDuration').textContent = 'Est. ' + data.durationMinutes + ' min drive';
-          document.getElementById('dispFormula').textContent = data.distanceKm + ' km × ₹' + data.ratePerKmINR;
+          document.getElementById('dispFormula').textContent = data.distanceKm + ' km road route · Bargain with vendors';
           document.getElementById('dispFare').textContent = '₹' + Number(data.estimatedFareINR).toLocaleString('en-IN');
           var prefInp = document.getElementById('preferredPriceInput');
           if (prefInp && !prefInp.value) prefInp.value = String(Math.round(Number(data.estimatedFareINR || 0)));
@@ -2119,7 +2119,7 @@
             '<div><strong>Receipt No:</strong> ' + esc(ride.paymentReceiptNumber || 'TM-CAB') + '</div>',
             '<div><strong>Pickup:</strong> ' + esc(ride.pickupAddress) + '</div>',
             '<div><strong>Destination:</strong> ' + esc(ride.destinationAddress) + '</div>',
-            '<div><strong>Distance &amp; Rate:</strong> ' + esc(String(ride.distanceKm)) + ' km × ₹' + esc(String(ride.ratePerKmINR || state.ratePerKmINR)) + '/km</div>',
+            '<div><strong>Distance:</strong> ' + esc(String(ride.distanceKm)) + ' km</div>',
             '<div><strong>Driver:</strong> ' + esc(ride.driverName || 'Verified Driver') + ' (' + esc(ride.vehicleInfo || 'Cab') + ')</div>',
             '<div><strong>Agreed Fare:</strong> ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + ' (30% Paid: ₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + ' · Balance: ₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + ')</div>',
             '<div style="color:#92400E;font-weight:700;margin-top:4px;">Reminder: Please call the assigned driver at least 24 hours before pickup time to reconfirm your booking.</div>'
@@ -2503,10 +2503,7 @@
       fetch('/api/cab/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
         if (c && c.ratePerKmINR) {
           state.ratePerKmINR = Number(c.ratePerKmINR);
-          document.getElementById('heroRateBadge').textContent = 'Tap to Book';
-          document.getElementById('infoRateBadge').textContent = '₹' + state.ratePerKmINR + ' per KM';
-          document.getElementById('dispFormula').textContent = 'Road km × ₹' + state.ratePerKmINR;
-          document.getElementById('infoPricingCopy').textContent = 'Fares are calculated using real road distance (OSRM / Geoapify routing) multiplied by our configured flat rate (currently ₹' + state.ratePerKmINR + ' per kilometer). Zero surge guesses and zero straight-line estimates.';
+          document.getElementById('heroRateBadge').textContent = 'Tap to Book →';
         }
       }).catch(function () {});
 
