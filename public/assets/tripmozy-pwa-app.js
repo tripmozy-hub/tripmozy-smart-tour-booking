@@ -106,7 +106,7 @@
       '#tmaResetModal{position:fixed;inset:0;z-index:2147482500;background:rgba(17,19,23,0.72);display:none;align-items:center;justify-content:center;padding:16px;font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}',
       '#tmaResetModal.is-open{display:flex;}',
       '.tma-reset-card{background:#FFFFFF;border:1px solid #C9C2B4;border-radius:4px;padding:26px 22px;max-width:410px;width:100%;position:relative;color:#14171C;}',
-      '#tmPwaAppShell{max-width:520px;margin:0 auto;min-height:100vh;background:#F4F7FC url(\'/images/app-bg.jpg\') center/cover no-repeat fixed;position:relative;padding-bottom:90px;}',
+      '#tmPwaAppShell{max-width:520px;margin:0 auto;min-height:100vh;background:#F4F7FC url(\'/images/app-bg.jpg\') center/cover no-repeat fixed;position:relative;padding-bottom:125px;}',
       '.tma-header{position:sticky;top:0;z-index:40;background:rgba(247,245,240,0.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(20,23,28,0.07);padding:calc(12px + env(safe-area-inset-top)) 16px 11px;display:flex;align-items:center;justify-content:space-between;gap:10px;}',
       '.tma-brand{display:flex;flex-direction:column;justify-content:center;text-decoration:none;color:#14171C;min-width:0;}',
       '.tma-brand-title{font-family:"Cormorant Garamond",Georgia,serif;font-size:26px;font-weight:700;line-height:1;letter-spacing:-0.4px;color:#14171C;}',
