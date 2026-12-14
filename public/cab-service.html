@@ -990,21 +990,25 @@
               <img class="veh-img" src="/images/cab-mini.jpg" alt="Mini / Standard Cab">
               <div class="veh-name">Mini / Standard</div>
               <div class="veh-sub">Up to 4 guests</div>
+              <div class="veh-fare" data-veh-fare style="font-size:13px;font-weight:800;color:#FF7900;margin-top:4px;">—</div>
             </div>
             <div class="veh-card" data-vehicle="AC Sedan">
               <img class="veh-img" src="/images/cab-sedan.jpg" alt="AC Sedan">
               <div class="veh-name">AC Sedan</div>
               <div class="veh-sub">Dzire / Etios · 4 guests</div>
+              <div class="veh-fare" data-veh-fare style="font-size:13px;font-weight:800;color:#FF7900;margin-top:4px;">—</div>
             </div>
             <div class="veh-card" data-vehicle="AC SUV">
               <img class="veh-img" src="/images/cab-suv.jpg" alt="AC SUV">
               <div class="veh-name">AC SUV</div>
               <div class="veh-sub">Crysta / Ertiga · 6–7 guests</div>
+              <div class="veh-fare" data-veh-fare style="font-size:13px;font-weight:800;color:#FF7900;margin-top:4px;">—</div>
             </div>
             <div class="veh-card" data-vehicle="Scorpio &amp; Bolero">
               <img class="veh-img" src="/images/cab-hill.jpg" alt="Scorpio and Bolero">
               <div class="veh-name">Scorpio &amp; Bolero</div>
               <div class="veh-sub">7–9 guests · Rugged SUV</div>
+              <div class="veh-fare" data-veh-fare style="font-size:13px;font-weight:800;color:#FF7900;margin-top:4px;">—</div>
             </div>
           </div>
 
@@ -1778,24 +1782,41 @@
         'Scorpio & Bolero': 30
       };
 
+      function refreshAllVehicleCardFares() {
+        var dist = state.route && Number(state.route.distanceKm) > 0 ? Number(state.route.distanceKm) : 0;
+        document.getElementById('vehicleGrid').querySelectorAll('.veh-card').forEach(function (card) {
+          var vType = card.getAttribute('data-vehicle') || 'Standard Cab';
+          var fareEl = card.querySelector('[data-veh-fare]');
+          if (!fareEl) return;
+          if (dist > 0) {
+            var rate = VEHICLE_RATES_INR[vType] || 15;
+            var fare = Math.round(dist * rate * 2);
+            fareEl.textContent = '₹' + fare.toLocaleString('en-IN');
+          } else {
+            fareEl.textContent = '—';
+          }
+        });
+        if (dist > 0) {
+          var vehRate = VEHICLE_RATES_INR[state.vehicleType] || 15;
+          var newFare = Math.round(dist * vehRate * 2);
+          state.route.ratePerKmINR = vehRate;
+          state.route.estimatedFareINR = newFare;
+          document.getElementById('dispFare').textContent = '₹' + newFare.toLocaleString('en-IN');
+          var badge = document.getElementById('mapDistanceBadge');
+          if (badge) badge.textContent = state.route.distanceKm + ' km · ₹' + newFare.toLocaleString('en-IN');
+          var prefInp = document.getElementById('preferredPriceInput');
+          if (prefInp) prefInp.value = String(newFare);
+          updateBookBtnState();
+        }
+      }
+
       // VEHICLE SELECTION
       document.getElementById('vehicleGrid').querySelectorAll('.veh-card').forEach(function (card) {
         card.addEventListener('click', function () {
           document.querySelectorAll('.veh-card').forEach(function (c) { c.classList.remove('is-selected'); });
           card.classList.add('is-selected');
           state.vehicleType = card.getAttribute('data-vehicle') || 'Standard Cab';
-          if (state.route && state.route.distanceKm > 0) {
-            var vehRate = VEHICLE_RATES_INR[state.vehicleType] || 15;
-            var newFare = Math.round(Number(state.route.distanceKm) * vehRate * 2);
-            state.route.ratePerKmINR = vehRate;
-            state.route.estimatedFareINR = newFare;
-            document.getElementById('dispFare').textContent = '₹' + newFare.toLocaleString('en-IN');
-            var badge = document.getElementById('mapDistanceBadge');
-            if (badge) badge.textContent = state.route.distanceKm + ' km · ₹' + newFare.toLocaleString('en-IN');
-            var prefInp = document.getElementById('preferredPriceInput');
-            if (prefInp) prefInp.value = String(newFare);
-            updateBookBtnState();
-          }
+          refreshAllVehicleCardFares();
         });
       });
 
@@ -1860,6 +1881,7 @@
           badge.style.display = 'inline-block';
           badge.textContent = data.distanceKm + ' km · ₹' + Number(data.estimatedFareINR).toLocaleString('en-IN');
 
+          refreshAllVehicleCardFares();
           updateBookBtnState();
           setView('viewRoute');
 
