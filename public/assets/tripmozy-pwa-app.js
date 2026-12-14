@@ -148,7 +148,10 @@
       '.tma-anim-fly-up svg{animation:tmaFlyUp 0.36s cubic-bezier(0.22,1,0.36,1) forwards;}',
       '.tma-anim-drive-forward svg{animation:tmaDriveForward 0.36s cubic-bezier(0.22,1,0.36,1) forwards;}',
       '.tma-anim-blast{animation:tmaBlast 0.42s ease-out forwards;}',
-      '.tma-anim-crack svg{animation:tmaCrack 0.4s ease-in-out forwards;}',
+      '@keyframes tmaCrackLine{0%{stroke-dashoffset:40;opacity:1;}65%{stroke-dashoffset:0;opacity:1;}100%{stroke-dashoffset:0;opacity:0;}}',
+      '.tma-crack-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}',
+      '.tma-crack-overlay path{stroke:#FF7900;stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:tmaCrackLine 0.42s ease-out forwards;}',
+      '.tma-anim-crack svg:first-child{animation:tmaCrack 0.38s ease-in-out forwards;}',
       '.tma-anim-vibrate svg{animation:tmaVibrate 0.32s linear infinite;}',
       '.tma-anim-pop svg{animation:tmaPop 0.32s ease-out forwards;}',
       '.tma-quick-icon.is-gold{background:#F6EFE6;color:#7D5220;border-color:rgba(158,107,48,0.22);}',
@@ -3120,6 +3123,16 @@
         iconEl.classList.remove(cls);
         void iconEl.offsetWidth;
         iconEl.classList.add(cls);
+        if (anim === 'crack') {
+          var crackSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          crackSvg.setAttribute('viewBox', '0 0 48 48');
+          crackSvg.setAttribute('class', 'tma-crack-overlay');
+          var crackPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          crackPath.setAttribute('d', 'M24 8 L20 18 L27 23 L21 32 L26 40');
+          crackSvg.appendChild(crackPath);
+          iconEl.appendChild(crackSvg);
+          setTimeout(function () { if (crackSvg.parentNode) crackSvg.parentNode.removeChild(crackSvg); }, 430);
+        }
         if (anim === 'blast') {
           iconEl.style.overflow = 'visible';
           var dirs = [[-22,-18],[22,-18],[-24,12],[24,12],[0,-26],[0,24]];
