@@ -163,13 +163,13 @@
       gap: 12px;
       box-shadow: 0 10px 24px rgba(11, 34, 57, 0.2);
     }
-    .cab-hero-copy { position: relative; z-index: 2; max-width: 62%; }
+    .cab-hero-copy { position: relative; z-index: 2; max-width: 60%; }
     .cab-hero-kicker {
       display: inline-block;
-      background: rgba(245, 158, 11, 0.22);
-      border: 1px solid rgba(245, 158, 11, 0.55);
-      color: #FCD34D;
-      font-size: 10px;
+      background: rgba(255, 121, 0, 0.22);
+      border: 1px solid rgba(255, 138, 0, 0.6);
+      color: #FFD59E;
+      font-size: 9.5px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.08em;
@@ -179,32 +179,88 @@
     }
     .cab-hero-h1 {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 26px;
+      font-size: 25px;
       font-weight: 700;
-      line-height: 1.1;
+      line-height: 1.12;
       margin-bottom: 4px;
     }
-    .cab-hero-sub { font-size: 12px; color: rgba(255,255,255,0.85); }
+    .cab-hero-sub { font-size: 11.5px; color: rgba(255,255,255,0.88); line-height: 1.4; }
     .cab-hero-rate {
-      margin-top: 10px;
+      margin-top: 9px;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: linear-gradient(135deg, var(--amber) 0%, var(--orange) 100%);
+      background: linear-gradient(135deg, #FF7900 0%, #FF8A00 100%);
       color: #FFFFFF;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 800;
-      padding: 5px 12px;
+      padding: 6px 13px;
       border-radius: 999px;
-      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35);
+      box-shadow: 0 4px 14px rgba(255, 121, 0, 0.4);
     }
     .cab-hero-img {
-      width: 118px;
+      width: 116px;
       height: 88px;
       border-radius: 14px;
       object-fit: cover;
-      border: 2px solid rgba(255,255,255,0.22);
+      border: 2px solid rgba(255,255,255,0.28);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
       flex-shrink: 0;
+    }
+    .trip-mode-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #EEF3FB;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+    .trip-mode-pill {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 7px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .trip-mode-pill.is-active {
+      background: #FFFFFF;
+      color: var(--navy);
+      box-shadow: 0 2px 6px rgba(6, 29, 85, 0.1);
+    }
+    .how-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+      margin-bottom: 4px;
+    }
+    .how-step {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 6px;
+      text-align: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .how-step span {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #FF7900;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      margin-right: 3px;
     }
 
     /* STATUS ALERT */
@@ -738,31 +794,43 @@
         <section class="cab-view is-active" id="viewHome">
           <div class="cab-hero">
             <div class="cab-hero-copy">
-              <span class="cab-hero-kicker">TripMozy Pre-Book Cab</span>
+              <span class="cab-hero-kicker">TripMozy Cab Marketplace</span>
               <h1 class="cab-hero-h1">Pre-Book Your Cab</h1>
-              <p class="cab-hero-sub">Click Now</p>
-              <div class="cab-hero-rate" id="heroRateBadge" onclick="document.getElementById('pickupInput').focus();" style="cursor:pointer;">Tap to Book</div>
+              <p class="cab-hero-sub">Bargain with verified vendors · Pay 30% to confirm</p>
+              <div class="cab-hero-rate" id="heroRateBadge" onclick="document.getElementById('pickupInput').focus();" style="cursor:pointer;">Tap to Book &rarr;</div>
             </div>
             <img class="cab-hero-img" src="/images/service-cab.jpg" alt="TripMozy Cab">
           </div>
 
-          <div class="route-inputs-box">
+          <div class="trip-mode-pills" id="homeTripModePills">
+            <button type="button" class="trip-mode-pill is-active" data-home-mode="one_way">One-Way</button>
+            <button type="button" class="trip-mode-pill" data-home-mode="round_trip">Round Trip</button>
+            <button type="button" class="trip-mode-pill" data-home-mode="outstation">Outstation</button>
+          </div>
+
+          <div class="route-inputs-box" style="background:#FFFFFF;border:1.5px solid var(--border);box-shadow:0 4px 14px rgba(6,29,85,0.05);">
             <div class="route-field">
               <span class="route-dot pickup"></span>
               <label class="route-lbl" for="pickupInput">Pickup Location</label>
-              <input type="text" id="pickupInput" class="cab-input" placeholder="Enter pickup location" autocomplete="off">
+              <input type="text" id="pickupInput" class="cab-input" placeholder="Enter pickup address or landmark" autocomplete="off">
               <div class="ac-list" id="pickupAc"></div>
             </div>
             <button type="button" class="swap-btn" id="swapLocBtn" title="Swap Pickup and Destination" aria-label="Swap Pickup and Destination">&#8645;</button>
             <div class="route-field">
               <span class="route-dot dest"></span>
               <label class="route-lbl" for="destInput">Destination</label>
-              <input type="text" id="destInput" class="cab-input" placeholder="Enter destination" autocomplete="off">
+              <input type="text" id="destInput" class="cab-input" placeholder="Where are you going?" autocomplete="off">
               <div class="ac-list" id="destAc"></div>
             </div>
           </div>
 
-          <button type="button" class="btn-navy" id="calcRouteBtn">Search Ride &rarr;</button>
+          <button type="button" class="btn-amber" id="calcRouteBtn" style="background:linear-gradient(135deg,#FF7900 0%,#FF8A00 100%);color:#FFFFFF;box-shadow:0 8px 20px rgba(255,121,0,0.28);margin-top:0;">Find Cab &amp; Compare Offers &rarr;</button>
+
+          <div class="how-strip" aria-label="How TripMozy Cab Works">
+            <div class="how-step"><span>1</span>Set Route</div>
+            <div class="how-step"><span>2</span>Bargain Fare</div>
+            <div class="how-step"><span>3</span>Pay 30%</div>
+          </div>
 
           <div class="qa-grid">
             <button type="button" class="qa-tile" id="useCurrentLocBtn">
@@ -1630,11 +1698,19 @@
           showAlert(err.message, true);
         } finally {
           calcBtn.disabled = false;
-          calcBtn.textContent = 'Search Ride →';
+          calcBtn.textContent = 'Find Cab & Compare Offers →';
         }
       }
 
       document.getElementById('calcRouteBtn').addEventListener('click', calculateRoute);
+      document.querySelectorAll('[data-home-mode]').forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          document.querySelectorAll('[data-home-mode]').forEach(function (p) { p.classList.remove('is-active'); });
+          pill.classList.add('is-active');
+          var sel = document.getElementById('tripTypeSelect');
+          if (sel) sel.value = pill.getAttribute('data-home-mode') || 'one_way';
+        });
+      });
       document.getElementById('backFromRouteBtn').addEventListener('click', function () { setView('viewHome'); });
       document.getElementById('editRoutePickupBtn').addEventListener('click', function () { setView('viewHome'); document.getElementById('pickupInput').focus(); });
       document.getElementById('editRouteDestBtn').addEventListener('click', function () { setView('viewHome'); document.getElementById('destInput').focus(); });
