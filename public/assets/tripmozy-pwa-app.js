@@ -1573,11 +1573,13 @@
       showAuthAlert('');
     };
 
-    var setGuestState = function () {
+    var setGuestState = function (preserveAuthGate) {
       isSessionAuthenticated = false;
       clearCustomerAuth();
       resetGuestProfileHeader();
-      document.body.classList.remove('tm-pwa-auth-locked');
+      if (!preserveAuthGate) {
+        document.body.classList.remove('tm-pwa-auth-locked');
+      }
     };
 
     var lockApp = function () {
@@ -3372,11 +3374,11 @@
             }
           } else {
             document.body.classList.remove('tm-captain-mode');
-            setGuestState();
+            setGuestState(true);
           }
         })
         .catch(function () {
-          if (!hasCachedCustomerAuth() && !hasCachedCaptainAuth()) setGuestState();
+          if (!hasCachedCustomerAuth() && !hasCachedCaptainAuth()) setGuestState(true);
         });
     } catch (_) {}
   }
