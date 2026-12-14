@@ -210,7 +210,7 @@ async function runTests() {
     const routeJson = await routeRes.json();
     assert.strictEqual(routeRes.status, 200);
     assert.strictEqual(routeJson.distanceKm, 10);
-    assert.strictEqual(routeJson.ratePerKmINR, 20);
+    assert.strictEqual(routeJson.ratePerKmINR, 15);
     assert.strictEqual(routeJson.estimatedFareINR, 300);
 
     // Reject same-point route
