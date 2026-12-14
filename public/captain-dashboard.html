@@ -1113,6 +1113,8 @@
           state.initialLoadDone = true;
           state.feed = res.d;
           renderFeed();
+        } else if (res.d && res.d.error) {
+          showBanner('globalAlert', res.d.error, 'error');
         }
       }
 
@@ -1131,12 +1133,24 @@
       });
 
       document.getElementById('onlineToggleBtn').addEventListener('click', async function () {
-        var isNow = state.feed && state.feed.driverProfile ? state.feed.driverProfile.isDriverOnline !== false : true;
-        await capFetch('/api/vendor/driver/status?vendorId=' + encodeURIComponent(state.vendorId), {
+        var prof = state.feed ? (state.feed.vendorProfile || state.feed.driverProfile) : null;
+        var isNow = prof ? (prof.isDriverOnline !== false) : this.classList.contains('is-online');
+        var res = await capFetch('/api/vendor/driver/status?vendorId=' + encodeURIComponent(state.vendorId), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ isOnline: !isNow })
         });
+        if (res.ok && res.d && res.d.driverProfile) {
+          if (state.feed) {
+            if (state.feed.vendorProfile) state.feed.vendorProfile.isDriverOnline = res.d.driverProfile.isDriverOnline;
+            if (state.feed.driverProfile) state.feed.driverProfile.isDriverOnline = res.d.driverProfile.isDriverOnline;
+            renderFeed();
+          } else {
+            var nowOn = res.d.driverProfile.isDriverOnline !== false;
+            this.className = 'status-toggle ' + (nowOn ? 'is-online' : 'is-offline');
+            this.textContent = nowOn ? 'ONLINE · ACCEPTING RIDES' : 'OFFLINE · PAUSED';
+          }
+        }
         await loadFeed();
       });
 

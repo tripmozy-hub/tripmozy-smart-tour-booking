@@ -1182,6 +1182,7 @@ class CabMarketplaceService {
       : [];
 
     return {
+      driverProfile: baseFeed.driverProfile,
       vendorProfile: {
         ...baseFeed.driverProfile,
         seatingCapacity: Number(vendor.seating_capacity || 4),
