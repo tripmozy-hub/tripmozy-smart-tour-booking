@@ -1192,51 +1192,6 @@
     </div>
   </section>
 
-  <!-- Curated Tour Packages Discovery Catalog -->
-  <section class="rail-section" id="featured-circuits">
-    <div class="rail-inner">
-      <div class="rail-top">
-        <div>
-          <h2 class="rail-title">Explore All Tour Packages</h2>
-          <p class="rail-sub">Browse verified India &amp; International packages by destination, budget, and duration.</p>
-        </div>
-        <div class="rail-controls">
-          <span id="pkgCountBadge" style="font-size:12px;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);padding:6px 12px;border-radius:999px;border:1px solid rgba(158,107,48,0.25);">Loading packages...</span>
-        </div>
-      </div>
-
-      <div class="pkg-toolbar" role="search" aria-label="Filter Tour Packages">
-        <input type="search" id="pkgSearchInput" placeholder="Search destination or package name..." oninput="renderFeaturedCircuits()">
-        <select id="pkgDestFilter" onchange="renderFeaturedCircuits()" aria-label="Filter by destination">
-          <option value="all">All Destinations</option>
-        </select>
-        <select id="pkgBudgetFilter" onchange="renderFeaturedCircuits()" aria-label="Filter by budget">
-          <option value="all">All Budgets</option>
-          <option value="0-10000">Under &#8377;10,000</option>
-          <option value="10000-25000">&#8377;10,000 – &#8377;25,000</option>
-          <option value="25000-50000">&#8377;25,000 – &#8377;50,000</option>
-          <option value="50000-9999999">Above &#8377;50,000</option>
-        </select>
-        <select id="pkgDurationFilter" onchange="renderFeaturedCircuits()" aria-label="Filter by duration">
-          <option value="all">All Durations</option>
-          <option value="short">Short (2–4 Days)</option>
-          <option value="medium">Standard (5–8 Days)</option>
-          <option value="long">Grand (9+ Days)</option>
-        </select>
-        <select id="pkgSortSelect" onchange="renderFeaturedCircuits()" aria-label="Sort tour packages">
-          <option value="featured">Sort: Featured First</option>
-          <option value="price_asc">Price: Low to High</option>
-          <option value="price_desc">Price: High to Low</option>
-          <option value="duration_asc">Duration: Shortest</option>
-        </select>
-      </div>
-
-      <div class="curated-grid" id="featuredCircuitsGrid">
-        <!-- Dynamically loaded from /api/tours -->
-      </div>
-    </div>
-  </section>
-
   <!-- Tour Details Modal -->
   <div class="tour-modal-backdrop" id="tourDetailModal" onclick="handleBackdropClick(event)">
     <div class="tour-modal-card">
@@ -1664,6 +1619,51 @@
       </div>
     </aside>
   </main>
+
+  <!-- Curated Tour Packages Discovery Catalog -->
+  <section class="rail-section" id="featured-circuits">
+    <div class="rail-inner">
+      <div class="rail-top">
+        <div>
+          <h2 class="rail-title">Explore All Tour Packages</h2>
+          <p class="rail-sub">Browse verified India &amp; International packages by destination, budget, and duration.</p>
+        </div>
+        <div class="rail-controls">
+          <span id="pkgCountBadge" style="font-size:12px;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);padding:6px 12px;border-radius:999px;border:1px solid rgba(158,107,48,0.25);">Loading packages...</span>
+        </div>
+      </div>
+
+      <div class="pkg-toolbar" role="search" aria-label="Filter Tour Packages">
+        <input type="search" id="pkgSearchInput" placeholder="Search destination or package name..." oninput="renderFeaturedCircuits()">
+        <select id="pkgDestFilter" onchange="renderFeaturedCircuits()" aria-label="Filter by destination">
+          <option value="all">All Destinations</option>
+        </select>
+        <select id="pkgBudgetFilter" onchange="renderFeaturedCircuits()" aria-label="Filter by budget">
+          <option value="all">All Budgets</option>
+          <option value="0-10000">Under &#8377;10,000</option>
+          <option value="10000-25000">&#8377;10,000 – &#8377;25,000</option>
+          <option value="25000-50000">&#8377;25,000 – &#8377;50,000</option>
+          <option value="50000-9999999">Above &#8377;50,000</option>
+        </select>
+        <select id="pkgDurationFilter" onchange="renderFeaturedCircuits()" aria-label="Filter by duration">
+          <option value="all">All Durations</option>
+          <option value="short">Short (2–4 Days)</option>
+          <option value="medium">Standard (5–8 Days)</option>
+          <option value="long">Grand (9+ Days)</option>
+        </select>
+        <select id="pkgSortSelect" onchange="renderFeaturedCircuits()" aria-label="Sort tour packages">
+          <option value="featured">Sort: Featured First</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="duration_asc">Duration: Shortest</option>
+        </select>
+      </div>
+
+      <div class="curated-grid" id="featuredCircuitsGrid">
+        <!-- Dynamically loaded from /api/tours -->
+      </div>
+    </div>
+  </section>
 
   <footer>
     <div class="footer-bottom">
