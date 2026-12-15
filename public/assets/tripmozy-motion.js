@@ -85,7 +85,8 @@
         const rect = el.getBoundingClientRect();
         if (rect.bottom > -100 && rect.top < window.innerHeight + 200) {
           const offset = Math.round(scrollY * effectiveSpeed * 10) / 10;
-          el.style.transform = `translate3d(0, ${offset}px, 0)`;
+          const tilt = Math.max(-4, Math.min(4, ((window.innerHeight * 0.5 - rect.top) / window.innerHeight) * 3.5));
+          el.style.transform = `perspective(1000px) translate3d(0, ${offset}px, 0) rotateX(${tilt.toFixed(2)}deg)`;
         }
       });
       ticking = false;

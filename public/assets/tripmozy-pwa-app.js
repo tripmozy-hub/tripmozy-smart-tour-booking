@@ -117,8 +117,14 @@
       '.tma-bell-dot{position:absolute;top:8px;right:8px;width:6px;height:6px;border-radius:50%;background:#9E6B30;border:1.5px solid #fff;}',
       '.tma-avatar-btn{display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 5px;border-radius:999px;background:#14171C;color:#F7F5F0;border:none;font-size:12px;font-weight:600;text-decoration:none;cursor:pointer;box-shadow:0 3px 10px rgba(20,23,28,0.12);}',
       '.tma-avatar-circle{width:24px;height:24px;border-radius:999px;background:#9E6B30;color:#FFFFFF;display:grid;place-items:center;font-size:11px;font-weight:700;}',
-      '.tma-pane{display:none;padding:14px 16px 26px;}',
+      '.tma-pane{display:none;padding:14px 16px 26px;perspective:1100px;perspective-origin:50% 45%;}',
       '.tma-pane.is-active{display:block;}',
+      '.tma-3d-card,.tma-hero,.tma-service-card,.tma-dest-card,.tma-inspire-big,.tma-mini-card,.tma-planner-card,.tma-trip-card,.tma-offer-item,.tma-member-card,.tma-qa-tile,.tma-vac-nav,.tma-place-card,.tma-cap-card{transform-style:preserve-3d;will-change:transform;transition:transform 0.28s cubic-bezier(0.22,1,0.36,1),box-shadow 0.28s cubic-bezier(0.22,1,0.36,1);box-shadow:0 10px 24px -6px rgba(6,29,85,0.14),0 2px 6px rgba(6,29,85,0.08),inset 0 1px 0 rgba(255,255,255,0.65);}',
+      '.tma-quick-icon{box-shadow:0 6px 0 #E6DFD3,0 10px 18px rgba(20,23,28,0.10),inset 0 1px 0 rgba(255,255,255,0.9) !important;transition:transform 0.16s cubic-bezier(0.22,1,0.36,1),border-color 0.16s ease,box-shadow 0.16s ease !important;}',
+      '.tma-quick-item:active .tma-quick-icon{transform:translateY(3px) scale(0.95) !important;box-shadow:0 2px 0 #E6DFD3,0 4px 8px rgba(20,23,28,0.08) !important;}',
+      '.tma-service-card:active,.tma-dest-card:active,.tma-mini-card:active,.tma-qa-tile:active,.tma-place-card:active{transform:perspective(900px) scale(0.97) translateZ(-6px) !important;}',
+      '.tma-hero-bg{will-change:transform;transition:transform 0.18s ease-out;}',
+      '@media (prefers-reduced-motion: reduce){.tma-3d-card,.tma-hero,.tma-service-card,.tma-dest-card,.tma-inspire-big,.tma-mini-card,.tma-planner-card,.tma-trip-card,.tma-offer-item,.tma-member-card,.tma-qa-tile,.tma-vac-nav,.tma-place-card,.tma-cap-card{transform:none !important;transition:none !important;}}',
       '.tma-hero{position:relative;border-radius:16px;overflow:hidden;height:224px;background:#14171C;box-shadow:0 12px 28px rgba(20,23,28,0.12);margin-bottom:16px;}',
       '.tma-hero-track{display:flex;width:100%;height:100%;transition:transform 0.45s cubic-bezier(0.22,1,0.36,1);}',
       '.tma-hero-slide{position:relative;min-width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:18px 16px 26px;text-decoration:none;color:#FFFFFF;}',
@@ -2286,6 +2292,7 @@
         window.TripMozyAnalytics.trackPageView('/pwa/' + tabName, 'TripMozy App · ' + tabName);
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
+      if (typeof window.tmRefreshPwa3D === 'function') window.tmRefreshPwa3D();
     };
 
     var activeTrackedRideId = null;
@@ -3365,6 +3372,90 @@
           });
         })
         .catch(function () {});
+    })();
+
+    // 3D Scroll Depth & Interactive Tilt Engine for PWA
+    (function initPwa3DScrollAndTilt() {
+      var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (prefersReduced) return;
+
+      var selector3d = '.tma-service-card,.tma-dest-card,.tma-inspire-big,.tma-mini-card,.tma-planner-card,.tma-trip-card,.tma-offer-item,.tma-member-card,.tma-vac-nav,.tma-place-card,.tma-cap-card,.tma-offers-hero';
+      var rafId = 0;
+
+      function apply3DScroll() {
+        rafId = 0;
+        var activePane = shell.querySelector('.tma-pane.is-active');
+        if (!activePane) return;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+        var centerY = vh * 0.48;
+        var scrollY = window.scrollY || window.pageYOffset || 0;
+
+        // Hero 3D parallax
+        var hero = activePane.querySelector('.tma-hero');
+        if (hero) {
+          var heroRect = hero.getBoundingClientRect();
+          if (heroRect.bottom > 0 && heroRect.top < vh) {
+            var hProgress = Math.max(-1, Math.min(1, (centerY - (heroRect.top + heroRect.height * 0.5)) / vh));
+            hero.style.transform = 'perspective(1100px) rotateX(' + (hProgress * -4.5).toFixed(2) + 'deg) scale(' + (1 - Math.abs(hProgress) * 0.025).toFixed(3) + ')';
+            hero.querySelectorAll('.tma-hero-bg').forEach(function (img) {
+              var py = Math.min(28, Math.max(-18, scrollY * 0.14));
+              img.style.transform = 'translate3d(0,' + py.toFixed(1) + 'px,0) scale(1.08)';
+            });
+          }
+        }
+
+        // Scroll-linked 3D card perspective wave
+        activePane.querySelectorAll(selector3d).forEach(function (card) {
+          if (card.dataset.tmTilting === '1') return;
+          var rect = card.getBoundingClientRect();
+          if (rect.height <= 0) return;
+          var cardMid = rect.top + rect.height * 0.5;
+          var norm = (cardMid - centerY) / (vh * 0.65);
+          norm = Math.max(-1.25, Math.min(1.25, norm));
+
+          var absN = Math.abs(norm);
+          var rotX = norm * 6.5; // entering from bottom tilts smoothly into view, top tilts back
+          var scale = Math.max(0.93, 1 - absN * 0.042);
+          var tz = (1 - Math.min(1, absN)) * 12;
+          var ty = norm > 0.35 ? (norm - 0.35) * 14 : 0;
+          card.style.transform = 'perspective(1050px) translate3d(0,' + ty.toFixed(1) + 'px,' + tz.toFixed(1) + 'px) rotateX(' + rotX.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')';
+        });
+      }
+
+      function schedule3DScroll() {
+        if (!rafId) rafId = window.requestAnimationFrame(apply3DScroll);
+      }
+
+      window.addEventListener('scroll', schedule3DScroll, { passive: true });
+      window.addEventListener('resize', schedule3DScroll, { passive: true });
+      window.tmRefreshPwa3D = schedule3DScroll;
+
+      // Tactile 3D pointer/touch tilt on cards & quick tiles
+      var tiltSel = '.tma-hero,.tma-service-card,.tma-dest-card,.tma-mini-card,.tma-member-card,.tma-qa-tile,.tma-place-card';
+      shell.addEventListener('pointermove', function (ev) {
+        if (ev.pointerType === 'touch' && ev.buttons === 0) return;
+        var card = ev.target && ev.target.closest ? ev.target.closest(tiltSel) : null;
+        if (!card) return;
+        var rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        var px = ((ev.clientX - rect.left) / rect.width - 0.5) * 2;
+        var py = ((ev.clientY - rect.top) / rect.height - 0.5) * 2;
+        card.dataset.tmTilting = '1';
+        card.style.transform = 'perspective(950px) translateZ(16px) rotateX(' + (-py * 5.5).toFixed(2) + 'deg) rotateY(' + (px * 5.5).toFixed(2) + 'deg) scale(1.015)';
+      }, { passive: true });
+
+      ['pointerout', 'pointercancel', 'touchend'].forEach(function (evtName) {
+        shell.addEventListener(evtName, function (ev) {
+          var card = ev.target && ev.target.closest ? ev.target.closest(tiltSel) : null;
+          if (card) {
+            delete card.dataset.tmTilting;
+            schedule3DScroll();
+          }
+        }, { passive: true });
+      });
+
+      setTimeout(apply3DScroll, 80);
+      setTimeout(apply3DScroll, 400);
     })();
 
     // Verify session state across HttpOnly cookie & saved customer/captain token so signed-in users stay signed in permanently
