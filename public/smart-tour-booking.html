@@ -2153,7 +2153,8 @@
         const advance = Math.round(sellingPrice * 0.3);
         const duration = t.duration || `${Number(t.days || ((t.nights || 4) + 1))} Days`;
         const imgSrc = resolveTourImage(t);
-        const detailHref = `/tour-package?id=${encodeURIComponent(t.id)}${IS_PWA_MODE ? '&pwa=1' : ''}`;
+        const isPwaQ = (new URLSearchParams(window.location.search).get('pwa') === '1' || new URLSearchParams(window.location.search).get('pwa-app') === '1');
+        const detailHref = `/tour-package?id=${encodeURIComponent(t.id)}${isPwaQ ? '&pwa=1' : ''}`;
         const descText = (t.description || t.overview || '').trim();
         const badgeText = discPct > 0 ? `${discPct}% OFF` : (t.badge || t.category || '');
 
