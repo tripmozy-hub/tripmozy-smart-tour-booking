@@ -1087,10 +1087,6 @@
           <span>Tour Management</span>
           <span class="tab-counter" id="badgeMovements">0</span>
         </button>
-        <button class="nav-tab-luxury" data-admin-tab="tours" onclick="switchAdminTab('tours')">
-          <span>Vacation Settings</span>
-          <span class="tab-counter" id="badgeTours">0</span>
-        </button>
         <button class="nav-tab-luxury" data-admin-tab="cabs" onclick="switchAdminTab('cabs')">
           <span>Cab Management</span>
           <span class="tab-counter" id="badgeCabs">0</span>
@@ -1287,11 +1283,17 @@
       </div>
     </div>
 
-    <!-- TAB 6: VACATION MANAGEMENT (Catalog Add/Remove + Live Customer Bookings) -->
+    <!-- TAB 6: VACATION MANAGEMENT (Vacation Escape + Vacation Settings / Tour Packages + Live Bookings) -->
     <div id="tabVacations" class="tab-pane" style="display: none;">
-      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
-        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Vacation Packages Manager (Add / Remove)</h3>
-        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Add or remove vacation packages shown live in the PWA Vacation Escape section with photos, dates, per-person rates, and discounts.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+        <button type="button" class="filter-pill active" onclick="document.getElementById('adminVacEscapeSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Vacation Escape Packages</button>
+        <button type="button" class="filter-pill" onclick="document.getElementById('adminVacBookingsSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Customer Bookings</button>
+        <button type="button" class="filter-pill" onclick="document.getElementById('adminVacSettingsSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Vacation Settings &amp; Tour Packages <span id="badgeTours" style="margin-left:4px;font-weight:800;">0</span></button>
+      </div>
+
+      <div id="adminVacEscapeSection" style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
+        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Vacation Packages Manager (Add / Edit / Remove)</h3>
+        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Add, edit, or remove vacation packages shown live in the PWA Vacation Escape section with photos, dates, per-person rates, and discounts.</p>
         <form id="adminAddVacPkgForm" onsubmit="submitAdminVacPkg(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
           <input type="text" id="vacPkgTitle" class="form-input-lux" placeholder="Package Title (e.g. Andaman Paradise) *" required>
           <input type="text" id="vacPkgDest" class="form-input-lux" placeholder="Destination (e.g. Andaman & Nicobar) *" required>
@@ -1314,14 +1316,14 @@
         </form>
       </div>
       <div id="adminVacCatalogList" class="featured-grid-luxury" style="margin-bottom:22px;"></div>
-      <div id="adminVacationsContainer" class="movements-stream"></div>
-    </div>
+      <div id="adminVacBookingsSection">
+        <div id="adminVacationsContainer" class="movements-stream" style="margin-bottom:26px;"></div>
+      </div>
 
-    <!-- TAB 13: TOURS MANAGER (Add / Remove Tours with Photos, Dates, Rate & Discount) -->
-    <div id="tabTours" class="tab-pane" style="display: none;">
-      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
-        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Tours Catalog (Add / Remove Tour Packages)</h3>
-        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Publish or remove tours with photos, travel dates, duration, pricing, discount percentage, and inclusions.</p>
+      <!-- CONSOLIDATED VACATION SETTINGS DATA (Tour Packages Catalog) -->
+      <div id="adminVacSettingsSection" style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
+        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Vacation Settings &amp; Tour Packages Catalog</h3>
+        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Publish, edit, toggle active/featured, or remove tour &amp; vacation packages with photos, travel dates, duration, pricing, discount percentage, and verified facilities.</p>
         <form id="adminAddTourForm" onsubmit="submitAdminTour(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
           <input type="text" id="adTourTitle" class="form-input-lux" placeholder="Tour Title *" required>
           <input type="text" id="adTourDest" class="form-input-lux" placeholder="Destination City / Circuit *" required>
@@ -2483,7 +2485,7 @@
     const ADMIN_TAB_MAP = {
       dashboard: 'tabDashboard',
       movements: 'tabMovements',
-      tours: 'tabTours',
+      tours: 'tabVacations',
       cabs: 'tabCabs',
       'cab-settings': 'tabCabSettings',
       travels: 'tabTravels',
@@ -2503,14 +2505,15 @@
     };
 
     function switchAdminTab(tabKey) {
+      const normalizedKey = tabKey === 'tours' ? 'vacations' : tabKey;
       document.querySelectorAll('.nav-tab-luxury').forEach(t => {
-        t.classList.toggle('active', t.getAttribute('data-admin-tab') === tabKey);
-      if (tabKey === 'analytics') loadAdminAnalytics();
-      if (tabKey === 'settings') loadAdminTrackingSettings();
-      if (tabKey === 'dashboard') loadAdminTrackingWidgets();
+        t.classList.toggle('active', t.getAttribute('data-admin-tab') === normalizedKey);
+      if (normalizedKey === 'analytics') loadAdminAnalytics();
+      if (normalizedKey === 'settings') loadAdminTrackingSettings();
+      if (normalizedKey === 'dashboard') loadAdminTrackingWidgets();
     });
       document.querySelectorAll('.tab-pane').forEach(p => { p.style.display = 'none'; });
-      const paneId = ADMIN_TAB_MAP[tabKey] || 'tabMovements';
+      const paneId = ADMIN_TAB_MAP[normalizedKey] || 'tabMovements';
       const pane = document.getElementById(paneId);
       if (pane) pane.style.display = 'block';
     }
@@ -3674,6 +3677,8 @@
       adminToursData = (await tourR.json()).tours || [];
       const bt = document.getElementById('badgeTours');
       if (bt) bt.textContent = adminToursData.length;
+      const bv = document.getElementById('badgeVacations');
+      if (bv) bv.textContent = (adminVacationsData.length + adminVacationBookingsData.length + adminVacPackagesData.length + adminToursData.length);
       renderAdminToursCatalog();
     }
     if (trekR.ok) {
