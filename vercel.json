@@ -73,6 +73,9 @@
     { "source": "/action", "destination": "/api/index.js?__url=/action" },
     { "source": "/health", "destination": "/api/index.js?__url=/health" },
     { "source": "/sw.js", "destination": "/api/index.js?__url=/sw.js" },
-    { "source": "/manifest.webmanifest", "destination": "/api/index.js?__url=/manifest.webmanifest" }
+    { "source": "/manifest.webmanifest", "destination": "/api/index.js?__url=/manifest.webmanifest" },
+    { "source": "/privacy-policy", "destination": "/api/index.js?__url=/privacy-policy" },
+    { "source": "/privacy", "destination": "/api/index.js?__url=/privacy" },
+    { "source": "/delete-account", "destination": "/api/index.js?__url=/delete-account" }
   ]
 }

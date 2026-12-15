@@ -180,6 +180,13 @@ const appHandler = async (req, res) => {
     res.setHeader('Pragma', 'no-cache');
   }
 
+  // Play Store & Web Security Headers
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=(self)');
+
   if (method === 'OPTIONS') {
     res.writeHead(204);
     res.end();
@@ -958,6 +965,42 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       'Cache-Control': 'no-cache, no-store, must-revalidate'
     });
     res.end(renderManifestJson(manifestOrigin));
+    return;
+  }
+
+  // Google Play TWA Digital Asset Links
+  if (pathname === '/.well-known/assetlinks.json' && method === 'GET') {
+    const fingerprints = ['96:0F:43:2B:88:49:3C:9A:F0:C6:88:E6:05:2C:90:4B:60:9C:31:B2:1A:70:BC:10:29:A1:D3:65:4A:7F:0F:BD'];
+    const extraFp = String(process.env.PLAY_APP_SIGNING_SHA256 || '').split(',').map(s => s.trim()).filter(Boolean);
+    for (const fp of extraFp) {
+      if (!fingerprints.includes(fp)) fingerprints.push(fp);
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=300'
+    });
+    res.end(JSON.stringify([{
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'com.tripmozy.app',
+        sha256_cert_fingerprints: fingerprints
+      }
+    }], null, 2));
+    return;
+  }
+
+  // Google Play Store Privacy Policy
+  if ((pathname === '/privacy-policy' || pathname === '/privacy') && method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy | TripMozy</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:760px;margin:0 auto;padding:28px 18px;line-height:1.65;color:#0F172A;background:#F8FAFC;}h1,h2{color:#061D55;}a{color:#FF7900;font-weight:600;}.card{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:22px;}</style></head><body><div class="card"><h1>TripMozy Privacy Policy</h1><p><strong>Effective Date:</strong> December 2026</p><p>TripMozy ("we", "our", "us") provides tour commissioning, cab booking, and travel concierge services through our website and Android app.</p><h2>1. Information We Collect</h2><ul><li><strong>Account Information:</strong> Full name, email address, mobile phone number, and encrypted (scrypt) password hash.</li><li><strong>Location Data:</strong> Pickup and destination coordinates (and foreground GPS when you tap "Current Location" or during active driver tracking) solely to calculate routes and dispatch cabs.</li><li><strong>Booking &amp; Payment Data:</strong> Tour/cab booking details and Razorpay transaction references. Card/UPI credentials are processed securely by Razorpay and never stored on our servers.</li></ul><h2>2. How We Use &amp; Protect Your Data</h2><p>All traffic is encrypted over HTTPS/TLS. Passwords are hashed using scrypt, sessions use HMAC-SHA256 signed HttpOnly cookies, and traveler/captain phone numbers are masked until a booking deposit is confirmed.</p><h2>3. Account Deletion &amp; Contact</h2><p>You can request account and data deletion at any time at <a href="/delete-account">/delete-account</a> or by emailing <a href="mailto:tripmozy@gmail.com">tripmozy@gmail.com</a>.</p></div></body></html>`);
+    return;
+  }
+
+  // Google Play Store Account Deletion Request Page
+  if (pathname === '/delete-account' && method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete Account &amp; Data | TripMozy</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:760px;margin:0 auto;padding:28px 18px;line-height:1.65;color:#0F172A;background:#F8FAFC;}h1,h2{color:#061D55;}a{color:#FF7900;font-weight:600;}.card{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:22px;}</style></head><body><div class="card"><h1>Request Account &amp; Data Deletion</h1><p>You can permanently delete your TripMozy account and personal profile data at any time:</p><ol><li>Send an email from your registered email address to <a href="mailto:tripmozy@gmail.com?subject=TripMozy%20Account%20Deletion%20Request">tripmozy@gmail.com</a> with your registered phone number/email.</li><li>We verify ownership via OTP/email and permanently delete your profile, saved addresses, and active sessions within 7 business days (statutory payment/tax invoices are retained only as required by law).</li></ol><p><a href="/">Return to TripMozy</a></p></div></body></html>`);
     return;
   }
 
