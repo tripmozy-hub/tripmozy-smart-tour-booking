@@ -331,6 +331,74 @@ class VacationService {
     return this.formatPackage(this.db.queryOne('SELECT * FROM vacation_packages WHERE id = ?', [id]));
   }
 
+  updatePackage({ id, actorContext, ...payload } = {}) {
+    if (!actorContext || !actorContext.isAdmin()) {
+      throw new AccessControlError('Administrator privileges required');
+    }
+    this.ensureCatalogSeeded();
+    const existing = this.db.queryOne('SELECT * FROM vacation_packages WHERE id = ?', [id]);
+    if (!existing) throw new Error('Vacation package not found');
+
+    const title = payload.title !== undefined && String(payload.title).trim() ? String(payload.title).trim() : existing.title;
+    const destination = payload.destination !== undefined && String(payload.destination).trim() ? String(payload.destination).trim() : existing.destination;
+    const nightsNum = payload.nights !== undefined && String(payload.nights).trim() !== '' ? Math.max(1, parseInt(payload.nights, 10) || existing.nights || 4) : Number(existing.nights || 4);
+    const daysNum = payload.days !== undefined && String(payload.days).trim() !== '' ? Math.max(nightsNum, parseInt(payload.days, 10) || (nightsNum + 1)) : (payload.nights !== undefined ? nightsNum + 1 : Number(existing.days || nightsNum + 1));
+    const durationLabel = payload.durationLabel !== undefined && String(payload.durationLabel).trim()
+      ? String(payload.durationLabel).trim()
+      : `${nightsNum} Nights / ${daysNum} Days`;
+
+    let rate = Number(existing.price_per_person_inr || 15000);
+    const rawRateVal = payload.pricePerPersonINR ?? payload.ratePerPersonINR ?? payload.rateINR ?? payload.price;
+    if (rawRateVal !== undefined && String(rawRateVal).trim() !== '') {
+      const parsed = parseInt(String(rawRateVal).replace(/[^\d]/g, ''), 10);
+      if (!Number.isFinite(parsed) || parsed < 100) throw new Error('Valid per-person rate in INR is required (min ₹100)');
+      rate = parsed;
+    }
+
+    const discPct = payload.discountPercent !== undefined && String(payload.discountPercent).trim() !== ''
+      ? Math.max(0, Math.min(90, parseInt(payload.discountPercent, 10) || 0))
+      : Number(existing.discount_percent || 0);
+    const discountBadge = payload.discountBadge !== undefined
+      ? String(payload.discountBadge).trim()
+      : (discPct > 0 ? `${discPct}% OFF` : (existing.discount_badge && !String(existing.discount_badge).includes('% OFF') ? existing.discount_badge : 'CURATED'));
+    const category = payload.category !== undefined && String(payload.category).trim() ? String(payload.category).trim() : (existing.category || 'Beach');
+    const imageUrl = (payload.imageUrl !== undefined || payload.image !== undefined) ? (String(payload.imageUrl ?? payload.image ?? '').trim() || existing.image_url) : existing.image_url;
+    const startDate = payload.startDate !== undefined ? (String(payload.startDate).trim() || null) : existing.start_date;
+    const endDate = payload.endDate !== undefined ? (String(payload.endDate).trim() || null) : existing.end_date;
+    const overview = payload.overview !== undefined ? String(payload.overview).trim() : (existing.overview || '');
+
+    const toArr = (v, fallbackJson) => {
+      if (v === undefined) { try { return JSON.parse(fallbackJson || '[]'); } catch (_) { return []; } }
+      return Array.isArray(v) ? v.map(x => String(x).trim()).filter(Boolean) : String(v || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+    };
+    const inclusions = toArr(payload.inclusions, existing.inclusions_json);
+    const highlights = toArr(payload.highlights, existing.highlights_json);
+
+    this.db.execute(`
+      UPDATE vacation_packages
+      SET title = ?, destination = ?, category = ?, duration_label = ?, nights = ?, days = ?,
+          price_per_person_inr = ?, discount_percent = ?, discount_badge = ?,
+          start_date = ?, end_date = ?, image_url = ?, overview = ?,
+          inclusions_json = ?, highlights_json = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `, [
+      title, destination, category, durationLabel, nightsNum, daysNum,
+      rate, discPct, discountBadge, startDate, endDate, imageUrl, overview,
+      JSON.stringify(inclusions), JSON.stringify(highlights), id
+    ]);
+
+    this.db.logAudit({
+      actorId: actorContext.user?.id,
+      actorRole: 'admin',
+      action: 'vacation.package_updated',
+      entityType: 'vacation_package',
+      entityId: id,
+      afterState: { title, destination, ratePerPersonINR: rate, discountPercent: discPct }
+    });
+
+    return this.formatPackage(this.db.queryOne('SELECT * FROM vacation_packages WHERE id = ?', [id]));
+  }
+
   removePackage({ id, actorContext }) {
     if (!actorContext || !actorContext.isAdmin()) {
       throw new AccessControlError('Administrator privileges required');

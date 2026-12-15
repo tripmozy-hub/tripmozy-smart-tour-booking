@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Tour Package Details | TripMozy — Private India &amp; International Journeys</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#061D55">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-paper: #F7F5F0;
+      --bg-surface: #FFFFFF;
+      --ink: #14171C;
+      --ink-secondary: #484E57;
+      --ink-muted: #6E727B;
+      --navy: #061D55;
+      --orange: #FF7900;
+      --ochre: #9E6B30;
+      --sage: #1B5E44;
+      --hairline: rgba(20, 23, 28, 0.10);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg-paper);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(247, 245, 240, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--hairline);
+      padding: 12px 16px;
+    }
+    .topbar-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .brand span { color: var(--ochre); font-style: italic; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--hairline);
+      background: #fff;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .wrap {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 20px 16px 56px;
+    }
+    .hero-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--hairline);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(20, 23, 28, 0.08);
+      margin-bottom: 18px;
+    }
+    .hero-media {
+      position: relative;
+      height: 290px;
+      background: #0B2239;
+    }
+    .hero-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hero-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(6, 29, 85, 0.08) 25%, rgba(6, 29, 85, 0.85) 100%);
+    }
+    .hero-badges {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--navy);
+    }
+    .pill.is-disc { background: var(--orange); color: #fff; }
+    .hero-title-block {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      color: #fff;
+    }
+    .hero-dest {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #FCD34D;
+      margin-bottom: 4px;
+    }
+    .hero-title {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 700;
+      line-height: 1.12;
+      color: #fff;
+    }
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .content-grid { grid-template-columns: 1fr; }
+      .hero-media { height: 220px; }
+    }
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 16px rgba(20, 23, 28, 0.05);
+      margin-bottom: 16px;
+    }
+    .sec-h {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 23px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 10px;
+    }
+    .itinerary-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+    .itinerary-item {
+      padding: 10px 12px;
+      border-left: 3px solid var(--orange);
+      background: #FAF8F4;
+      border-radius: 6px;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+    }
+    .fac-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .fac-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #EBF3EF;
+      color: var(--sage);
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid rgba(27, 94, 68, 0.22);
+    }
+    .price-box {
+      position: sticky;
+      top: 76px;
+    }
+    .price-orig {
+      font-size: 15px;
+      color: var(--ink-muted);
+      text-decoration: line-through;
+    }
+    .price-sell {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.1;
+      margin: 4px 0;
+    }
+    .disc-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: #FFF3E0;
+      color: #C2410C;
+      margin-top: 4px;
+    }
+    .cta-primary {
+      display: block;
+      width: 100%;
+      text-align: center;
+      padding: 13px 16px;
+      border-radius: 10px;
+      background: var(--orange);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 800;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      margin-top: 14px;
+    }
+    .cta-secondary {
+      display: block;
+      width: 100%;
+      text-align: center;
+      padding: 11px 16px;
+      border-radius: 10px;
+      background: var(--navy);
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+      margin-top: 8px;
+    }
+    .meta-table {
+      display: grid;
+      gap: 8px;
+      margin: 14px 0 4px;
+      padding-top: 12px;
+      border-top: 1px solid var(--hairline);
+      font-size: 13px;
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .meta-row span { color: var(--ink-muted); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand" id="pkgBrandLink">Trip<span>Mozy</span></a>
+      <a href="/smart-tour-booking#featured-circuits" class="back-btn" id="pkgBackBtn">&larr; All Tour Packages</a>
+    </div>
+  </header>
+
+  <main class="wrap" id="pkgMain">
+    <div class="card" style="text-align:center;padding:40px 20px;">Loading tour package details...</div>
+  </main>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const isPwa = params.get('pwa') === '1' || params.get('pwa-app') === '1';
+      let id = params.get('id') || '';
+      if (!id) {
+        const m = window.location.pathname.match(/^\/tours\/([^/]+)$/);
+        if (m) id = decodeURIComponent(m[1]);
+      }
+
+      const backBtn = document.getElementById('pkgBackBtn');
+      const brandLink = document.getElementById('pkgBrandLink');
+      if (isPwa) {
+        if (backBtn) backBtn.href = '/smart-tour-booking?pwa=1#featured-circuits';
+        if (brandLink) brandLink.href = '/?pwa-app=1';
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      async function loadPackage() {
+        const main = document.getElementById('pkgMain');
+        if (!id) {
+          main.innerHTML = '<div class="card"><h2>Package Not Found</h2><p>Please select a tour package from the catalog.</p><a class="cta-secondary" href="/smart-tour-booking#featured-circuits">Browse All Tour Packages</a></div>';
+          return;
+        }
+        try {
+          const res = await fetch('/api/tours/' + encodeURIComponent(id));
+          const data = await res.json();
+          if (!res.ok || !data.tour) throw new Error(data.error || 'Tour package not found');
+          const t = data.tour;
+          document.title = t.title + ' | TripMozy';
+
+          const orig = Number(t.originalPriceINR || t.starting_price_inr || 0);
+          const sell = Number(t.sellingPriceINR || t.priceINR || orig);
+          const disc = Number(t.discountPercent || 0);
+          const days = Number(t.days || ((Number(t.nights || 4)) + 1));
+          const nights = Number(t.nights || Math.max(1, days - 1));
+          const adv30 = Math.round(sell * 0.30);
+
+          const itinerary = Array.isArray(t.highlights) ? t.highlights : [];
+          const facilities = Array.isArray(t.verifiedFacilities) ? t.verifiedFacilities : (Array.isArray(t.inclusions) ? t.inclusions : []);
+          const img = t.image_url || '/images/hero-himalaya.jpg';
+
+          const bookHref = '/smart-tour-booking?' + new URLSearchParams({
+            ...(isPwa ? { pwa: '1' } : {}),
+            destination: t.destination,
+            nights: String(nights),
+            budget: String(sell),
+            packageId: t.id,
+            packageTitle: t.title
+          }).toString();
+
+          main.innerHTML = [
+            '<div class="hero-card">',
+            '  <div class="hero-media">',
+            '    <img src="' + esc(img) + '" alt="' + esc(t.title) + '" onerror="this.src=\'/images/hero-himalaya.jpg\'">',
+            '    <div class="hero-scrim"></div>',
+            '    <div class="hero-badges">',
+            '      <span class="pill">' + esc(t.duration || (days + ' Days')) + '</span>',
+            '      <span class="pill">' + esc(t.category || 'Tour Package') + '</span>',
+            (disc > 0 ? '<span class="pill is-disc">' + disc + '% OFF</span>' : ''),
+            '    </div>',
+            '    <div class="hero-title-block">',
+            '      <div class="hero-dest">' + esc(t.destination) + '</div>',
+            '      <h1 class="hero-title">' + esc(t.title) + '</h1>',
+            '    </div>',
+            '  </div>',
+            '</div>',
+            '<div class="content-grid">',
+            '  <div>',
+            '    <section class="card">',
+            '      <h2 class="sec-h">Package Overview</h2>',
+            '      <p style="font-size:14.5px;color:var(--ink-secondary);">' + (t.description ? esc(t.description) : 'Verified regional tour package available for custom quotes and group departures. Send an enquiry to receive the complete operator schedule.') + '</p>',
+            '    </section>',
+            (itinerary.length ? [
+              '    <section class="card">',
+              '      <h2 class="sec-h">Day-by-Day Itinerary</h2>',
+              '      <ul class="itinerary-list">',
+              itinerary.map(function (step) { return '<li class="itinerary-item">' + esc(step) + '</li>'; }).join(''),
+              '      </ul>',
+              '    </section>'
+            ].join('') : ''),
+            (facilities.length ? [
+              '    <section class="card">',
+              '      <h2 class="sec-h">Verified Facilities</h2>',
+              '      <div class="fac-wrap">',
+              facilities.map(function (fac) { return '<span class="fac-chip">&#10003; ' + esc(fac) + '</span>'; }).join(''),
+              '      </div>',
+              '    </section>'
+            ].join('') : ''),
+            '  </div>',
+            '  <aside class="card price-box">',
+            '    <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--ochre);">Package Pricing</div>',
+            '    <div style="margin-top:8px;">',
+            '      <span style="font-size:12px;color:var(--ink-muted);margin-right:6px;">Original Price:</span>',
+            '      <span class="price-orig">&#8377;' + orig.toLocaleString('en-IN') + '</span>',
+            '    </div>',
+            '    <div class="price-sell">&#8377;' + sell.toLocaleString('en-IN') + ' <span style="font-size:13px;font-weight:600;color:var(--ink-muted);">/ person</span></div>',
+            '    <div class="disc-pill">' + (disc > 0 ? ('Save ' + disc + '% from original price') : 'Discount: 0% · Official Package Rate') + '</div>',
+            '    <div class="meta-table">',
+            '      <div class="meta-row"><span>Destination</span><strong>' + esc(t.destination) + '</strong></div>',
+            '      <div class="meta-row"><span>Duration</span><strong>' + days + ' Days (' + nights + ' Nights)</strong></div>',
+            '      <div class="meta-row"><span>30% Advance Booking</span><strong>&#8377;' + adv30.toLocaleString('en-IN') + '</strong></div>',
+            '    </div>',
+            '    <a class="cta-primary" href="' + esc(bookHref) + '">Book / Send Enquiry &rarr;</a>',
+            '    <a class="cta-secondary" href="' + esc(isPwa ? '/smart-tour-booking?pwa=1#featured-circuits' : '/smart-tour-booking#featured-circuits') + '">Explore All Packages</a>',
+            '  </aside>',
+            '</div>'
+          ].join('\n');
+        } catch (err) {
+          main.innerHTML = '<div class="card"><h2>Could Not Load Package</h2><p>' + esc(err.message) + '</p><a class="cta-secondary" href="/smart-tour-booking#featured-circuits">Browse All Tour Packages</a></div>';
+        }
+      }
+
+      loadPackage();
+    })();
+  </script>
+</body>
+</html>

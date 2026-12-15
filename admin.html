@@ -1326,24 +1326,50 @@
           <input type="text" id="adTourTitle" class="form-input-lux" placeholder="Tour Title *" required>
           <input type="text" id="adTourDest" class="form-input-lux" placeholder="Destination City / Circuit *" required>
           <select id="adTourCat" class="form-input-lux">
+            <option value="Tour Circuit">Tour Circuit</option>
+            <option value="Himalayan">Himalayan</option>
+            <option value="Trekking">Trekking</option>
+            <option value="Pilgrimage">Pilgrimage</option>
+            <option value="International">International</option>
+            <option value="Coastal &amp; Eco">Coastal &amp; Eco</option>
             <option value="Heritage">Heritage</option>
             <option value="Mountains">Mountains</option>
             <option value="Beaches">Beaches</option>
             <option value="Spiritual">Spiritual</option>
             <option value="Adventure">Adventure</option>
           </select>
-          <input type="number" id="adTourRate" class="form-input-lux" placeholder="Rate Per Person (₹) *" min="500" required>
+          <input type="number" id="adTourRate" class="form-input-lux" placeholder="Original Price (₹) *" min="100" required>
+          <input type="number" id="adTourSellingRate" class="form-input-lux" placeholder="Selling Price (₹)" min="100">
           <input type="number" id="adTourDisc" class="form-input-lux" placeholder="Discount % (0-90)" min="0" max="90" value="0">
-          <input type="number" id="adTourNights" class="form-input-lux" placeholder="Nights (e.g. 5)" min="1" max="30" value="5">
+          <input type="text" id="adTourDuration" class="form-input-lux" placeholder="Duration (e.g. 5 Days)" value="5 Days">
+          <input type="number" id="adTourNights" class="form-input-lux" placeholder="Nights (e.g. 4)" min="1" max="30" value="4">
           <input type="date" id="adTourStart" class="form-input-lux" title="Start Date">
           <input type="date" id="adTourEnd" class="form-input-lux" title="End Date">
           <input type="text" id="adTourPhotoUrl" class="form-input-lux" placeholder="Photo URL (/images/circuit-rajasthan.jpg)">
           <input type="file" id="adTourPhotoFile" accept="image/jpeg,image/jpg,image/png,image/webp,image/*" class="form-input-lux" onchange="readAdminImageFile(this, 'adTourPhotoUrl')">
-          <input type="text" id="adTourHighlights" class="form-input-lux" placeholder="Highlights (comma separated)">
-          <input type="text" id="adTourInclusions" class="form-input-lux" placeholder="Inclusions (comma separated)">
-          <input type="text" id="adTourOverview" class="form-input-lux" style="grid-column:1 / -1;" placeholder="Short overview / description">
+          <input type="text" id="adTourHighlights" class="form-input-lux" placeholder="Day-by-Day Itinerary (semicolon/comma separated)">
+          <input type="text" id="adTourInclusions" class="form-input-lux" placeholder="Verified Facilities (comma separated)">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#0F172A;padding:6px 8px;border:1px solid #E2E8F0;border-radius:6px;background:#F8FAFC;">
+            <input type="checkbox" id="adTourActive" checked> Active on Site
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#0F172A;padding:6px 8px;border:1px solid #E2E8F0;border-radius:6px;background:#F8FAFC;">
+            <input type="checkbox" id="adTourFeatured"> Mark as Featured ★
+          </label>
+          <input type="text" id="adTourOverview" class="form-input-lux" style="grid-column:1 / -1;" placeholder="Full package description / itinerary details">
           <button type="submit" class="btn-action-gold" style="grid-column:1 / -1;">+ Add Tour Package</button>
         </form>
+      </div>
+      <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;flex:1;">
+          <input type="search" id="adminTourSearch" class="form-input-lux" style="max-width:280px;" placeholder="Search package title or destination..." oninput="renderAdminToursCatalog()">
+          <select id="adminTourStatusFilter" class="form-input-lux" style="max-width:190px;" onchange="renderAdminToursCatalog()">
+            <option value="all">All Packages</option>
+            <option value="active">Active Only</option>
+            <option value="inactive">Inactive / Hidden</option>
+            <option value="featured">Featured ★ Only</option>
+          </select>
+        </div>
+        <span id="adminTourCount" style="font-size:12px;font-weight:700;color:#1D4ED8;background:#EFF6FF;padding:6px 12px;border-radius:999px;">0 Packages</span>
       </div>
       <div id="adminToursCatalogGrid" class="featured-grid-luxury"></div>
     </div>
@@ -1543,7 +1569,8 @@
       <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
         <button type="button" class="filter-pill active" id="cabSetBtnDrivers" onclick="switchCabSettingsSub('drivers')">Option 1: Drivers (Add / Remove &amp; Details)</button>
         <button type="button" class="filter-pill" id="cabSetBtnRate" onclick="switchCabSettingsSub('rate')">Option 2: Cab Per-Km Rate</button>
-        <a href="/captain-dashboard" target="_blank" rel="noopener" class="filter-pill" style="text-decoration:none;border-color:rgba(212,175,55,0.45);color:#1D4ED8;">Open Captain Dashboard &rarr;</a>
+        <button type="button" class="filter-pill" id="cabSetBtnMarketplace" onclick="switchCabSettingsSub('marketplace')">Option 3: Cab Marketplace &amp; Advance Bookings</button>
+        <a href="/cab-vendor-dashboard" target="_blank" rel="noopener" class="filter-pill" style="text-decoration:none;border-color:rgba(212,175,55,0.45);color:#1D4ED8;">Open Cab Vendor Dashboard &rarr;</a>
       </div>
 
       <div id="cabSettingsSubDrivers">
@@ -1582,6 +1609,40 @@
             <button type="button" class="btn-action-gold" onclick="saveAdminCabRate()">Update Cab Rate (₹/km)</button>
           </div>
           <div id="adminCabRateMsg" style="margin-top:10px;font-size:13px;color:#34d399;display:none;"></div>
+        </div>
+      </div>
+
+      <div id="cabSettingsSubMarketplace" style="display:none;">
+        <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <div>
+              <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;">Cab Marketplace Settings &amp; Policies</h3>
+              <p style="font-size:12.5px;color:var(--text-muted);">Configure 30% booking deposit, service fees, lead time, negotiation expiry, and trigger 24-hour driver contact reminders.</p>
+            </div>
+            <button type="button" class="btn-action-gold" onclick="triggerAdmin24hReminders()">Run 24h Reconfirmation Reminders</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px;">
+            <div><label style="font-size:11px;font-weight:700;">Deposit %</label><input type="number" id="mktDepositPct" class="form-input-lux" value="30" min="5" max="100"></div>
+            <div><label style="font-size:11px;font-weight:700;">Service Fee %</label><input type="number" id="mktServiceFeePct" class="form-input-lux" value="0" min="0" max="30"></div>
+            <div><label style="font-size:11px;font-weight:700;">Min Lead Time (mins)</label><input type="number" id="mktLeadMins" class="form-input-lux" value="0" min="0"></div>
+            <div><label style="font-size:11px;font-weight:700;">Negotiation Expiry (mins)</label><input type="number" id="mktExpMins" class="form-input-lux" value="30" min="5"></div>
+          </div>
+          <div style="margin-bottom:10px;"><label style="font-size:11px;font-weight:700;">Cancellation &amp; Refund Policy</label><input type="text" id="mktCancelPolicy" class="form-input-lux" value="Free cancellation before pickup; 30% booking deposit is refundable on approved cancellations prior to 24 hours before pickup."></div>
+          <button type="button" class="btn-action-gold" onclick="saveAdminMarketplaceSettings()">Save Marketplace Settings</button>
+          <span id="mktSettingsMsg" style="margin-left:10px;font-size:12.5px;color:#059669;"></span>
+        </div>
+
+        <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:16px;">
+          <h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Marketplace Bookings, Negotiations &amp; Payments</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px;">
+            <input type="text" id="mktFilterBookingId" class="form-input-lux" placeholder="Booking ID (TM-CAB-...)">
+            <input type="text" id="mktFilterLocation" class="form-input-lux" placeholder="Location">
+            <input type="date" id="mktFilterDate" class="form-input-lux">
+            <select id="mktFilterPayStatus" class="form-input-lux"><option value="">All Payment Status</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="failed">Failed</option><option value="unpaid">Unpaid</option><option value="refund_pending">Refund Pending</option><option value="refunded">Refunded</option></select>
+            <select id="mktFilterStatus" class="form-input-lux"><option value="">All Booking Status</option><option value="REQUESTED">REQUESTED</option><option value="NEGOTIATING">NEGOTIATING</option><option value="PRICE_AGREED">PRICE_AGREED</option><option value="CONFIRMED">CONFIRMED</option><option value="RECONFIRMATION_PENDING">RECONFIRMATION_PENDING</option><option value="RECONFIRMED">RECONFIRMED</option><option value="COMPLETED">COMPLETED</option><option value="CANCELLED">CANCELLED</option></select>
+            <button type="button" class="btn-action-gold" onclick="loadAdminCabMarketplace()">Apply Filters</button>
+          </div>
+          <div id="adminCabMarketplaceBody">Loading marketplace data...</div>
         </div>
       </div>
     </div>
@@ -1936,6 +1997,97 @@
     </div>
   </div>
 
+  <!-- MODAL: EDIT EXISTING VACATION PACKAGE -->
+  <div class="modal-overlay-lux" id="editVacModal">
+    <div class="modal-card-lux" style="max-width:620px;">
+      <div class="modal-header-lux">
+        <div class="modal-title-lux">Edit Vacation Package</div>
+        <button type="button" class="modal-close-lux" onclick="closeModal('editVacModal')">&times;</button>
+      </div>
+      <form id="editVacForm" onsubmit="submitEditVacPkg(event)">
+        <input type="hidden" id="editVacId">
+        <div style="margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
+          <img id="editVacPreviewImg" src="/images/circuit-goa.jpg" alt="Vacation Preview" style="width:100%;height:150px;object-fit:cover;display:block;">
+        </div>
+        <div class="form-row-lux">
+          <div class="form-group-lux">
+            <label class="form-label-lux">Package Title *</label>
+            <input type="text" id="editVacTitle" class="form-input-lux" required>
+          </div>
+          <div class="form-group-lux">
+            <label class="form-label-lux">Destination *</label>
+            <input type="text" id="editVacDest" class="form-input-lux" required>
+          </div>
+        </div>
+        <div class="form-row-lux">
+          <div class="form-group-lux">
+            <label class="form-label-lux">Rate Per Person (₹) *</label>
+            <input type="number" id="editVacRate" class="form-input-lux" min="100" required>
+          </div>
+          <div class="form-group-lux">
+            <label class="form-label-lux">Discount % (0-90)</label>
+            <input type="number" id="editVacDisc" class="form-input-lux" min="0" max="90" value="0">
+          </div>
+        </div>
+        <div class="form-row-lux">
+          <div class="form-group-lux">
+            <label class="form-label-lux">Category</label>
+            <select id="editVacCat" class="form-input-lux">
+              <option value="Beach">Beach</option>
+              <option value="Mountains">Mountains</option>
+              <option value="Heritage">Heritage</option>
+              <option value="International">International</option>
+              <option value="Spiritual">Spiritual</option>
+              <option value="Backwaters">Backwaters</option>
+            </select>
+          </div>
+          <div class="form-group-lux">
+            <label class="form-label-lux">Nights</label>
+            <input type="number" id="editVacNights" class="form-input-lux" min="1" max="30">
+          </div>
+        </div>
+        <div class="form-row-lux">
+          <div class="form-group-lux">
+            <label class="form-label-lux">Start Date</label>
+            <input type="date" id="editVacStart" class="form-input-lux">
+          </div>
+          <div class="form-group-lux">
+            <label class="form-label-lux">End Date</label>
+            <input type="date" id="editVacEnd" class="form-input-lux">
+          </div>
+        </div>
+        <div class="form-row-lux">
+          <div class="form-group-lux">
+            <label class="form-label-lux">Image URL</label>
+            <input type="text" id="editVacPhotoUrl" class="form-input-lux" oninput="const img=document.getElementById('editVacPreviewImg'); if(img && this.value.trim()) img.src=this.value.trim();">
+          </div>
+          <div class="form-group-lux">
+            <label class="form-label-lux">Upload New Image</label>
+            <input type="file" id="editVacPhotoFile" accept="image/jpeg,image/jpg,image/png,image/webp,image/*" class="form-input-lux" onchange="readAdminImageFile(this, 'editVacPhotoUrl', 'editVacPreviewImg')">
+          </div>
+        </div>
+        <div class="form-group-lux">
+          <label class="form-label-lux">Overview</label>
+          <textarea id="editVacOverview" class="form-input-lux" rows="2"></textarea>
+        </div>
+        <div class="form-row-lux">
+          <div class="form-group-lux">
+            <label class="form-label-lux">Inclusions (comma separated)</label>
+            <input type="text" id="editVacInclusions" class="form-input-lux">
+          </div>
+          <div class="form-group-lux">
+            <label class="form-label-lux">Highlights (comma separated)</label>
+            <input type="text" id="editVacHighlights" class="form-input-lux">
+          </div>
+        </div>
+        <div class="modal-footer-lux">
+          <button type="button" class="btn-header-luxury" onclick="closeModal('editVacModal')">Cancel</button>
+          <button type="submit" class="btn-action-gold" id="btnSaveEditVac">Save Vacation Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL: EDIT EXISTING TOUR PACKAGE -->
   <div class="modal-overlay-lux" id="editTourModal">
     <div class="modal-card-lux" style="max-width:620px;">
@@ -1960,11 +2112,15 @@
         </div>
         <div class="form-row-lux">
           <div class="form-group-lux">
-            <label class="form-label-lux">Rate Per Person (₹) *</label>
-            <input type="number" id="editTourRate" class="form-input-lux" min="500" required>
+            <label class="form-label-lux">Original Price (₹) *</label>
+            <input type="number" id="editTourRate" class="form-input-lux" min="100" required>
           </div>
           <div class="form-group-lux">
-            <label class="form-label-lux">Discount % (0-90)</label>
+            <label class="form-label-lux">Selling Price (₹) *</label>
+            <input type="number" id="editTourSellingRate" class="form-input-lux" min="100" required>
+          </div>
+          <div class="form-group-lux">
+            <label class="form-label-lux">Discount % (auto or 0-90)</label>
             <input type="number" id="editTourDisc" class="form-input-lux" min="0" max="90" value="0">
           </div>
         </div>
@@ -1972,6 +2128,12 @@
           <div class="form-group-lux">
             <label class="form-label-lux">Category</label>
             <select id="editTourCat" class="form-input-lux">
+              <option value="Tour Circuit">Tour Circuit</option>
+              <option value="Himalayan">Himalayan</option>
+              <option value="Trekking">Trekking</option>
+              <option value="Pilgrimage">Pilgrimage</option>
+              <option value="International">International</option>
+              <option value="Coastal &amp; Eco">Coastal &amp; Eco</option>
               <option value="Heritage">Heritage</option>
               <option value="Mountains">Mountains</option>
               <option value="Beaches">Beaches</option>
@@ -1980,9 +2142,21 @@
             </select>
           </div>
           <div class="form-group-lux">
+            <label class="form-label-lux">Duration (e.g. 5 Days)</label>
+            <input type="text" id="editTourDuration" class="form-input-lux" placeholder="5 Days">
+          </div>
+          <div class="form-group-lux">
             <label class="form-label-lux">Nights</label>
             <input type="number" id="editTourNights" class="form-input-lux" min="1" max="30">
           </div>
+        </div>
+        <div class="form-row-lux">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#0F172A;cursor:pointer;">
+            <input type="checkbox" id="editTourActive" checked> Package Active (Visible to Travelers)
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#0F172A;cursor:pointer;">
+            <input type="checkbox" id="editTourFeatured"> Featured Package ★
+          </label>
         </div>
         <div class="form-row-lux">
           <div class="form-group-lux">
@@ -3926,31 +4100,58 @@
   function renderAdminToursCatalog() {
     const el = document.getElementById('adminToursCatalogGrid');
     if (!el) return;
-    if (!adminToursData.length) {
-      el.innerHTML = '<div style="padding:24px;color:var(--text-muted);">No tours published yet. Add one above.</div>';
+    const q = (document.getElementById('adminTourSearch')?.value || '').trim().toLowerCase();
+    const st = document.getElementById('adminTourStatusFilter')?.value || 'all';
+    let list = Array.isArray(adminToursData) ? adminToursData.slice() : [];
+    if (q) {
+      list = list.filter(t =>
+        String(t.title || '').toLowerCase().includes(q) ||
+        String(t.destination || '').toLowerCase().includes(q) ||
+        String(t.category || '').toLowerCase().includes(q)
+      );
+    }
+    if (st === 'active') list = list.filter(t => t.isActive !== false && t.is_active !== 0);
+    else if (st === 'inactive') list = list.filter(t => t.isActive === false || t.is_active === 0);
+    else if (st === 'featured') list = list.filter(t => t.isFeatured || t.is_featured === 1);
+
+    const cntEl = document.getElementById('adminTourCount');
+    if (cntEl) cntEl.textContent = `${list.length} / ${adminToursData.length} Packages`;
+
+    if (!list.length) {
+      el.innerHTML = '<div style="padding:24px;color:var(--text-muted);">No matching tour packages found.</div>';
       return;
     }
-    el.innerHTML = adminToursData.map(t => `
-      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
-        ${t.image_url ? `<img src="${safeUrl(t.image_url)}" alt="${esc(t.title)}" style="width:100%;height:150px;object-fit:cover;">` : ''}
+    el.innerHTML = list.map(t => {
+      const origP = Number(t.originalPriceINR || t.starting_price_inr || 0);
+      const sellP = Number(t.sellingPriceINR || t.priceINR || t.discountedRateINR || origP);
+      const discP = origP > sellP && origP > 0 ? Math.round(((origP - sellP) / origP) * 100) : 0;
+      const isAct = t.isActive !== false && t.is_active !== 0;
+      const isFeat = Boolean(t.isFeatured || t.is_featured === 1);
+      return `
+      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid ${isAct ? '#E2E8F0' : '#FCA5A5'};opacity:${isAct ? '1' : '0.78'};border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
+        ${t.image_url ? `<img src="${safeUrl(t.image_url, '/images/hero-himalaya.jpg')}" alt="${esc(t.title)}" style="width:100%;height:140px;object-fit:cover;">` : ''}
         <div style="padding:14px;flex:1;display:flex;flex-direction:column;">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#2563EB;font-weight:700;">
-            <span>${esc(t.category || 'Tour')} · ${esc(t.duration || '')}</span>
-            <span>${esc(t.badge || '')}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;gap:6px;flex-wrap:wrap;">
+            <span style="color:#2563EB;font-weight:700;">${esc(t.category || 'Tour')} · ${esc(t.duration || '')}</span>
+            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${isAct ? '#DCFCE7' : '#FEE2E2'};color:${isAct ? '#166534' : '#991B1B'};">${isAct ? 'Active' : 'Inactive'}</span>
           </div>
-          <div style="font-size:17px;font-weight:700;color:#0F172A;margin:4px 0;">${esc(t.title)}</div>
+          <div style="font-size:16.5px;font-weight:700;color:#0F172A;margin:4px 0;">${isFeat ? '★ ' : ''}${esc(t.title)}</div>
           <div style="font-size:12.5px;color:var(--text-muted);">${esc(t.destination)} ${t.startDate ? `· ${esc(t.startDate)} to ${esc(t.endDate || '')}` : ''}</div>
-          ${t.overview ? `<div style="font-size:12px;color:#64748B;margin-top:6px;line-height:1.45;">${esc(t.overview)}</div>` : ''}
+          ${t.overview ? `<div style="font-size:12px;color:#64748B;margin-top:6px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(t.overview)}</div>` : ''}
           <div style="margin-top:8px;font-size:14.5px;color:#0F172A;">
-            <strong>₹${Number(t.discountedRateINR || t.starting_price_inr || 0).toLocaleString('en-IN')}</strong> <span style="font-size:12px;color:#64748B;">/ person</span>
-            ${t.discountPercent > 0 ? `<small style="color:#64748B;text-decoration:line-through;margin-left:6px;">₹${Number(t.starting_price_inr).toLocaleString('en-IN')}</small>` : ''}
+            <strong>₹${sellP.toLocaleString('en-IN')}</strong> <span style="font-size:11.5px;color:#64748B;">/ person</span>
+            <small style="color:#64748B;text-decoration:line-through;margin-left:6px;">₹${origP.toLocaleString('en-IN')}</small>
+            ${discP > 0 ? `<span style="margin-left:6px;font-size:11px;font-weight:700;color:#C2410C;">${discP}% OFF</span>` : ''}
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding-top:12px;">
-            <button type="button" onclick="openEditTourModal('${esc(t.id)}')" style="padding:8px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;cursor:pointer;">Edit Tour</button>
-            <button type="button" onclick="removeAdminTour('${esc(t.id)}')" style="padding:8px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;cursor:pointer;">Remove</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto;padding-top:12px;">
+            <button type="button" onclick="openEditTourModal('${esc(t.id)}')" style="padding:7px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:12px;cursor:pointer;">Edit</button>
+            <button type="button" onclick="toggleAdminTourFlag('${esc(t.id)}', 'isFeatured', ${!isFeat})" style="padding:7px;border-radius:6px;border:1px solid #FDE68A;background:${isFeat ? '#FEF3C7' : '#FFFBEB'};color:#92400E;font-weight:700;font-size:12px;cursor:pointer;">${isFeat ? '★ Featured' : '☆ Feature'}</button>
+            <button type="button" onclick="toggleAdminTourFlag('${esc(t.id)}', 'isActive', ${!isAct})" style="padding:7px;border-radius:6px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-weight:700;font-size:12px;cursor:pointer;">${isAct ? 'Deactivate' : 'Activate'}</button>
+            <button type="button" onclick="removeAdminTour('${esc(t.id)}', '${esc(t.title).replace(/'/g, "\\'")}')" style="padding:7px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;font-size:12px;cursor:pointer;">Delete</button>
           </div>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
 
   function openEditTourModal(id) {
@@ -3959,24 +4160,48 @@
     document.getElementById('editTourId').value = tour.id;
     document.getElementById('editTourTitle').value = tour.title || '';
     document.getElementById('editTourDest').value = tour.destination || '';
-    document.getElementById('editTourRate').value = Number(tour.starting_price_inr || 0);
+    document.getElementById('editTourRate').value = Number(tour.originalPriceINR || tour.starting_price_inr || 0);
+    document.getElementById('editTourSellingRate').value = Number(tour.sellingPriceINR || tour.priceINR || tour.discountedRateINR || tour.starting_price_inr || 0);
     document.getElementById('editTourDisc').value = Number(tour.discountPercent || tour.discount_percent || 0);
-    document.getElementById('editTourCat').value = tour.category || 'Heritage';
-    document.getElementById('editTourNights').value = Number(tour.nights || 5);
+    document.getElementById('editTourCat').value = tour.category || 'Tour Circuit';
+    document.getElementById('editTourDuration').value = tour.duration || `${Number(tour.days || 5)} Days`;
+    document.getElementById('editTourNights').value = Number(tour.nights || 4);
+    document.getElementById('editTourActive').checked = tour.isActive !== false && tour.is_active !== 0;
+    document.getElementById('editTourFeatured').checked = Boolean(tour.isFeatured || tour.is_featured === 1);
     document.getElementById('editTourStart').value = tour.startDate || tour.start_date || '';
     document.getElementById('editTourEnd').value = tour.endDate || tour.end_date || '';
     const imgUrl = tour.image_url || '/images/circuit-rajasthan.jpg';
     document.getElementById('editTourPhotoUrl').value = imgUrl;
     document.getElementById('editTourPreviewImg').src = safeUrl(imgUrl, '/images/circuit-rajasthan.jpg');
     document.getElementById('editTourBadge').value = tour.badge || '';
-    document.getElementById('editTourOverview').value = tour.overview || '';
+    document.getElementById('editTourOverview').value = tour.description || tour.overview || '';
     const hl = Array.isArray(tour.highlights) ? tour.highlights : [];
-    const inc = Array.isArray(tour.inclusions) ? tour.inclusions : [];
-    document.getElementById('editTourHighlights').value = hl.join(', ');
+    const inc = Array.isArray(tour.verifiedFacilities) ? tour.verifiedFacilities : (Array.isArray(tour.inclusions) ? tour.inclusions : []);
+    document.getElementById('editTourHighlights').value = hl.join('; ');
     document.getElementById('editTourInclusions').value = inc.join(', ');
     const fEl = document.getElementById('editTourPhotoFile');
     if (fEl) fEl.value = '';
     document.getElementById('editTourModal').classList.add('active');
+  }
+
+  async function toggleAdminTourFlag(id, key, val) {
+    try {
+      const payload = {};
+      payload[key] = Boolean(val);
+      const res = await fetch(`/api/admin/tours/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || 'Could not update package status');
+        return;
+      }
+      await loadAllAdminData();
+    } catch (e) {
+      alert('Error: ' + e.message);
+    }
   }
 
   async function submitEditTour(e) {
@@ -3991,10 +4216,14 @@
         body: JSON.stringify({
           title: document.getElementById('editTourTitle').value.trim(),
           destination: document.getElementById('editTourDest').value.trim(),
-          rateINR: document.getElementById('editTourRate').value,
+          originalPriceINR: document.getElementById('editTourRate').value,
+          sellingPriceINR: document.getElementById('editTourSellingRate').value,
           discountPercent: document.getElementById('editTourDisc').value,
           category: document.getElementById('editTourCat').value,
+          duration: document.getElementById('editTourDuration').value.trim(),
           nights: document.getElementById('editTourNights').value,
+          isActive: document.getElementById('editTourActive').checked,
+          isFeatured: document.getElementById('editTourFeatured').checked,
           startDate: document.getElementById('editTourStart').value,
           endDate: document.getElementById('editTourEnd').value,
           imageUrl: document.getElementById('editTourPhotoUrl').value.trim(),
@@ -4021,12 +4250,16 @@
         title: document.getElementById('adTourTitle').value.trim(),
         destination: document.getElementById('adTourDest').value.trim(),
         category: document.getElementById('adTourCat').value,
-        rateINR: document.getElementById('adTourRate').value,
+        originalPriceINR: document.getElementById('adTourRate').value,
+        sellingPriceINR: document.getElementById('adTourSellingRate').value || undefined,
         discountPercent: document.getElementById('adTourDisc').value,
+        duration: document.getElementById('adTourDuration').value.trim(),
         nights: document.getElementById('adTourNights').value,
+        isActive: document.getElementById('adTourActive').checked,
+        isFeatured: document.getElementById('adTourFeatured').checked,
         startDate: document.getElementById('adTourStart').value,
         endDate: document.getElementById('adTourEnd').value,
-        imageUrl: document.getElementById('adTourPhotoUrl').value.trim() || '/images/circuit-rajasthan.jpg',
+        imageUrl: document.getElementById('adTourPhotoUrl').value.trim() || '/images/hero-himalaya.jpg',
         highlights: document.getElementById('adTourHighlights').value,
         inclusions: document.getElementById('adTourInclusions').value,
         overview: document.getElementById('adTourOverview').value.trim()
@@ -4936,9 +5169,14 @@
       });
   }
 
-  async function removeAdminTour(id) {
+  async function removeAdminTour(id, title) {
+    if (!confirm(`Are you sure you want to permanently delete "${title || id}"?`)) return;
     const res = await fetch(`/api/admin/tours/${encodeURIComponent(id)}`, { method: 'DELETE', headers: getAdminHeaders() });
     if (res.ok) await loadAllAdminData();
+    else {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not delete package');
+    }
   }
 
   function renderAdminVacCatalog() {
@@ -4962,7 +5200,10 @@
             ₹${Number(v.pricePerPersonINR).toLocaleString('en-IN')}/person
             ${v.discountPercent > 0 ? `<small style="color:#64748B;text-decoration:line-through;margin-left:6px;">₹${Number(v.baseRatePerPersonINR).toLocaleString('en-IN')}</small>` : ''}
           </div>
-          <button type="button" onclick="removeAdminVacPkg('${esc(v.id)}')" style="margin-top:10px;width:100%;padding:8px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;cursor:pointer;">Remove Package</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+            <button type="button" onclick="openEditVacModal('${esc(v.id)}')" style="padding:8px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;cursor:pointer;">Edit</button>
+            <button type="button" onclick="removeAdminVacPkg('${esc(v.id)}')" style="padding:8px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;cursor:pointer;">Remove</button>
+          </div>
         </div>
       </div>`).join('');
   }
@@ -4991,7 +5232,64 @@
     await loadAllAdminData();
   }
 
+  function openEditVacModal(id) {
+    const pkg = (adminVacPackagesData || []).find(v => v.id === id);
+    if (!pkg) { alert('Vacation package not found'); return; }
+    document.getElementById('editVacId').value = pkg.id;
+    document.getElementById('editVacTitle').value = pkg.title || '';
+    document.getElementById('editVacDest').value = pkg.destination || '';
+    document.getElementById('editVacRate').value = Number(pkg.baseRatePerPersonINR || pkg.pricePerPersonINR || 15000);
+    document.getElementById('editVacDisc').value = Number(pkg.discountPercent || 0);
+    document.getElementById('editVacCat').value = pkg.category || 'Beach';
+    document.getElementById('editVacNights').value = Number(pkg.nights || 4);
+    document.getElementById('editVacStart').value = pkg.startDate || '';
+    document.getElementById('editVacEnd').value = pkg.endDate || '';
+    const imgUrl = pkg.image || '/images/circuit-goa.jpg';
+    document.getElementById('editVacPhotoUrl').value = imgUrl;
+    document.getElementById('editVacPreviewImg').src = safeUrl(imgUrl, '/images/circuit-goa.jpg');
+    document.getElementById('editVacOverview').value = pkg.overview || '';
+    document.getElementById('editVacInclusions').value = (Array.isArray(pkg.inclusions) ? pkg.inclusions : []).join(', ');
+    document.getElementById('editVacHighlights').value = (Array.isArray(pkg.highlights) ? pkg.highlights : []).join(', ');
+    const fEl = document.getElementById('editVacPhotoFile');
+    if (fEl) fEl.value = '';
+    document.getElementById('editVacModal').classList.add('active');
+  }
+
+  async function submitEditVacPkg(e) {
+    e.preventDefault();
+    const id = document.getElementById('editVacId').value;
+    const btn = document.getElementById('btnSaveEditVac');
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      const res = await fetch(`/api/admin/vacation-packages/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          title: document.getElementById('editVacTitle').value.trim(),
+          destination: document.getElementById('editVacDest').value.trim(),
+          pricePerPersonINR: document.getElementById('editVacRate').value,
+          discountPercent: document.getElementById('editVacDisc').value,
+          category: document.getElementById('editVacCat').value,
+          nights: document.getElementById('editVacNights').value,
+          startDate: document.getElementById('editVacStart').value,
+          endDate: document.getElementById('editVacEnd').value,
+          imageUrl: document.getElementById('editVacPhotoUrl').value.trim(),
+          overview: document.getElementById('editVacOverview').value.trim(),
+          inclusions: document.getElementById('editVacInclusions').value,
+          highlights: document.getElementById('editVacHighlights').value
+        })
+      });
+      const d = await res.json();
+      if (!res.ok) { alert(d.error || 'Could not update vacation package'); return; }
+      closeModal('editVacModal');
+      await loadAllAdminData();
+    } finally {
+      btn.disabled = false; btn.textContent = 'Save Vacation Changes';
+    }
+  }
+
   async function removeAdminVacPkg(id) {
+    if (!confirm('Are you sure you want to remove this vacation package?')) return;
     const res = await fetch(`/api/admin/vacation-packages/${encodeURIComponent(id)}`, { method: 'DELETE', headers: getAdminHeaders() });
     if (res.ok) await loadAllAdminData();
   }
@@ -4999,12 +5297,112 @@
   function switchCabSettingsSub(sub) {
     const drvEl = document.getElementById('cabSettingsSubDrivers');
     const rateEl = document.getElementById('cabSettingsSubRate');
+    const mktEl = document.getElementById('cabSettingsSubMarketplace');
     const b1 = document.getElementById('cabSetBtnDrivers');
     const b2 = document.getElementById('cabSetBtnRate');
+    const b3 = document.getElementById('cabSetBtnMarketplace');
     if (drvEl) drvEl.style.display = sub === 'drivers' ? 'block' : 'none';
     if (rateEl) rateEl.style.display = sub === 'rate' ? 'block' : 'none';
+    if (mktEl) mktEl.style.display = sub === 'marketplace' ? 'block' : 'none';
     if (b1) b1.classList.toggle('active', sub === 'drivers');
     if (b2) b2.classList.toggle('active', sub === 'rate');
+    if (b3) b3.classList.toggle('active', sub === 'marketplace');
+    if (sub === 'marketplace') loadAdminCabMarketplace();
+  }
+
+  async function loadAdminCabMarketplace() {
+    const bodyEl = document.getElementById('adminCabMarketplaceBody');
+    if (!bodyEl) return;
+    const qs = new URLSearchParams({
+      bookingId: document.getElementById('mktFilterBookingId')?.value || '',
+      location: document.getElementById('mktFilterLocation')?.value || '',
+      date: document.getElementById('mktFilterDate')?.value || '',
+      paymentStatus: document.getElementById('mktFilterPayStatus')?.value || '',
+      status: document.getElementById('mktFilterStatus')?.value || ''
+    });
+    const res = await fetch('/api/admin/cab-marketplace/overview?' + qs.toString(), { headers: getAdminHeaders() });
+    const d = await res.json();
+    if (!res.ok) { bodyEl.innerHTML = `<div style="color:#b91c1c;">${esc(d.error || 'Could not load marketplace')}</div>`; return; }
+
+    if (d.config) {
+      if (document.getElementById('mktDepositPct')) document.getElementById('mktDepositPct').value = d.config.depositPercent ?? 30;
+      if (document.getElementById('mktServiceFeePct')) document.getElementById('mktServiceFeePct').value = d.config.serviceFeePercent ?? 0;
+      if (document.getElementById('mktLeadMins')) document.getElementById('mktLeadMins').value = d.config.minLeadTimeMinutes ?? 0;
+      if (document.getElementById('mktExpMins')) document.getElementById('mktExpMins').value = d.config.negotiationExpiryMinutes ?? 30;
+      if (document.getElementById('mktCancelPolicy')) document.getElementById('mktCancelPolicy').value = d.config.cancellationPolicy || '';
+    }
+
+    const ridesHtml = (d.rides || []).map(r => `
+      <div style="border:1px solid #E2E8F0;border-radius:10px;padding:12px;margin-bottom:8px;font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <strong>${esc(r.rideReference)} · ${esc(r.marketplaceStatus)} · Pay: ${esc(r.paymentStatus)}</strong>
+          <strong>Agreed: ₹${Number(r.agreedFareINR || r.estimatedFareINR || 0).toLocaleString('en-IN')} (30%: ₹${Number(r.depositAmountINR || 0).toLocaleString('en-IN')})</strong>
+        </div>
+        <div style="color:#475569;margin:4px 0;">${esc(r.pickupAddress)} &rarr; ${esc(r.destinationAddress)} · Schedule: ${r.pickupDate ? esc(r.pickupDate + ' ' + (r.pickupTime || '')) : 'Immediate'} · Reconfirm: <strong>${esc(r.reconfirmationStatus || 'not_required')}</strong></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <a href="/api/cab/rides/${encodeURIComponent(r.id)}/receipt.pdf" target="_blank" style="padding:5px 10px;border-radius:6px;background:#EFF6FF;color:#1D4ED8;font-weight:700;text-decoration:none;font-size:11.5px;">PDF Receipt</a>
+          ${r.paymentStatus === 'paid' || r.paymentStatus === 'refund_pending' ? `<button type="button" onclick="adminProcessCabRefund('${esc(r.id)}')" style="padding:5px 10px;border-radius:6px;border:none;background:#FEF2F2;color:#B91C1C;font-weight:700;cursor:pointer;font-size:11.5px;">Approve Refund</button>` : ''}
+        </div>
+      </div>
+    `).join('') || '<div style="color:#64748B;">No matching cab marketplace rides.</div>';
+
+    const negsHtml = (d.activeNegotiations || []).map(n => `<div style="font-size:12px;padding:6px 0;border-bottom:1px dashed #E2E8F0;"><strong>${esc(n.ride_reference)}</strong> · ${esc(n.business_name)} quoted <strong>₹${Number(n.offered_price_inr).toLocaleString('en-IN')}</strong> (${esc(n.status)}, last: ${esc(n.last_actor)})</div>`).join('') || '<div style="color:#64748B;font-size:12px;">No active negotiations.</div>';
+
+    const vendorsHtml = (d.vendors || []).map(v => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #E2E8F0;font-size:12.5px;flex-wrap:wrap;gap:8px;">
+        <div><strong>${esc(v.business_name)}</strong> (${esc(v.vehicle_type || 'Cab')} ${esc(v.vehicle_number || '')}) · Status: <strong>${esc(v.status)}</strong> · Verified: <strong>${v.vehicle_verified ? 'Yes' : 'Pending'}</strong></div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" onclick="adminManageCabVendor('${esc(v.id)}', 'active', true)" style="padding:4px 9px;border-radius:6px;border:none;background:#ECFDF5;color:#047857;font-weight:700;cursor:pointer;font-size:11.5px;">Approve &amp; Verify</button>
+          <button type="button" onclick="adminManageCabVendor('${esc(v.id)}', 'suspended', false)" style="padding:4px 9px;border-radius:6px;border:none;background:#FEF2F2;color:#B91C1C;font-weight:700;cursor:pointer;font-size:11.5px;">Suspend</button>
+        </div>
+      </div>
+    `).join('');
+
+    bodyEl.innerHTML = `<h4 style="margin:8px 0;color:#0F172A;">Active Negotiations (${(d.activeNegotiations || []).length})</h4><div style="margin-bottom:14px;">${negsHtml}</div><h4 style="margin:8px 0;color:#0F172A;">Rides &amp; Advance Bookings (${(d.rides || []).length})</h4><div style="margin-bottom:14px;">${ridesHtml}</div><h4 style="margin:8px 0;color:#0F172A;">Cab Vendors (${(d.vendors || []).length})</h4><div>${vendorsHtml}</div>`;
+  }
+
+  async function saveAdminMarketplaceSettings() {
+    const res = await fetch('/api/admin/cab-marketplace/settings', {
+      method: 'POST',
+      headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        cab_deposit_percent: Number(document.getElementById('mktDepositPct').value || 30),
+        cab_service_fee_percent: Number(document.getElementById('mktServiceFeePct').value || 0),
+        cab_min_lead_time_minutes: Number(document.getElementById('mktLeadMins').value || 0),
+        cab_negotiation_expiry_minutes: Number(document.getElementById('mktExpMins').value || 30),
+        cab_cancellation_policy: document.getElementById('mktCancelPolicy').value.trim()
+      })
+    });
+    const msgEl = document.getElementById('mktSettingsMsg');
+    if (res.ok) { if (msgEl) msgEl.textContent = 'Marketplace settings saved!'; }
+    else { const d = await res.json(); if (msgEl) msgEl.textContent = d.error || 'Failed to save'; }
+  }
+
+  async function triggerAdmin24hReminders() {
+    const res = await fetch('/api/admin/cab-marketplace/process-24h-reminders', { method: 'POST', headers: getAdminHeaders() });
+    const d = await res.json();
+    alert(res.ok ? `Processed 24h reminders: ${d.remindedCount || 0} booking(s) reminded.` : (d.error || 'Failed'));
+    loadAdminCabMarketplace();
+  }
+
+  async function adminManageCabVendor(vendorId, status, vehicleVerified) {
+    const res = await fetch('/api/admin/cab-marketplace/vendors/' + encodeURIComponent(vendorId), {
+      method: 'POST',
+      headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ status, verificationStatus: status === 'active' ? 'verified' : 'rejected', vehicleVerified })
+    });
+    if (res.ok) loadAdminCabMarketplace();
+  }
+
+  async function adminProcessCabRefund(rideId) {
+    const note = window.prompt('Refund approval note:', 'Approved by Admin');
+    if (note === null) return;
+    const res = await fetch('/api/admin/cab-marketplace/rides/' + encodeURIComponent(rideId) + '/refund', {
+      method: 'POST',
+      headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ refundStatus: 'refunded', notes: note })
+    });
+    if (res.ok) loadAdminCabMarketplace();
   }
 
   function renderAdminCabSettings() {

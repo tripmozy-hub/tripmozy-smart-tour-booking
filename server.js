@@ -155,7 +155,7 @@ if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
     } catch (err) {
       console.error('[TripMozy Cron Error]', err.message);
     }
-  }, 60 * 1000);
+  }, 60 * 1000).unref();
 }
 
 // Path to static assets directory
@@ -547,6 +547,11 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
 
   if (pathname === '/vacation-escape' || pathname === '/vacation-escape.html') {
     sendHtml(path.join(__dirname, 'public', 'vacation-escape.html'));
+    return;
+  }
+
+  if (pathname === '/tour-package' || pathname.match(/^\/tours\/[^/]+$/)) {
+    sendHtml(path.join(__dirname, 'public', 'tour-package.html'));
     return;
   }
 
@@ -4265,11 +4270,53 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
-  // GET /api/featured-tours or /api/admin/featured-tours or /api/tours or /api/admin/tours
-  if ((pathname === '/api/featured-tours' || pathname === '/api/admin/featured-tours' || pathname === '/api/tours' || pathname === '/api/admin/tours') && method === 'GET') {
+  // GET /api/featured-tours or /api/tours (Public Tour Discovery with Filters & Sorting)
+  if ((pathname === '/api/featured-tours' || pathname === '/api/tours') && method === 'GET') {
     try {
-      const tours = adminService.getFeaturedTours();
-      sendJson(200, { success: true, tours, featuredTours: tours });
+      const tours = adminService.getFeaturedTours({
+        q: reqUrl.searchParams.get('q') || reqUrl.searchParams.get('search') || '',
+        destination: reqUrl.searchParams.get('destination') || '',
+        category: reqUrl.searchParams.get('category') || '',
+        minPrice: reqUrl.searchParams.get('minPrice') || null,
+        maxPrice: reqUrl.searchParams.get('maxPrice') || null,
+        minDays: reqUrl.searchParams.get('minDays') || null,
+        maxDays: reqUrl.searchParams.get('maxDays') || null,
+        duration: reqUrl.searchParams.get('duration') || '',
+        sort: reqUrl.searchParams.get('sort') || 'featured',
+        featuredOnly: reqUrl.searchParams.get('featuredOnly') === '1',
+        includeInactive: false
+      });
+      const destinations = Array.from(new Set(tours.map(t => t.destination).filter(Boolean))).sort();
+      sendJson(200, { success: true, total: tours.length, destinations, tours, featuredTours: tours });
+    } catch (e) {
+      sendJson(400, { error: e.message });
+    }
+    return;
+  }
+
+  // GET /api/tours/:id or /api/featured-tours/:id (Single Tour Package Details)
+  if ((pathname.match(/^\/api\/tours\/[^/]+$/) || pathname.match(/^\/api\/featured-tours\/[^/]+$/)) && method === 'GET') {
+    const id = pathname.split('/')[3];
+    try {
+      const tour = adminService.getTourById(id, { includeInactive: false });
+      if (!tour) return sendJson(404, { error: 'Tour package not found' });
+      sendJson(200, { success: true, tour });
+    } catch (e) {
+      sendJson(400, { error: e.message });
+    }
+    return;
+  }
+
+  // GET /api/admin/featured-tours or /api/admin/tours (Admin-only, includes inactive packages)
+  if ((pathname === '/api/admin/featured-tours' || pathname === '/api/admin/tours') && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const tours = adminService.getFeaturedTours({
+        q: reqUrl.searchParams.get('q') || '',
+        includeInactive: true
+      });
+      sendJson(200, { success: true, total: tours.length, tours, featuredTours: tours });
     } catch (e) {
       sendJson(400, { error: e.message });
     }
@@ -4345,6 +4392,22 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         sendJson(201, { success: true, package: pkg });
       } catch (e) {
         sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname.match(/^\/api\/admin\/vacation-packages\/[^/]+$/) && (method === 'PUT' || method === 'PATCH')) {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    const id = pathname.split('/')[4];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const pkg = vacationService.updatePackage({ ...(body || {}), id, actorContext: adminCtx });
+        sendJson(200, { success: true, package: pkg });
+      } catch (e) {
+        sendJson(e.message === 'Vacation package not found' ? 404 : 400, { error: e.message });
       }
     });
     return;

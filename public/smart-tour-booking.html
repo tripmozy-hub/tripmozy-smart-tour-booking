@@ -248,14 +248,32 @@
 
     .curated-grid {
       display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(278px, 310px);
+      grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
       gap: 18px;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scrollbar-width: thin;
-      scrollbar-color: var(--hairline-strong) transparent;
       padding-bottom: 10px;
+    }
+    .pkg-toolbar {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+      background: var(--bg-surface);
+      padding: 12px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+    }
+    .pkg-toolbar input, .pkg-toolbar select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--hairline-strong);
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 13px;
+      background: #fff;
+      color: var(--ink);
+    }
+    @media (max-width: 900px) {
+      .pkg-toolbar { grid-template-columns: 1fr 1fr; }
     }
     .curated-grid::-webkit-scrollbar { height: 5px; }
     .curated-grid::-webkit-scrollbar-thumb { background: var(--hairline-strong); border-radius: 2px; }
@@ -1113,7 +1131,8 @@
 
       .studio-header, .rail-section, .studio-workspace { padding-left: 16px; padding-right: 16px; }
       .studio-header { padding-top: 24px; padding-bottom: 22px; }
-      .curated-grid { grid-auto-columns: 82%; }
+      .curated-grid { grid-template-columns: 1fr; }
+      .pkg-toolbar { grid-template-columns: 1fr; }
       .form-card { padding: 24px 16px; }
       .form-control, input, select { font-size: 16px !important; }
       .facilities-grid { grid-template-columns: 1fr; }
@@ -1173,26 +1192,47 @@
     </div>
   </section>
 
-  <!-- Signature Circuits Rail -->
-  <section class="rail-section">
+  <!-- Curated Tour Packages Discovery Catalog -->
+  <section class="rail-section" id="featured-circuits">
     <div class="rail-inner">
       <div class="rail-top">
         <div>
-          <h2 class="rail-title">Signature Starting Circuits</h2>
-          <p class="rail-sub">Inspect full highlights and pre-fill your commissioning dossier in one click.</p>
+          <h2 class="rail-title">Explore All Tour Packages</h2>
+          <p class="rail-sub">Browse verified India &amp; International packages by destination, budget, and duration.</p>
         </div>
         <div class="rail-controls">
-          <button type="button" class="rail-arrow" onclick="scrollRail(-320)" aria-label="Scroll left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-          </button>
-          <button type="button" class="rail-arrow" onclick="scrollRail(320)" aria-label="Scroll right">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-          </button>
+          <span id="pkgCountBadge" style="font-size:12px;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);padding:6px 12px;border-radius:999px;border:1px solid rgba(158,107,48,0.25);">Loading packages...</span>
         </div>
       </div>
 
+      <div class="pkg-toolbar" role="search" aria-label="Filter Tour Packages">
+        <input type="search" id="pkgSearchInput" placeholder="Search destination or package name..." oninput="renderFeaturedCircuits()">
+        <select id="pkgDestFilter" onchange="renderFeaturedCircuits()" aria-label="Filter by destination">
+          <option value="all">All Destinations</option>
+        </select>
+        <select id="pkgBudgetFilter" onchange="renderFeaturedCircuits()" aria-label="Filter by budget">
+          <option value="all">All Budgets</option>
+          <option value="0-10000">Under &#8377;10,000</option>
+          <option value="10000-25000">&#8377;10,000 – &#8377;25,000</option>
+          <option value="25000-50000">&#8377;25,000 – &#8377;50,000</option>
+          <option value="50000-9999999">Above &#8377;50,000</option>
+        </select>
+        <select id="pkgDurationFilter" onchange="renderFeaturedCircuits()" aria-label="Filter by duration">
+          <option value="all">All Durations</option>
+          <option value="short">Short (2–4 Days)</option>
+          <option value="medium">Standard (5–8 Days)</option>
+          <option value="long">Grand (9+ Days)</option>
+        </select>
+        <select id="pkgSortSelect" onchange="renderFeaturedCircuits()" aria-label="Sort tour packages">
+          <option value="featured">Sort: Featured First</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="duration_asc">Duration: Shortest</option>
+        </select>
+      </div>
+
       <div class="curated-grid" id="featuredCircuitsGrid">
-        <!-- Dynamically loaded from /api/featured-tours -->
+        <!-- Dynamically loaded from /api/tours -->
       </div>
     </div>
   </section>
@@ -2029,36 +2069,100 @@
       const initialSig = getToursRenderSignature(loadedFeaturedTours);
 
       try {
-        const res = await fetch('/api/featured-tours');
+        const res = await fetch('/api/tours');
         if (res.ok) {
           const data = await res.json();
-          if (data && data.featuredTours && data.featuredTours.length > 0) {
-            const nextSig = getToursRenderSignature(data.featuredTours);
-            loadedFeaturedTours = data.featuredTours;
-            if (nextSig !== initialSig) {
-              renderFeaturedCircuits();
+          const list = (data && (data.tours || data.featuredTours)) || [];
+          if (list.length > 0) {
+            loadedFeaturedTours = list;
+            const destSel = document.getElementById('pkgDestFilter');
+            if (destSel) {
+              const dests = Array.from(new Set(list.map(t => t.destination).filter(Boolean))).sort();
+              destSel.innerHTML = '<option value="all">All Destinations (' + dests.length + ')</option>' +
+                dests.map(d => `<option value="${d.replace(/"/g, '&quot;')}">${d}</option>`).join('');
             }
+            renderFeaturedCircuits();
           }
         }
       } catch (_) {}
+    }
+
+    function getFilteredSortedTours() {
+      const q = (document.getElementById('pkgSearchInput')?.value || '').trim().toLowerCase();
+      const dest = (document.getElementById('pkgDestFilter')?.value || 'all').toLowerCase();
+      const budget = document.getElementById('pkgBudgetFilter')?.value || 'all';
+      const dur = document.getElementById('pkgDurationFilter')?.value || 'all';
+      const sort = document.getElementById('pkgSortSelect')?.value || 'featured';
+
+      let list = (loadedFeaturedTours || []).map((t, rawIdx) => ({ t, rawIdx }));
+      if (q) {
+        list = list.filter(({ t }) =>
+          String(t.title || '').toLowerCase().includes(q) ||
+          String(t.destination || '').toLowerCase().includes(q) ||
+          String(t.description || t.overview || '').toLowerCase().includes(q)
+        );
+      }
+      if (dest && dest !== 'all') {
+        list = list.filter(({ t }) => String(t.destination || '').toLowerCase() === dest);
+      }
+      if (budget && budget !== 'all') {
+        const [minB, maxB] = budget.split('-').map(Number);
+        list = list.filter(({ t }) => {
+          const p = Number(t.sellingPriceINR || t.priceINR || t.discountedRateINR || t.starting_price_inr || 0);
+          return p >= minB && p <= maxB;
+        });
+      }
+      if (dur && dur !== 'all') {
+        list = list.filter(({ t }) => {
+          const d = Number(t.days || ((Number(t.nights || 4)) + 1));
+          if (dur === 'short') return d >= 1 && d <= 4;
+          if (dur === 'medium') return d >= 5 && d <= 8;
+          if (dur === 'long') return d >= 9;
+          return true;
+        });
+      }
+      if (sort === 'price_asc') {
+        list.sort((a, b) => Number(a.t.sellingPriceINR || a.t.priceINR || a.t.starting_price_inr || 0) - Number(b.t.sellingPriceINR || b.t.priceINR || b.t.starting_price_inr || 0));
+      } else if (sort === 'price_desc') {
+        list.sort((a, b) => Number(b.t.sellingPriceINR || b.t.priceINR || b.t.starting_price_inr || 0) - Number(a.t.sellingPriceINR || a.t.priceINR || a.t.starting_price_inr || 0));
+      } else if (sort === 'duration_asc') {
+        list.sort((a, b) => Number(a.t.days || 5) - Number(b.t.days || 5));
+      }
+      return list;
     }
 
     function renderFeaturedCircuits() {
       const container = document.getElementById('featuredCircuitsGrid');
       if (!container) return;
 
-      container.innerHTML = loadedFeaturedTours.map((t, idx) => {
-        const price = t.starting_price_inr || 25000;
-        const advance = Math.round(price * 0.3);
-        const duration = t.duration || `${(t.nights || 4) + 1} Days / ${t.nights || 4} Nights`;
+      const filtered = getFilteredSortedTours();
+      const countBadge = document.getElementById('pkgCountBadge');
+      if (countBadge) {
+        countBadge.textContent = `Showing ${filtered.length} of ${(loadedFeaturedTours || []).length} Packages`;
+      }
+
+      if (!filtered.length) {
+        container.innerHTML = '<div style="grid-column:1/-1;background:#fff;border:1px dashed var(--hairline-strong);border-radius:8px;padding:32px;text-align:center;color:var(--ink-muted);">No tour packages matched your search or filters. Try clearing filters above.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(({ t, rawIdx: idx }) => {
+        const origPrice = Number(t.originalPriceINR || t.starting_price_inr || 0);
+        const sellingPrice = Number(t.sellingPriceINR || t.priceINR || t.discountedRateINR || origPrice);
+        const discPct = origPrice > sellingPrice && origPrice > 0 ? Math.round(((origPrice - sellingPrice) / origPrice) * 100) : 0;
+        const advance = Math.round(sellingPrice * 0.3);
+        const duration = t.duration || `${Number(t.days || ((t.nights || 4) + 1))} Days`;
         const imgSrc = resolveTourImage(t);
+        const detailHref = `/tour-package?id=${encodeURIComponent(t.id)}${IS_PWA_MODE ? '&pwa=1' : ''}`;
+        const descText = (t.description || t.overview || '').trim();
+        const badgeText = discPct > 0 ? `${discPct}% OFF` : (t.badge || t.category || '');
 
         return `
           <div class="tour-card" onclick="openTourDetailModal(${idx})">
             <div class="tour-card-img-wrap">
               <img class="tour-card-img" src="${imgSrc}" alt="${t.title}" onerror="this.src='/images/circuit-kashmir.jpg'">
               <span class="tour-card-pill">${duration}</span>
-              ${t.badge ? `<span class="tour-card-badge">${t.badge}</span>` : ''}
+              ${badgeText ? `<span class="tour-card-badge">${badgeText}</span>` : ''}
             </div>
             <div class="tour-card-body">
               <div class="tour-card-dest-row">
@@ -2067,22 +2171,22 @@
               </div>
               <div class="tour-card-title">${t.title}</div>
               <div class="tour-card-features">
-                ${t.overview || 'Handcrafted itinerary curated by verified tour operators.'}
+                ${descText ? descText : 'Verified regional tour package. Click View Details or send an enquiry for operator quotes.'}
               </div>
               <div class="tour-card-foot" onclick="event.stopPropagation()">
                 <div class="tour-card-pricing-row">
                   <div>
-                    <div class="tour-card-price-label">Per Person</div>
-                    <div class="tour-card-price">&#8377;${price.toLocaleString('en-IN')}</div>
+                    <div class="tour-card-price-label">Original <del style="color:var(--ink-muted);">&#8377;${origPrice.toLocaleString('en-IN')}</del> · ${discPct > 0 ? `<span style="color:#C2410C;font-weight:700;">${discPct}% OFF</span>` : 'Selling'}</div>
+                    <div class="tour-card-price">&#8377;${sellingPrice.toLocaleString('en-IN')} <span style="font-size:11px;font-weight:500;color:var(--ink-muted);">/ person</span></div>
                   </div>
                   <div class="tour-card-adv">30% Adv: &#8377;${advance.toLocaleString('en-IN')}</div>
                 </div>
                 <div class="tour-card-actions">
-                  <button type="button" class="tour-card-btn-secondary" onclick="openTourDetailModal(${idx})">
-                    Inspect Circuit
-                  </button>
-                  <button type="button" class="tour-card-btn" onclick="selectPresetJourney('${t.destination.replace(/'/g, "\\'")}', ${t.nights || 5}, ${price}, ['wifi', 'parking', 'breakfast'], 'resort')">
-                    Select Tour
+                  <a class="tour-card-btn-secondary" style="text-decoration:none;text-align:center;" href="${detailHref}">
+                    View Details
+                  </a>
+                  <button type="button" class="tour-card-btn" onclick="selectPresetJourney('${t.destination.replace(/'/g, "\\'")}', ${t.nights || Math.max(1, (t.days || 5) - 1)}, ${sellingPrice}, [], 'resort')">
+                    Enquire / Book
                   </button>
                 </div>
               </div>
@@ -2098,9 +2202,11 @@
       selectedTourForModal = tour;
 
       const modal = document.getElementById('tourDetailModal');
-      const price = tour.starting_price_inr || 25000;
-      const advance = Math.round(price * 0.3);
-      const duration = tour.duration || `${(tour.nights || 4) + 1} Days / ${tour.nights || 4} Nights`;
+      const orig = Number(tour.originalPriceINR || tour.starting_price_inr || 0);
+      const sell = Number(tour.sellingPriceINR || tour.priceINR || tour.discountedRateINR || orig);
+      const disc = orig > sell && orig > 0 ? Math.round(((orig - sell) / orig) * 100) : 0;
+      const advance = Math.round(sell * 0.3);
+      const duration = tour.duration || `${Number(tour.days || ((tour.nights || 4) + 1))} Days`;
 
       let highlights = [];
       try {
@@ -2109,38 +2215,25 @@
 
       let inclusions = [];
       try {
-        inclusions = typeof tour.inclusions === 'string' ? JSON.parse(tour.inclusions) : (tour.inclusions || []);
+        const rawFac = tour.verifiedFacilities || tour.inclusions || [];
+        inclusions = typeof rawFac === 'string' ? JSON.parse(rawFac) : rawFac;
       } catch (_) { inclusions = []; }
 
-      if (!highlights.length) {
-        highlights = [
-          'Arrival & transfer to luxury hotel / resort',
-          'Private guided sightseeing with verified local driver',
-          'Scenic viewpoints & cultural landmarks',
-          'Breakfast & departure assistance'
-        ];
-      }
-
-      if (!inclusions.length) {
-        inclusions = [
-          'Deluxe Hotel & Resort Accommodations',
-          'Daily Breakfast & Dinner',
-          'Private AC Cab with Dedicated Chauffeur',
-          'Toll, State Taxes & Inner Line Permits'
-        ];
-      }
-
       document.getElementById('modalImg').src = resolveTourImage(tour);
-      document.getElementById('modalBadge').textContent = tour.badge || 'Bestseller 2026';
+      document.getElementById('modalBadge').textContent = disc > 0 ? `${disc}% OFF` : (tour.badge || tour.category || 'Tour Package');
       document.getElementById('modalDuration').textContent = duration;
       document.getElementById('modalTitle').textContent = tour.title;
       document.getElementById('modalDest').textContent = tour.destination;
-      document.getElementById('modalPrice').textContent = `₹${price.toLocaleString('en-IN')}`;
+      document.getElementById('modalPrice').innerHTML = `<del style="font-size:13px;color:var(--ink-muted);margin-right:6px;">&#8377;${orig.toLocaleString('en-IN')}</del> &#8377;${sell.toLocaleString('en-IN')} <small style="font-size:11px;font-weight:700;color:#C2410C;">(${disc}% OFF)</small>`;
       document.getElementById('modalAdvance').textContent = `30% Advance: ₹${advance.toLocaleString('en-IN')}`;
-      document.getElementById('modalOverview').textContent = tour.overview || 'Handcrafted itinerary matched with verified local operators.';
+      document.getElementById('modalOverview').textContent = tour.description || tour.overview || 'Verified package. Submit an enquiry below to receive detailed operator quotations.';
 
-      document.getElementById('modalHighlights').innerHTML = highlights.map(h => `<li>${h}</li>`).join('');
-      document.getElementById('modalInclusions').innerHTML = inclusions.map(inc => `<li>${inc}</li>`).join('');
+      document.getElementById('modalHighlights').innerHTML = highlights.length
+        ? highlights.map(h => `<li>${h}</li>`).join('')
+        : '<li>Itinerary provided directly by verified regional operators upon enquiry.</li>';
+      document.getElementById('modalInclusions').innerHTML = inclusions.length
+        ? inclusions.map(inc => `<li>${inc}</li>`).join('')
+        : '<li>Verified inclusions confirmed directly with your assigned tour operator.</li>';
 
       modal.classList.add('active');
       document.body.style.overflow = 'hidden';

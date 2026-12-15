@@ -467,6 +467,13 @@
       '  </div>',
       '  <div id="tmaHomeTrekPreview"></div>',
 
+      // POPULAR TOUR PACKAGES PREVIEW
+      '  <div class="tma-sec-head">',
+      '    <div><div class="tma-sec-title">Tour Packages</div><div class="tma-sec-sub">India &amp; International curated packages</div></div>',
+      '    <a class="tma-sec-link" href="/smart-tour-booking?pwa=1#featured-circuits">Browse All &rarr;</a>',
+      '  </div>',
+      '  <div id="tmaHomeToursPreview" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;"></div>',
+
       // MAIN TOURIST ATTRACTIONS
       '  <div class="tma-sec-head">',
       '    <div><div class="tma-sec-title">Popular Destinations</div><div class="tma-sec-sub">India\'s most requested routes</div></div>',
@@ -3456,6 +3463,35 @@
 
       setTimeout(apply3DScroll, 80);
       setTimeout(apply3DScroll, 400);
+    })();
+
+    (function loadPwaHomeTours() {
+      var wrap = document.getElementById('tmaHomeToursPreview');
+      if (!wrap) return;
+      fetch('/api/tours?featuredOnly=1')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          var list = (data && (data.tours || data.featuredTours)) || [];
+          if (!list.length) return;
+          wrap.innerHTML = list.slice(0, 6).map(function (t) {
+            var orig = Number(t.originalPriceINR || t.starting_price_inr || 0);
+            var sell = Number(t.sellingPriceINR || t.priceINR || orig);
+            var disc = Number(t.discountPercent || 0);
+            var href = '/tour-package?id=' + encodeURIComponent(t.id) + '&pwa=1';
+            return [
+              '<a href="' + href + '" class="tma-service-card" style="text-decoration:none;color:inherit;">',
+              '  <img class="tma-service-img" src="' + esc(t.image_url || '/images/hero-himalaya.jpg') + '" alt="' + esc(t.title) + '" style="height:92px;">',
+              '  <div class="tma-service-body" style="padding:10px 10px 11px;">',
+              '    <div style="font-size:10px;font-weight:700;color:#9E6B30;text-transform:uppercase;">' + esc(t.destination) + ' · ' + esc(t.duration) + '</div>',
+              '    <div style="font-family:\'Cormorant Garamond\',Georgia,serif;font-size:15.5px;font-weight:700;line-height:1.15;margin:2px 0;">' + esc(t.title) + '</div>',
+              '    <div style="margin-top:auto;padding-top:4px;font-size:12.5px;font-weight:800;color:#061D55;">₹' + sell.toLocaleString('en-IN') + ' <del style="font-size:10.5px;color:#6E727B;font-weight:500;">₹' + orig.toLocaleString('en-IN') + '</del>' + (disc > 0 ? ' <span style="color:#C2410C;font-size:10px;">-' + disc + '%</span>' : '') + '</div>',
+              '  </div>',
+              '</a>'
+            ].join('');
+          }).join('');
+          if (typeof window.tmRefreshPwa3D === 'function') window.tmRefreshPwa3D();
+        })
+        .catch(function () {});
     })();
 
     // Verify session state across HttpOnly cookie & saved customer/captain token so signed-in users stay signed in permanently

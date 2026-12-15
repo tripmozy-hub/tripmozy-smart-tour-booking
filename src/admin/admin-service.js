@@ -4,6 +4,7 @@
 // ============================================================================
 
 const { AccessControlError } = require('../auth/roles');
+const { calculateDiscountPercent, parseDurationDays } = require('../tours/tour-catalog-data');
 
 class AdminService {
   constructor(db) {
@@ -442,25 +443,138 @@ class AdminService {
     return { success: true, vendorId, removed: true };
   }
 
-  // Featured Tours: Get all active cards
-  getFeaturedTours() {
-    const cards = this.db.query(`
-      SELECT * FROM featured_tour_cards
-      WHERE is_active = 1
-      ORDER BY display_order ASC, created_at DESC
-    `);
+  _formatTourCard(c) {
+    if (!c) return null;
+    const originalPriceINR = Number(c.original_price_inr ?? c.starting_price_inr ?? 0);
+    const sellingPriceINR = Number(c.selling_price_inr ?? c.discounted_rate_inr ?? c.starting_price_inr ?? 0);
+    const discountPercent = calculateDiscountPercent(originalPriceINR, sellingPriceINR);
+    const daysNum = Number(c.days || ((Number(c.nights || 4)) + 1));
+    const nightsNum = Number(c.nights ?? Math.max(1, daysNum - 1));
+    let highlights = [];
+    let inclusions = [];
+    try { highlights = JSON.parse(c.highlights_json || '[]'); } catch (_) {}
+    try { inclusions = JSON.parse(c.inclusions_json || '[]'); } catch (_) {}
 
-    return cards.map(c => ({
+    return {
       ...c,
+      sourcePackageId: c.source_package_id ? Number(c.source_package_id) : null,
+      days: daysNum,
+      nights: nightsNum,
+      duration: c.duration || `${daysNum} Days`,
+      starting_price_inr: originalPriceINR,
+      originalPriceINR,
+      sellingPriceINR,
+      priceINR: sellingPriceINR,
+      discountedRateINR: sellingPriceINR,
+      discountPercent,
+      description: c.overview || '',
       serviceScope: c.service_scope || 'tour',
       category: c.category || 'Heritage',
       startDate: c.start_date || '',
       endDate: c.end_date || '',
-      discountPercent: Number(c.discount_percent || 0),
-      discountedRateINR: Number(c.discounted_rate_inr || c.starting_price_inr || 0),
-      highlights: JSON.parse(c.highlights_json || '[]'),
-      inclusions: JSON.parse(c.inclusions_json || '[]')
-    }));
+      isActive: c.is_active !== 0,
+      isFeatured: c.is_featured !== undefined && c.is_featured !== null ? Boolean(c.is_featured) : true,
+      highlights: Array.isArray(highlights) ? highlights : [],
+      inclusions: Array.isArray(inclusions) ? inclusions : [],
+      verifiedFacilities: Array.isArray(inclusions) ? inclusions : []
+    };
+  }
+
+  // Featured Tours & Package Discovery: Query with filters & sorting
+  getFeaturedTours(options = {}) {
+    const {
+      q = '',
+      search = '',
+      destination = '',
+      category = '',
+      minPrice = null,
+      maxPrice = null,
+      minDays = null,
+      maxDays = null,
+      duration = '',
+      sort = 'featured',
+      featuredOnly = false,
+      includeInactive = false
+    } = options || {};
+
+    const whereClause = includeInactive ? '1 = 1' : 'is_active = 1';
+    const cards = this.db.query(`
+      SELECT * FROM featured_tour_cards
+      WHERE ${whereClause}
+      ORDER BY is_featured DESC, display_order ASC, created_at DESC
+    `);
+
+    let list = cards.map(c => this._formatTourCard(c));
+
+    const qStr = String(q || search || '').trim().toLowerCase();
+    if (qStr) {
+      list = list.filter(t =>
+        String(t.title || '').toLowerCase().includes(qStr)
+        || String(t.destination || '').toLowerCase().includes(qStr)
+        || String(t.category || '').toLowerCase().includes(qStr)
+        || String(t.description || '').toLowerCase().includes(qStr)
+      );
+    }
+
+    const destStr = String(destination || '').trim().toLowerCase();
+    if (destStr && destStr !== 'all') {
+      list = list.filter(t => String(t.destination || '').toLowerCase().includes(destStr));
+    }
+
+    const catStr = String(category || '').trim().toLowerCase();
+    if (catStr && catStr !== 'all') {
+      list = list.filter(t => String(t.category || '').toLowerCase() === catStr);
+    }
+
+    const minP = minPrice !== null && minPrice !== '' ? Number(minPrice) : null;
+    const maxP = maxPrice !== null && maxPrice !== '' ? Number(maxPrice) : null;
+    if (Number.isFinite(minP) && minP > 0) {
+      list = list.filter(t => t.sellingPriceINR >= minP);
+    }
+    if (Number.isFinite(maxP) && maxP > 0) {
+      list = list.filter(t => t.sellingPriceINR <= maxP);
+    }
+
+    let effMinD = minDays !== null && minDays !== '' ? Number(minDays) : null;
+    let effMaxD = maxDays !== null && maxDays !== '' ? Number(maxDays) : null;
+    if (duration === 'short') { effMinD = 1; effMaxD = 4; }
+    else if (duration === 'medium') { effMinD = 5; effMaxD = 8; }
+    else if (duration === 'long') { effMinD = 9; effMaxD = 365; }
+    else if (duration && /^\d+$/.test(String(duration).trim())) {
+      const exactD = parseInt(String(duration).trim(), 10);
+      effMinD = exactD; effMaxD = exactD;
+    }
+    if (Number.isFinite(effMinD) && effMinD > 0) {
+      list = list.filter(t => t.days >= effMinD);
+    }
+    if (Number.isFinite(effMaxD) && effMaxD > 0) {
+      list = list.filter(t => t.days <= effMaxD);
+    }
+
+    if (featuredOnly) {
+      list = list.filter(t => t.isFeatured);
+    }
+
+    if (sort === 'price_asc') {
+      list.sort((a, b) => a.sellingPriceINR - b.sellingPriceINR);
+    } else if (sort === 'price_desc') {
+      list.sort((a, b) => b.sellingPriceINR - a.sellingPriceINR);
+    } else if (sort === 'duration_asc') {
+      list.sort((a, b) => a.days - b.days);
+    } else if (sort === 'duration_desc') {
+      list.sort((a, b) => b.days - a.days);
+    }
+
+    return list;
+  }
+
+  getTourById(id, { includeInactive = false } = {}) {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return null;
+    const row = includeInactive
+      ? this.db.queryOne('SELECT * FROM featured_tour_cards WHERE id = ?', [cleanId])
+      : this.db.queryOne('SELECT * FROM featured_tour_cards WHERE id = ? AND is_active = 1', [cleanId]);
+    return this._formatTourCard(row);
   }
 
   // Featured Tours / Admin Tours Catalog: Add a new tour package with photo, dates, rate & discount
@@ -468,58 +582,67 @@ class AdminService {
     const actorContext = payload.actorContext;
     this.assertAdmin(actorContext);
     const id = this.db.uuid();
-    const title = payload.title || 'Exclusive Tour Circuit';
-    const destination = payload.destination || payload.location || payload.city || 'India';
-    const nightsNum = parseInt(payload.nights, 10) || 5;
-    const daysNum = parseInt(payload.days, 10) || (nightsNum + 1);
-    const durationStr = payload.duration || `${daysNum} Days / ${nightsNum} Nights`;
+    const title = String(payload.title || '').trim();
+    const destination = String(payload.destination || payload.location || payload.city || '').trim();
+    if (!title || title.length < 2) throw new Error('Package title is required (min 2 characters)');
+    if (!destination || destination.length < 2) throw new Error('Destination is required (min 2 characters)');
 
-    let rawPrice = payload.rateINR || payload.startingPriceINR || payload.starting_price_inr || payload.price || 35000;
-    if (typeof rawPrice === 'string') {
-      rawPrice = parseInt(rawPrice.replace(/[^\d]/g, ''), 10) || 35000;
+    const parseMoney = (val) => {
+      if (val === undefined || val === null || val === '') return NaN;
+      if (typeof val === 'number') return Math.round(val);
+      return parseInt(String(val).replace(/[^\d]/g, ''), 10);
+    };
+
+    const rawOrig = parseMoney(payload.originalPriceINR ?? payload.rateINR ?? payload.startingPriceINR ?? payload.starting_price_inr ?? payload.price);
+    const rawSell = parseMoney(payload.sellingPriceINR ?? payload.priceINR ?? payload.discountedRateINR);
+    if (!Number.isFinite(rawOrig) || rawOrig < 100) {
+      throw new Error('Original / base price must be a valid amount in INR (minimum ₹100)');
     }
-    const priceNum = rawPrice;
-    const discountPct = Math.max(0, Math.min(90, parseInt(payload.discountPercent || payload.discount_percent || 0, 10) || 0));
-    const discountedRateINR = discountPct > 0 ? Math.round(priceNum * (1 - discountPct / 100)) : priceNum;
-    const badge = payload.badge || (discountPct > 0 ? `${discountPct}% OFF` : 'Featured');
-    const imageUrl = payload.imageUrl || payload.image || '';
-    const overview = payload.overview || '';
-    const category = payload.category || 'Heritage';
+    const origNum = rawOrig;
+
+    let sellNum = Number.isFinite(rawSell) && rawSell >= 100 ? rawSell : NaN;
+    let discountPct = 0;
+    if (Number.isFinite(sellNum)) {
+      discountPct = calculateDiscountPercent(origNum, sellNum);
+    } else {
+      discountPct = Math.max(0, Math.min(90, parseInt(payload.discountPercent || payload.discount_percent || 0, 10) || 0));
+      sellNum = discountPct > 0 ? Math.round(origNum * (1 - discountPct / 100)) : origNum;
+    }
+
+    const daysNum = parseInt(payload.days, 10) || (payload.duration ? parseDurationDays(payload.duration) : ((parseInt(payload.nights, 10) || 4) + 1));
+    const nightsNum = parseInt(payload.nights, 10) || Math.max(1, daysNum - 1);
+    const durationStr = String(payload.duration || '').trim() || `${daysNum} Days`;
+
+    const badge = String(payload.badge || '').trim() || (discountPct > 0 ? `${discountPct}% OFF` : (payload.isFeatured ? 'Featured' : ''));
+    const imageUrl = String(payload.imageUrl || payload.image || '').trim();
+    const overview = String(payload.overview ?? payload.description ?? '').trim();
+    const category = String(payload.category || 'Tour Circuit').trim();
     const serviceScope = payload.serviceScope || 'tour';
     const startDate = payload.startDate || null;
     const endDate = payload.endDate || null;
+    const isActive = payload.isActive === false || payload.isActive === 0 ? 0 : 1;
+    const isFeatured = payload.isFeatured === true || payload.isFeatured === 1 ? 1 : 0;
+
     const toList = (val) => Array.isArray(val)
-      ? val
-      : (val ? String(val).split(/[,\n]/).map(s => s.trim()).filter(Boolean) : []);
+      ? val.map(s => String(s).trim()).filter(Boolean)
+      : (val ? String(val).split(/[;\n,]/).map(s => s.trim()).filter(Boolean) : []);
     const highlights = toList(payload.highlights);
     const inclusions = toList(payload.inclusions);
 
     this.db.execute(`
       INSERT INTO featured_tour_cards (
         id, title, destination, duration, nights, days, starting_price_inr,
-        badge, image_url, overview, highlights_json, inclusions_json,
-        service_scope, category, start_date, end_date, discount_percent, discounted_rate_inr,
-        is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        original_price_inr, selling_price_inr, badge, image_url, overview,
+        highlights_json, inclusions_json, service_scope, category,
+        start_date, end_date, discount_percent, discounted_rate_inr,
+        is_featured, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
-      id,
-      title,
-      destination,
-      durationStr,
-      nightsNum,
-      daysNum,
-      priceNum,
-      badge,
-      imageUrl,
-      overview,
-      JSON.stringify(highlights),
-      JSON.stringify(inclusions),
-      serviceScope,
-      category,
-      startDate,
-      endDate,
-      discountPct,
-      discountedRateINR
+      id, title, destination, durationStr, nightsNum, daysNum, origNum,
+      origNum, sellNum, badge, imageUrl, overview,
+      JSON.stringify(highlights), JSON.stringify(inclusions), serviceScope, category,
+      startDate, endDate, discountPct, sellNum,
+      isFeatured, isActive
     ]);
 
     this.db.logAudit({
@@ -528,28 +651,13 @@ class AdminService {
       action: 'tours.added',
       entityType: 'featured_tour_card',
       entityId: id,
-      afterState: { title, destination, rateINR: priceNum, discountPercent: discountPct, discountedRateINR }
+      afterState: { title, destination, originalPriceINR: origNum, sellingPriceINR: sellNum, discountPercent: discountPct }
     });
 
-    return {
-      id,
-      title,
-      destination,
-      duration: durationStr,
-      starting_price_inr: priceNum,
-      discountPercent: discountPct,
-      discountedRateINR,
-      badge,
-      category,
-      startDate,
-      endDate,
-      image_url: imageUrl,
-      highlights,
-      inclusions
-    };
+    return this.getTourById(id, { includeInactive: true });
   }
 
-  // Featured Tours / Admin Tours Catalog: Edit existing tour package (rate per person, image, caption/overview, dates, discount)
+  // Featured Tours / Admin Tours Catalog: Edit existing tour package
   updateFeaturedTour({ id, actorContext, ...payload } = {}) {
     this.assertAdmin(actorContext);
     const existing = this.db.queryOne('SELECT * FROM featured_tour_cards WHERE id = ?', [id]);
@@ -564,42 +672,71 @@ class AdminService {
       ? String(payload.destination || payload.location || payload.city).trim()
       : existing.destination;
 
-    const nightsNum = payload.nights !== undefined && String(payload.nights).trim() !== ''
-      ? Math.max(1, parseInt(payload.nights, 10) || existing.nights || 5)
-      : Number(existing.nights || 5);
+    const parsedDurDays = payload.duration !== undefined && String(payload.duration).trim()
+      ? parseDurationDays(payload.duration)
+      : null;
     const daysNum = payload.days !== undefined && String(payload.days).trim() !== ''
-      ? Math.max(nightsNum, parseInt(payload.days, 10) || (nightsNum + 1))
-      : (payload.nights !== undefined ? nightsNum + 1 : Number(existing.days || nightsNum + 1));
-    const durationStr = payload.duration || `${daysNum} Days / ${nightsNum} Nights`;
+      ? Math.max(1, parseInt(payload.days, 10) || 1)
+      : (parsedDurDays || (payload.nights !== undefined && String(payload.nights).trim() !== '' ? (Math.max(1, parseInt(payload.nights, 10) || 1) + 1) : Number(existing.days || 5)));
+    const nightsNum = payload.nights !== undefined && String(payload.nights).trim() !== ''
+      ? Math.max(1, parseInt(payload.nights, 10) || 1)
+      : Math.max(1, daysNum - 1);
+    const durationStr = payload.duration !== undefined && String(payload.duration).trim()
+      ? String(payload.duration).trim()
+      : (payload.days !== undefined || payload.nights !== undefined ? `${daysNum} Days` : existing.duration);
 
-    let priceNum = Number(existing.starting_price_inr || 35000);
-    const rawRate = payload.rateINR ?? payload.startingPriceINR ?? payload.starting_price_inr ?? payload.price;
+    const parseMoney = (val) => {
+      if (val === undefined || val === null || val === '') return NaN;
+      if (typeof val === 'number') return Math.round(val);
+      return parseInt(String(val).replace(/[^\d]/g, ''), 10);
+    };
+
+    let origNum = Number(existing.original_price_inr ?? existing.starting_price_inr ?? 0);
+    const rawRate = payload.originalPriceINR ?? payload.rateINR ?? payload.startingPriceINR ?? payload.starting_price_inr ?? payload.price;
     if (rawRate !== undefined && String(rawRate).trim() !== '') {
-      const parsed = typeof rawRate === 'string'
-        ? parseInt(rawRate.replace(/[^\d]/g, ''), 10)
-        : parseInt(rawRate, 10);
-      if (Number.isFinite(parsed) && parsed > 0) priceNum = parsed;
+      const parsed = parseMoney(rawRate);
+      if (!Number.isFinite(parsed) || parsed < 100) throw new Error('Original price must be at least ₹100');
+      origNum = parsed;
     }
 
+    let sellNum = Number(existing.selling_price_inr ?? existing.discounted_rate_inr ?? origNum);
+    const rawSell = payload.sellingPriceINR ?? payload.priceINR ?? payload.discountedRateINR;
     const rawDisc = payload.discountPercent ?? payload.discount_percent;
-    const discountPct = rawDisc !== undefined && String(rawDisc).trim() !== ''
-      ? Math.max(0, Math.min(90, parseInt(rawDisc, 10) || 0))
-      : Number(existing.discount_percent || 0);
-    const discountedRateINR = discountPct > 0 ? Math.round(priceNum * (1 - discountPct / 100)) : priceNum;
+    let discountPct = calculateDiscountPercent(origNum, sellNum);
+
+    if (rawSell !== undefined && String(rawSell).trim() !== '') {
+      const parsedSell = parseMoney(rawSell);
+      if (!Number.isFinite(parsedSell) || parsedSell < 100) throw new Error('Selling price must be at least ₹100');
+      sellNum = parsedSell;
+      discountPct = calculateDiscountPercent(origNum, sellNum);
+    } else if (rawDisc !== undefined && String(rawDisc).trim() !== '') {
+      discountPct = Math.max(0, Math.min(90, parseInt(rawDisc, 10) || 0));
+      sellNum = discountPct > 0 ? Math.round(origNum * (1 - discountPct / 100)) : origNum;
+    } else if (rawRate !== undefined && String(rawRate).trim() !== '' && discountPct > 0) {
+      sellNum = Math.round(origNum * (1 - discountPct / 100));
+    }
 
     const badge = payload.badge !== undefined
       ? String(payload.badge).trim()
-      : (discountPct > 0 ? `${discountPct}% OFF` : (existing.badge && !String(existing.badge).includes('% OFF') ? existing.badge : 'Featured'));
+      : (discountPct > 0 ? `${discountPct}% OFF` : (existing.badge && !String(existing.badge).includes('% OFF') ? existing.badge : ''));
 
     const imageUrl = (payload.imageUrl !== undefined || payload.image !== undefined || payload.image_url !== undefined)
       ? String(payload.imageUrl ?? payload.image ?? payload.image_url ?? '').trim() || existing.image_url
       : existing.image_url;
-    const overview = payload.overview !== undefined ? String(payload.overview).trim() : (existing.overview || '');
+    const overview = (payload.overview !== undefined || payload.description !== undefined)
+      ? String(payload.overview ?? payload.description ?? '').trim()
+      : (existing.overview || '');
     const category = payload.category !== undefined && String(payload.category).trim()
       ? String(payload.category).trim()
-      : (existing.category || 'Heritage');
+      : (existing.category || 'Tour Circuit');
     const startDate = payload.startDate !== undefined ? (String(payload.startDate).trim() || null) : existing.start_date;
     const endDate = payload.endDate !== undefined ? (String(payload.endDate).trim() || null) : existing.end_date;
+    const isActive = payload.isActive !== undefined
+      ? (payload.isActive === true || payload.isActive === 1 || payload.isActive === '1' ? 1 : 0)
+      : Number(existing.is_active !== undefined ? existing.is_active : 1);
+    const isFeatured = payload.isFeatured !== undefined
+      ? (payload.isFeatured === true || payload.isFeatured === 1 || payload.isFeatured === '1' ? 1 : 0)
+      : Number(existing.is_featured !== undefined ? existing.is_featured : 0);
 
     const toList = (val, fallbackJson) => {
       if (val === undefined) {
@@ -607,7 +744,7 @@ class AdminService {
       }
       return Array.isArray(val)
         ? val.map(s => String(s).trim()).filter(Boolean)
-        : String(val || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+        : String(val || '').split(/[;\n,]/).map(s => s.trim()).filter(Boolean);
     };
     const highlights = toList(payload.highlights, existing.highlights_json);
     const inclusions = toList(payload.inclusions, existing.inclusions_json);
@@ -620,6 +757,8 @@ class AdminService {
           nights = ?,
           days = ?,
           starting_price_inr = ?,
+          original_price_inr = ?,
+          selling_price_inr = ?,
           badge = ?,
           image_url = ?,
           overview = ?,
@@ -630,12 +769,14 @@ class AdminService {
           end_date = ?,
           discount_percent = ?,
           discounted_rate_inr = ?,
+          is_active = ?,
+          is_featured = ?,
           updated_at = datetime('now')
       WHERE id = ?
     `, [
-      title, destination, durationStr, nightsNum, daysNum, priceNum,
+      title, destination, durationStr, nightsNum, daysNum, origNum, origNum, sellNum,
       badge, imageUrl, overview, JSON.stringify(highlights), JSON.stringify(inclusions),
-      category, startDate, endDate, discountPct, discountedRateINR, id
+      category, startDate, endDate, discountPct, sellNum, isActive, isFeatured, id
     ]);
 
     this.db.logAudit({
@@ -646,38 +787,30 @@ class AdminService {
       entityId: id,
       beforeState: {
         title: existing.title,
-        rateINR: existing.starting_price_inr,
-        discountPercent: existing.discount_percent,
-        image_url: existing.image_url,
-        overview: existing.overview
+        originalPriceINR: existing.original_price_inr ?? existing.starting_price_inr,
+        sellingPriceINR: existing.selling_price_inr ?? existing.discounted_rate_inr,
+        isActive: existing.is_active,
+        isFeatured: existing.is_featured
       },
-      afterState: { title, destination, rateINR: priceNum, discountPercent: discountPct, discountedRateINR, image_url: imageUrl, overview }
+      afterState: { title, destination, originalPriceINR: origNum, sellingPriceINR: sellNum, discountPercent: discountPct, isActive, isFeatured }
     });
 
-    const updated = this.db.queryOne('SELECT * FROM featured_tour_cards WHERE id = ?', [id]);
-    return {
-      ...updated,
-      serviceScope: updated.service_scope || 'tour',
-      category: updated.category || 'Heritage',
-      startDate: updated.start_date || '',
-      endDate: updated.end_date || '',
-      discountPercent: Number(updated.discount_percent || 0),
-      discountedRateINR: Number(updated.discounted_rate_inr || updated.starting_price_inr || 0),
-      highlights,
-      inclusions
-    };
+    return this.getTourById(id, { includeInactive: true });
   }
 
   // Featured Tours: Remove card
   removeFeaturedTour({ id, actorContext }) {
     this.assertAdmin(actorContext);
+    const existing = this.db.queryOne('SELECT id, title FROM featured_tour_cards WHERE id = ?', [id]);
+    if (!existing) throw new Error('Tour package not found');
     this.db.execute('DELETE FROM featured_tour_cards WHERE id = ?', [id]);
     this.db.logAudit({
       actorId: actorContext.user?.id,
       actorRole: 'admin',
       action: 'tours.removed',
       entityType: 'featured_tour_card',
-      entityId: id
+      entityId: id,
+      beforeState: { title: existing.title }
     });
     return { success: true, id, removed: true };
   }

@@ -13,6 +13,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const { DDL_STATEMENTS } = require('./schema');
 const { getAdminBootstrapPassword, getAdminBootstrapPasswordHash, hashPasswordScrypt } = require('../security/secrets');
+const { CANONICAL_TOUR_PACKAGES } = require('../tours/tour-catalog-data');
 
 class TripMozyDatabase {
   constructor(dbPath = ':memory:') {
@@ -142,6 +143,11 @@ class TripMozyDatabase {
         'ALTER TABLE featured_tour_cards ADD COLUMN end_date TEXT;',
         'ALTER TABLE featured_tour_cards ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0;',
         'ALTER TABLE featured_tour_cards ADD COLUMN discounted_rate_inr INTEGER;',
+        'ALTER TABLE featured_tour_cards ADD COLUMN source_package_id INTEGER;',
+        'ALTER TABLE featured_tour_cards ADD COLUMN original_price_inr INTEGER;',
+        'ALTER TABLE featured_tour_cards ADD COLUMN selling_price_inr INTEGER;',
+        'ALTER TABLE featured_tour_cards ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 1;',
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_featured_tour_source_id ON featured_tour_cards(source_package_id) WHERE source_package_id IS NOT NULL;',
         `CREATE TABLE IF NOT EXISTS vacation_packages (
           id TEXT PRIMARY KEY,
           title TEXT NOT NULL,
@@ -674,6 +680,55 @@ class TripMozyDatabase {
         for (const card of defaultCards) {
           cardStmt.run(...card);
         }
+      }
+
+      // Normalize pricing columns on any legacy rows
+      try {
+        this.db.exec('UPDATE featured_tour_cards SET original_price_inr = starting_price_inr WHERE original_price_inr IS NULL');
+        this.db.exec('UPDATE featured_tour_cards SET selling_price_inr = COALESCE(discounted_rate_inr, starting_price_inr) WHERE selling_price_inr IS NULL');
+      } catch (_) {}
+
+      // Idempotent import of all 67 canonical tour packages (preserves existing records & bookings)
+      const catalogSeeded = this.db.prepare("SELECT value FROM system_settings WHERE key = 'tour_catalog_67_seeded_v1'").get();
+      const importedCountRow = this.db.prepare('SELECT COUNT(*) as count FROM featured_tour_cards WHERE source_package_id IS NOT NULL').get();
+      if (!catalogSeeded && (!importedCountRow || importedCountRow.count < CANONICAL_TOUR_PACKAGES.length)) {
+        const importStmt = this.db.prepare(`
+          INSERT OR IGNORE INTO featured_tour_cards (
+            id, source_package_id, title, destination, duration, nights, days,
+            starting_price_inr, original_price_inr, selling_price_inr, discounted_rate_inr,
+            discount_percent, badge, image_url, overview, highlights_json, inclusions_json,
+            service_scope, category, is_featured, is_active, display_order
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'tour', ?, ?, ?, ?)
+        `);
+        for (const pkg of CANONICAL_TOUR_PACKAGES) {
+          const badgeText = pkg.discountPercent > 0
+            ? `${pkg.discountPercent}% OFF`
+            : (pkg.isFeatured ? pkg.category : '');
+          importStmt.run(
+            pkg.id,
+            pkg.sourcePackageId,
+            pkg.title,
+            pkg.destination,
+            pkg.duration,
+            pkg.nights,
+            pkg.days,
+            pkg.originalPriceINR,
+            pkg.originalPriceINR,
+            pkg.priceINR,
+            pkg.priceINR,
+            pkg.discountPercent,
+            badgeText,
+            pkg.imageUrl,
+            pkg.description,
+            JSON.stringify(pkg.itinerary),
+            JSON.stringify(pkg.verifiedFacilities),
+            pkg.category,
+            pkg.isFeatured,
+            pkg.isActive,
+            pkg.displayOrder
+          );
+        }
+        this.db.prepare("INSERT OR REPLACE INTO system_settings (key, value, description) VALUES ('tour_catalog_67_seeded_v1', '1', 'Canonical 67 tour packages seeded idempotently')").run();
       }
 
       const defaults = [
