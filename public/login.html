@@ -619,6 +619,9 @@
                 <div class="role-pill-desc">Become a Captain and win the ride</div>
               </div>
             </div>
+            <div id="pwaSignupOnlyNote" style="display:none; margin-top:8px; padding:9px 11px; background:#FFFBEB; border:1px solid #FCD34D; border-radius:4px; font-size:12px; color:#92400E; line-height:1.45;">
+              <strong>App Registration (Traveler Only):</strong> Only Traveler accounts can be created in the app. Tour Operators &amp; Cab Captains must create their account on the TripMozy website first, then sign in here with their registered email/phone and password.
+            </div>
           </div>
 
           <form id="authForm" onsubmit="handleSendOtp(event)">
@@ -1009,6 +1012,25 @@
         signupFieldsGroup.style.display = 'block';
         signupRoleBox.style.display = 'block';
 
+        const pwaOnly = (params.get('pwa') === '1'
+          || params.get('pwa-app') === '1'
+          || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+          || window.navigator.standalone === true
+          || sessionStorage.getItem('tm_pwa_in_app') === '1'
+          || sessionStorage.getItem('tm_pwa_preview') === '1'
+          || sessionStorage.getItem('tm_pwa_shell_mode') === '1');
+        const pwaNoteEl = document.getElementById('pwaSignupOnlyNote');
+        if (pwaOnly) {
+          currentSignupRole = 'customer';
+          if (rolePillPartner) rolePillPartner.style.display = 'none';
+          if (rolePillCaptain) rolePillCaptain.style.display = 'none';
+          if (pwaNoteEl) pwaNoteEl.style.display = 'block';
+        } else {
+          if (rolePillPartner) rolePillPartner.style.display = '';
+          if (rolePillCaptain) rolePillCaptain.style.display = '';
+          if (pwaNoteEl) pwaNoteEl.style.display = 'none';
+        }
+
         if (signinEmailInput) signinEmailInput.required = false;
         if (signinPasswordInput) signinPasswordInput.required = false;
         if (signupNameInput) signupNameInput.required = true;
@@ -1026,7 +1048,14 @@
     }
 
     function selectSignupRole(role) {
-      currentSignupRole = role;
+      const pwaOnly = (params.get('pwa') === '1'
+        || params.get('pwa-app') === '1'
+        || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+        || window.navigator.standalone === true
+        || sessionStorage.getItem('tm_pwa_in_app') === '1'
+        || sessionStorage.getItem('tm_pwa_preview') === '1'
+        || sessionStorage.getItem('tm_pwa_shell_mode') === '1');
+      currentSignupRole = (pwaOnly && role !== 'customer') ? 'customer' : role;
       updateSignupRoleUI();
     }
 

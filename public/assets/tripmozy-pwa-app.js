@@ -1168,6 +1168,7 @@
       '        </div>',
       '      </div>',
       '      <div id="tmaSignupFields" style="display:none;">',
+      '        <div style="margin-bottom:12px;padding:9px 11px;background:#FFFBEB;border:1px solid #FCD34D;border-radius:4px;font-size:12px;color:#92400E;line-height:1.45;"><strong>Traveler Registration Only:</strong> Only Traveler accounts can be created in the app. Tour Operators &amp; Cab Captains: please create your account on the TripMozy website first, then sign in here with your registered email/phone and password.</div>',
       '        <div style="background:#F6EFE6;border:1px solid #DFCBB0;border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:12px;color:#5C4018;line-height:1.45;">',
       '          <strong>Traveler Account Only:</strong> Tour Operators &amp; Cab Captains create their accounts on the <button type="button" id="tmaWebSignupRedirect" style="background:none;border:none;padding:0;color:#0B2239;font-weight:800;text-decoration:underline;cursor:pointer;font-size:12px;">Auto Tour Planner website &rarr;</button>',
       '        </div>',

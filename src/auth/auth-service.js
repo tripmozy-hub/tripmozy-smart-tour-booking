@@ -903,10 +903,14 @@ class AuthService {
       || candidates[0]
       || null;
 
-    // Unified anti-enumeration error check
     const genericAuthErr = 'Invalid email/phone or password. Please check your credentials or use "Forgot / Reset Password".';
-    if (!user || user.status === 'suspended') {
-      throw new Error(genericAuthErr);
+    if (!user) {
+      const noAccErr = new Error('No account found with this email/phone. Please create an account first.');
+      noAccErr.accountNotFound = true;
+      throw noAccErr;
+    }
+    if (user.status === 'suspended') {
+      throw new Error('Your account is currently suspended. Please contact TripMozy support.');
     }
 
     if (!user.password_hash) {
