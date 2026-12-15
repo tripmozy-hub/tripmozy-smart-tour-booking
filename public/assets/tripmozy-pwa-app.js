@@ -802,6 +802,8 @@
       '    <button type="button" class="tma-filter-chip" data-vac-cat="Beach">Beach</button>',
       '    <button type="button" class="tma-filter-chip" data-vac-cat="Hill Station">Hill Station</button>',
       '    <button type="button" class="tma-filter-chip" data-vac-cat="Heritage">Heritage</button>',
+      '    <button type="button" class="tma-filter-chip" data-vac-cat="Adventure">Adventure</button>',
+      '    <button type="button" class="tma-filter-chip" data-vac-cat="Pilgrimage">Pilgrimage</button>',
       '    <button type="button" class="tma-filter-chip" data-vac-cat="International">International</button>',
       '  </div>',
       '  <div id="tmaVacationList"></div>',
@@ -2654,22 +2656,40 @@
         var dtEl = document.getElementById('tmaVacDetDate');
 
         if (imgEl) imgEl.src = found.image;
-        if (badgeEl) badgeEl.textContent = found.discountBadge || (selectedPkgMode === 'trek' ? (found.difficulty || 'TREK') : 'SPECIAL');
+        if (badgeEl) {
+          var badgeTxt = found.discountBadge || (selectedPkgMode === 'trek' ? (found.difficulty || 'TREK') : (found.durationLabel || 'VERIFIED'));
+          badgeEl.textContent = badgeTxt;
+          badgeEl.style.display = badgeTxt ? 'inline-block' : 'none';
+        }
         if (titleEl) titleEl.textContent = found.title;
         if (ratEl) {
           var altTxt = found.altitudeFt ? (' · ' + esc(found.altitudeFt)) : '';
           ratEl.innerHTML = '&#9733; ' + found.rating + ' (' + esc(found.reviewsLabel || 'Verified') + ') · ' + esc(found.destination) + altTxt;
         }
-        if (prEl) prEl.textContent = '₹' + found.pricePerPersonINR.toLocaleString('en-IN');
+        if (prEl) {
+          var origAmt = Number(found.baseRatePerPersonINR || 0);
+          var sellAmt = Number(found.pricePerPersonINR || 0);
+          prEl.innerHTML = '&#8377;' + sellAmt.toLocaleString('en-IN') +
+            (origAmt > sellAmt ? ' <small style="font-size:13px;color:#6E727B;text-decoration:line-through;font-weight:500;margin-left:6px;">&#8377;' + origAmt.toLocaleString('en-IN') + '</small>' : '');
+        }
         if (incEl) {
-          incEl.innerHTML = (found.inclusions || []).map(function (inc) {
+          var incArr = Array.isArray(found.inclusions) ? found.inclusions : [];
+          incEl.style.display = incArr.length ? 'grid' : 'none';
+          incEl.innerHTML = incArr.map(function (inc) {
             return '<div class="tma-vac-inc-item">' + esc(inc) + '</div>';
           }).join('');
         }
         if (hlEl) {
-          hlEl.innerHTML = (found.highlights || []).map(function (h) {
-            return '<div><span style="color:#10B981;font-weight:800;">&#10003;</span> ' + esc(h) + '</div>';
-          }).join('');
+          var hlArr = Array.isArray(found.highlights) ? found.highlights : [];
+          if (hlArr.length) {
+            hlEl.innerHTML = hlArr.map(function (h) {
+              return '<div><span style="color:#10B981;font-weight:800;">&#10003;</span> ' + esc(h) + '</div>';
+            }).join('');
+          } else if (found.overview) {
+            hlEl.innerHTML = '<div style="line-height:1.6;">' + esc(found.overview) + '</div>';
+          } else {
+            hlEl.innerHTML = '<div>' + esc(found.durationLabel || '') + ' · ' + esc(found.destination || '') + '</div>';
+          }
         }
         if (dtEl) {
           dtEl.min = today;
@@ -2720,14 +2740,28 @@
         setTab('vacation-booking');
       }
 
+      function matchesVacationCategory(pkgCat, filterCat) {
+        if (!filterCat || filterCat === 'All') return true;
+        var c = String(pkgCat || '').toLowerCase();
+        var f = String(filterCat).toLowerCase();
+        if (c === f) return true;
+        if (f === 'beach') return c.indexOf('beach') !== -1 || c.indexOf('coastal') !== -1;
+        if (f === 'hill station') return c.indexOf('hill') !== -1 || c.indexOf('himalaya') !== -1 || c.indexOf('mountain') !== -1 || c.indexOf('trek') !== -1;
+        if (f === 'heritage') return c.indexOf('heritage') !== -1 || c.indexOf('circuit') !== -1;
+        if (f === 'adventure') return c.indexOf('adventure') !== -1 || c.indexOf('wildlife') !== -1 || c.indexOf('trek') !== -1;
+        if (f === 'pilgrimage') return c.indexOf('pilgrimage') !== -1 || c.indexOf('spiritual') !== -1;
+        if (f === 'international') return c.indexOf('international') !== -1;
+        return false;
+      }
+
       function renderVacationCatalog() {
         var vacEl = document.getElementById('tmaVacationList');
         if (!vacEl) return;
         var q = (document.getElementById('tmaVacSearch')?.value || '').trim().toLowerCase();
         var filtered = vacationPackages.filter(function (v) {
-          if (activeVacCat !== 'All' && v.category !== activeVacCat) return false;
+          if (!matchesVacationCategory(v.category, activeVacCat)) return false;
           if (!q) return true;
-          return (v.title + ' ' + v.destination + ' ' + v.category).toLowerCase().indexOf(q) !== -1;
+          return (v.title + ' ' + v.destination + ' ' + v.category + ' ' + (v.overview || '')).toLowerCase().indexOf(q) !== -1;
         });
 
         if (!filtered.length) {
@@ -2736,19 +2770,23 @@
         }
 
         vacEl.innerHTML = filtered.map(function (v) {
+          var badgeHtml = v.discountBadge ? ('<span class="tma-vac-badge-off">' + esc(v.discountBadge) + '</span>') : '';
+          var origPrice = Number(v.baseRatePerPersonINR || 0);
+          var sellPrice = Number(v.pricePerPersonINR || 0);
+          var origHtml = origPrice > sellPrice ? ('<small style="font-size:11px;color:#6E727B;text-decoration:line-through;margin-right:4px;">&#8377;' + origPrice.toLocaleString('en-IN') + '</small>') : '';
           return [
             '<article class="tma-place-card" data-vac-pkg-id="' + esc(v.id) + '" style="position:relative;">',
             '  <div style="position:relative;">',
-            '    <img class="tma-place-img" src="' + v.image + '" alt="' + esc(v.title) + '">',
-            '    <span class="tma-vac-badge-off">' + esc(v.discountBadge) + '</span>',
+            '    <img class="tma-place-img" src="' + esc(v.image || '/images/circuit-goa.jpg') + '" alt="' + esc(v.title) + '" loading="lazy">',
+            badgeHtml,
             '  </div>',
             '  <div class="tma-place-body">',
             '    <div class="tma-place-meta"><span class="tma-place-tag">' + esc(v.category) + '</span><span class="tma-place-dur">' + esc(v.durationLabel) + '</span></div>',
             '    <div class="tma-place-title">' + esc(v.title) + '</div>',
-            '    <div class="tma-place-desc">' + esc(v.destination) + ' · &#9733; ' + v.rating + ' (' + esc(v.reviewsLabel) + ')</div>',
+            '    <div class="tma-place-desc">' + esc(v.destination) + ' · &#9733; ' + esc(String(v.rating || '4.8')) + ' (' + esc(v.reviewsLabel || 'Verified') + ')</div>',
             '    <div class="tma-place-foot">',
-            '      <div class="tma-place-price">&#8377;' + v.pricePerPersonINR.toLocaleString('en-IN') + '<span>/person</span></div>',
-            '      <button type="button" class="tma-pill-cta is-amber" data-open-vac-pkg="' + esc(v.id) + '">View Package &rarr;</button>',
+            '      <div class="tma-place-price">' + origHtml + '&#8377;' + sellPrice.toLocaleString('en-IN') + '<span>/person</span></div>',
+            '      <button type="button" class="tma-pill-cta is-amber" data-open-vac-pkg="' + esc(v.id) + '">Book / View &rarr;</button>',
             '    </div>',
             '  </div>',
             '</article>'

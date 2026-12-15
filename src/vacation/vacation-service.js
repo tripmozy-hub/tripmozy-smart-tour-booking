@@ -6,6 +6,7 @@
 
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
+const { calculateDiscountPercent, resolvePackageImage } = require('../tours/tour-catalog-data');
 
 const VACATION_PACKAGES = Object.freeze([
   {
@@ -274,6 +275,66 @@ class VacationService {
     return VACATION_PACKAGES;
   }
 
+  formatTourAsVacationPackage(row) {
+    if (!row) return null;
+    let inclusions = [];
+    let highlights = [];
+    try { inclusions = JSON.parse(row.inclusions_json || '[]'); } catch (_) {}
+    try { highlights = JSON.parse(row.highlights_json || '[]'); } catch (_) {}
+    const orig = Number(row.original_price_inr || row.starting_price_inr || 0);
+    const sell = Number(row.selling_price_inr || row.discounted_rate_inr || row.starting_price_inr || orig);
+    const discPct = calculateDiscountPercent(orig, sell);
+    const nights = Number(row.nights || Math.max(1, Number(row.days || 5) - 1));
+    const days = Number(row.days || (nights + 1));
+
+    return {
+      id: row.id,
+      title: row.title,
+      destination: row.destination,
+      category: row.category || 'Tour Circuit',
+      durationLabel: row.duration || `${nights} Nights / ${days} Days`,
+      nights,
+      days,
+      baseRatePerPersonINR: orig,
+      pricePerPersonINR: sell,
+      discountPercent: discPct,
+      discountBadge: discPct > 0 ? `${discPct}% OFF` : (row.badge && row.badge !== 'Package' ? row.badge : ''),
+      rating: 4.8,
+      reviewsLabel: 'Verified Package',
+      startDate: row.start_date || '',
+      endDate: row.end_date || '',
+      image: resolvePackageImage(row.image_url, row.destination, row.title),
+      overview: row.overview || '',
+      inclusions: Array.isArray(inclusions) ? inclusions : [],
+      highlights: Array.isArray(highlights) ? highlights : [],
+      sourcePackageId: row.source_package_id != null ? Number(row.source_package_id) : null,
+      isFeatured: row.is_featured === 1,
+      packageType: 'tour',
+      createdAt: row.created_at
+    };
+  }
+
+  getUnifiedCatalog() {
+    const vacRows = this.getCatalog().map(v => ({ ...v, packageType: 'vacation' }));
+    const seenIds = new Set(vacRows.map(v => v.id));
+    let tourRows = [];
+    try {
+      const rows = this.db.query(`
+        SELECT * FROM featured_tour_cards
+        WHERE COALESCE(is_active, 1) = 1
+        ORDER BY COALESCE(is_featured, 1) DESC, display_order ASC,
+                 CASE WHEN source_package_id IS NULL THEN 999999 ELSE source_package_id END ASC,
+                 created_at DESC
+      `);
+      for (const r of rows) {
+        if (seenIds.has(r.id)) continue;
+        tourRows.push(this.formatTourAsVacationPackage(r));
+        seenIds.add(r.id);
+      }
+    } catch (_) {}
+    return [...vacRows, ...tourRows];
+  }
+
   addPackage(payload = {}, actorContext) {
     if (!actorContext || !actorContext.isAdmin()) {
       throw new AccessControlError('Administrator privileges required');
@@ -416,7 +477,7 @@ class VacationService {
   }
 
   getPackageByIdOrDestination(packageId, destination = '') {
-    const list = this.getCatalog();
+    const list = this.getUnifiedCatalog();
     if (packageId) {
       const match = list.find(p => p.id === packageId);
       if (match) return match;

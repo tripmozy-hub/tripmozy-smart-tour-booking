@@ -1283,17 +1283,16 @@
       </div>
     </div>
 
-    <!-- TAB 6: VACATION MANAGEMENT (Vacation Escape + Vacation Settings / Tour Packages + Live Bookings) -->
+    <!-- TAB 6: VACATION MANAGEMENT (Unified Vacation Escape + Tour Packages Catalog + Live Bookings) -->
     <div id="tabVacations" class="tab-pane" style="display: none;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
-        <button type="button" class="filter-pill active" onclick="document.getElementById('adminVacEscapeSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Vacation Escape Packages</button>
+        <button type="button" class="filter-pill active" onclick="document.getElementById('adminVacEscapeSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Unified Vacation Catalog <span id="badgeTours" style="margin-left:4px;font-weight:800;">0</span></button>
         <button type="button" class="filter-pill" onclick="document.getElementById('adminVacBookingsSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Customer Bookings</button>
-        <button type="button" class="filter-pill" onclick="document.getElementById('adminVacSettingsSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Vacation Settings &amp; Tour Packages <span id="badgeTours" style="margin-left:4px;font-weight:800;">0</span></button>
       </div>
 
       <div id="adminVacEscapeSection" style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
-        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Vacation Packages Manager (Add / Edit / Remove)</h3>
-        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Add, edit, or remove vacation packages shown live in the PWA Vacation Escape section with photos, dates, per-person rates, and discounts.</p>
+        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Vacation Management — Unified Packages Catalog</h3>
+        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">All vacation &amp; tour packages here are synced directly to the PWA <strong>Vacation Escape</strong> section so travelers can browse and book any of them live.</p>
         <form id="adminAddVacPkgForm" onsubmit="submitAdminVacPkg(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
           <input type="text" id="vacPkgTitle" class="form-input-lux" placeholder="Package Title (e.g. Andaman Paradise) *" required>
           <input type="text" id="vacPkgDest" class="form-input-lux" placeholder="Destination (e.g. Andaman & Nicobar) *" required>
@@ -1302,78 +1301,40 @@
             <option value="Hill Station">Hill Station</option>
             <option value="Heritage">Heritage</option>
             <option value="International">International</option>
+            <option value="Adventure">Adventure</option>
+            <option value="Pilgrimage">Pilgrimage</option>
+            <option value="Tour Circuit">Tour Circuit</option>
+            <option value="Himalayan">Himalayan</option>
           </select>
-          <input type="number" id="vacPkgRate" class="form-input-lux" placeholder="Rate / Person (₹) *" min="500" required>
+          <input type="number" id="vacPkgRate" class="form-input-lux" placeholder="Rate / Person (₹) *" min="100" required>
           <input type="number" id="vacPkgDisc" class="form-input-lux" placeholder="Discount % (e.g. 10)" min="0" max="90" value="0">
           <input type="number" id="vacPkgNights" class="form-input-lux" placeholder="Nights (e.g. 4)" min="1" max="30" value="4">
           <input type="date" id="vacPkgStart" class="form-input-lux" title="Available Start Date">
           <input type="date" id="vacPkgEnd" class="form-input-lux" title="Available End Date">
           <input type="text" id="vacPkgPhotoUrl" class="form-input-lux" placeholder="Photo URL (/images/circuit-goa.jpg or https://...)">
           <input type="file" id="vacPkgPhotoFile" accept="image/jpeg,image/jpg,image/png,image/webp,image/*" class="form-input-lux" onchange="readAdminImageFile(this, 'vacPkgPhotoUrl')">
-          <input type="text" id="vacPkgInclusions" class="form-input-lux" placeholder="Inclusions (comma separated: Flight Included, Hotel Stay, Meals)">
-          <input type="text" id="vacPkgHighlights" class="form-input-lux" placeholder="Highlights (comma separated)">
+          <input type="text" id="vacPkgInclusions" class="form-input-lux" placeholder="Verified Facilities / Inclusions (comma separated)">
+          <input type="text" id="vacPkgHighlights" class="form-input-lux" placeholder="Itinerary / Highlights (comma separated)">
+          <input type="text" id="vacPkgOverview" class="form-input-lux" style="grid-column:1 / -1;" placeholder="Package Overview / Description">
           <button type="submit" class="btn-action-gold" style="grid-column:1 / -1;">+ Add Vacation Package</button>
-        </form>
-      </div>
-      <div id="adminVacCatalogList" class="featured-grid-luxury" style="margin-bottom:22px;"></div>
-      <div id="adminVacBookingsSection">
-        <div id="adminVacationsContainer" class="movements-stream" style="margin-bottom:26px;"></div>
-      </div>
-
-      <!-- CONSOLIDATED VACATION SETTINGS DATA (Tour Packages Catalog) -->
-      <div id="adminVacSettingsSection" style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
-        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Vacation Settings &amp; Tour Packages Catalog</h3>
-        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Publish, edit, toggle active/featured, or remove tour &amp; vacation packages with photos, travel dates, duration, pricing, discount percentage, and verified facilities.</p>
-        <form id="adminAddTourForm" onsubmit="submitAdminTour(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-          <input type="text" id="adTourTitle" class="form-input-lux" placeholder="Tour Title *" required>
-          <input type="text" id="adTourDest" class="form-input-lux" placeholder="Destination City / Circuit *" required>
-          <select id="adTourCat" class="form-input-lux">
-            <option value="Tour Circuit">Tour Circuit</option>
-            <option value="Himalayan">Himalayan</option>
-            <option value="Trekking">Trekking</option>
-            <option value="Pilgrimage">Pilgrimage</option>
-            <option value="International">International</option>
-            <option value="Coastal &amp; Eco">Coastal &amp; Eco</option>
-            <option value="Heritage">Heritage</option>
-            <option value="Mountains">Mountains</option>
-            <option value="Beaches">Beaches</option>
-            <option value="Spiritual">Spiritual</option>
-            <option value="Adventure">Adventure</option>
-          </select>
-          <input type="number" id="adTourRate" class="form-input-lux" placeholder="Original Price (₹) *" min="100" required>
-          <input type="number" id="adTourSellingRate" class="form-input-lux" placeholder="Selling Price (₹)" min="100">
-          <input type="number" id="adTourDisc" class="form-input-lux" placeholder="Discount % (0-90)" min="0" max="90" value="0">
-          <input type="text" id="adTourDuration" class="form-input-lux" placeholder="Duration (e.g. 5 Days)" value="5 Days">
-          <input type="number" id="adTourNights" class="form-input-lux" placeholder="Nights (e.g. 4)" min="1" max="30" value="4">
-          <input type="date" id="adTourStart" class="form-input-lux" title="Start Date">
-          <input type="date" id="adTourEnd" class="form-input-lux" title="End Date">
-          <input type="text" id="adTourPhotoUrl" class="form-input-lux" placeholder="Photo URL (/images/circuit-rajasthan.jpg)">
-          <input type="file" id="adTourPhotoFile" accept="image/jpeg,image/jpg,image/png,image/webp,image/*" class="form-input-lux" onchange="readAdminImageFile(this, 'adTourPhotoUrl')">
-          <input type="text" id="adTourHighlights" class="form-input-lux" placeholder="Day-by-Day Itinerary (semicolon/comma separated)">
-          <input type="text" id="adTourInclusions" class="form-input-lux" placeholder="Verified Facilities (comma separated)">
-          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#0F172A;padding:6px 8px;border:1px solid #E2E8F0;border-radius:6px;background:#F8FAFC;">
-            <input type="checkbox" id="adTourActive" checked> Active on Site
-          </label>
-          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#0F172A;padding:6px 8px;border:1px solid #E2E8F0;border-radius:6px;background:#F8FAFC;">
-            <input type="checkbox" id="adTourFeatured"> Mark as Featured ★
-          </label>
-          <input type="text" id="adTourOverview" class="form-input-lux" style="grid-column:1 / -1;" placeholder="Full package description / itinerary details">
-          <button type="submit" class="btn-action-gold" style="grid-column:1 / -1;">+ Add Tour Package</button>
         </form>
       </div>
       <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
         <div style="display:flex;gap:10px;flex-wrap:wrap;flex:1;">
-          <input type="search" id="adminTourSearch" class="form-input-lux" style="max-width:280px;" placeholder="Search package title or destination..." oninput="renderAdminToursCatalog()">
-          <select id="adminTourStatusFilter" class="form-input-lux" style="max-width:190px;" onchange="renderAdminToursCatalog()">
+          <input type="search" id="adminTourSearch" class="form-input-lux" style="max-width:280px;" placeholder="Search any package title, destination, category..." oninput="renderAdminVacCatalog()">
+          <select id="adminTourStatusFilter" class="form-input-lux" style="max-width:190px;" onchange="renderAdminVacCatalog()">
             <option value="all">All Packages</option>
-            <option value="active">Active Only</option>
+            <option value="active">Active in PWA</option>
             <option value="inactive">Inactive / Hidden</option>
             <option value="featured">Featured ★ Only</option>
           </select>
         </div>
         <span id="adminTourCount" style="font-size:12px;font-weight:700;color:#1D4ED8;background:#EFF6FF;padding:6px 12px;border-radius:999px;">0 Packages</span>
       </div>
-      <div id="adminToursCatalogGrid" class="featured-grid-luxury"></div>
+      <div id="adminVacCatalogList" class="featured-grid-luxury" style="margin-bottom:26px;"></div>
+      <div id="adminVacBookingsSection">
+        <div id="adminVacationsContainer" class="movements-stream" style="margin-bottom:26px;"></div>
+      </div>
     </div>
 
     <!-- TAB 15: TREKKINGS MANAGER (Add / Update / Remove Treks) -->
@@ -2036,8 +1997,13 @@
             <label class="form-label-lux">Category</label>
             <select id="editVacCat" class="form-input-lux">
               <option value="Beach">Beach</option>
+              <option value="Hill Station">Hill Station</option>
               <option value="Mountains">Mountains</option>
               <option value="Heritage">Heritage</option>
+              <option value="Adventure">Adventure</option>
+              <option value="Pilgrimage">Pilgrimage</option>
+              <option value="Tour Circuit">Tour Circuit</option>
+              <option value="Himalayan">Himalayan</option>
               <option value="International">International</option>
               <option value="Spiritual">Spiritual</option>
               <option value="Backwaters">Backwaters</option>
@@ -3675,11 +3641,12 @@
     }
     if (tourR.ok) {
       adminToursData = (await tourR.json()).tours || [];
+      const totalCatalog = (adminVacPackagesData || []).length + adminToursData.length;
       const bt = document.getElementById('badgeTours');
-      if (bt) bt.textContent = adminToursData.length;
+      if (bt) bt.textContent = totalCatalog;
       const bv = document.getElementById('badgeVacations');
-      if (bv) bv.textContent = (adminVacationsData.length + adminVacationBookingsData.length + adminVacPackagesData.length + adminToursData.length);
-      renderAdminToursCatalog();
+      if (bv) bv.textContent = (adminVacationsData.length + adminVacationBookingsData.length + totalCatalog);
+      renderAdminVacCatalog();
     }
     if (trekR.ok) {
       adminTreksData = (await trekR.json()).treks || [];
@@ -4103,60 +4070,7 @@
   }
 
   function renderAdminToursCatalog() {
-    const el = document.getElementById('adminToursCatalogGrid');
-    if (!el) return;
-    const q = (document.getElementById('adminTourSearch')?.value || '').trim().toLowerCase();
-    const st = document.getElementById('adminTourStatusFilter')?.value || 'all';
-    let list = Array.isArray(adminToursData) ? adminToursData.slice() : [];
-    if (q) {
-      list = list.filter(t =>
-        String(t.title || '').toLowerCase().includes(q) ||
-        String(t.destination || '').toLowerCase().includes(q) ||
-        String(t.category || '').toLowerCase().includes(q)
-      );
-    }
-    if (st === 'active') list = list.filter(t => t.isActive !== false && t.is_active !== 0);
-    else if (st === 'inactive') list = list.filter(t => t.isActive === false || t.is_active === 0);
-    else if (st === 'featured') list = list.filter(t => t.isFeatured || t.is_featured === 1);
-
-    const cntEl = document.getElementById('adminTourCount');
-    if (cntEl) cntEl.textContent = `${list.length} / ${adminToursData.length} Packages`;
-
-    if (!list.length) {
-      el.innerHTML = '<div style="padding:24px;color:var(--text-muted);">No matching tour packages found.</div>';
-      return;
-    }
-    el.innerHTML = list.map(t => {
-      const origP = Number(t.originalPriceINR || t.starting_price_inr || 0);
-      const sellP = Number(t.sellingPriceINR || t.priceINR || t.discountedRateINR || origP);
-      const discP = origP > sellP && origP > 0 ? Math.round(((origP - sellP) / origP) * 100) : 0;
-      const isAct = t.isActive !== false && t.is_active !== 0;
-      const isFeat = Boolean(t.isFeatured || t.is_featured === 1);
-      return `
-      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid ${isAct ? '#E2E8F0' : '#FCA5A5'};opacity:${isAct ? '1' : '0.78'};border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
-        ${t.image_url ? `<img src="${safeUrl(t.image_url, '/images/hero-himalaya.jpg')}" alt="${esc(t.title)}" style="width:100%;height:140px;object-fit:cover;">` : ''}
-        <div style="padding:14px;flex:1;display:flex;flex-direction:column;">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;gap:6px;flex-wrap:wrap;">
-            <span style="color:#2563EB;font-weight:700;">${esc(t.category || 'Tour')} · ${esc(t.duration || '')}</span>
-            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${isAct ? '#DCFCE7' : '#FEE2E2'};color:${isAct ? '#166534' : '#991B1B'};">${isAct ? 'Active' : 'Inactive'}</span>
-          </div>
-          <div style="font-size:16.5px;font-weight:700;color:#0F172A;margin:4px 0;">${isFeat ? '★ ' : ''}${esc(t.title)}</div>
-          <div style="font-size:12.5px;color:var(--text-muted);">${esc(t.destination)} ${t.startDate ? `· ${esc(t.startDate)} to ${esc(t.endDate || '')}` : ''}</div>
-          ${t.overview ? `<div style="font-size:12px;color:#64748B;margin-top:6px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(t.overview)}</div>` : ''}
-          <div style="margin-top:8px;font-size:14.5px;color:#0F172A;">
-            <strong>₹${sellP.toLocaleString('en-IN')}</strong> <span style="font-size:11.5px;color:#64748B;">/ person</span>
-            <small style="color:#64748B;text-decoration:line-through;margin-left:6px;">₹${origP.toLocaleString('en-IN')}</small>
-            ${discP > 0 ? `<span style="margin-left:6px;font-size:11px;font-weight:700;color:#C2410C;">${discP}% OFF</span>` : ''}
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto;padding-top:12px;">
-            <button type="button" onclick="openEditTourModal('${esc(t.id)}')" style="padding:7px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:12px;cursor:pointer;">Edit</button>
-            <button type="button" onclick="toggleAdminTourFlag('${esc(t.id)}', 'isFeatured', ${!isFeat})" style="padding:7px;border-radius:6px;border:1px solid #FDE68A;background:${isFeat ? '#FEF3C7' : '#FFFBEB'};color:#92400E;font-weight:700;font-size:12px;cursor:pointer;">${isFeat ? '★ Featured' : '☆ Feature'}</button>
-            <button type="button" onclick="toggleAdminTourFlag('${esc(t.id)}', 'isActive', ${!isAct})" style="padding:7px;border-radius:6px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-weight:700;font-size:12px;cursor:pointer;">${isAct ? 'Deactivate' : 'Activate'}</button>
-            <button type="button" onclick="removeAdminTour('${esc(t.id)}', '${esc(t.title).replace(/'/g, "\\'")}')" style="padding:7px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;font-size:12px;cursor:pointer;">Delete</button>
-          </div>
-        </div>
-      </div>`;
-    }).join('');
+    renderAdminVacCatalog();
   }
 
   function openEditTourModal(id) {
@@ -5187,28 +5101,101 @@
   function renderAdminVacCatalog() {
     const el = document.getElementById('adminVacCatalogList');
     if (!el) return;
-    if (!adminVacPackagesData.length) {
-      el.innerHTML = '<div style="padding:20px;color:var(--text-muted);">No vacation packages in catalog yet.</div>';
+    const q = (document.getElementById('adminTourSearch')?.value || '').trim().toLowerCase();
+    const st = document.getElementById('adminTourStatusFilter')?.value || 'all';
+
+    const unified = [];
+    (adminVacPackagesData || []).forEach(v => {
+      unified.push({
+        _source: 'vacation',
+        id: v.id,
+        title: v.title,
+        destination: v.destination,
+        category: v.category || 'Beach',
+        durationLabel: v.durationLabel || `${v.nights || 4} Nights / ${(v.nights || 4) + 1} Days`,
+        image: v.image || '/images/circuit-goa.jpg',
+        sellPrice: Number(v.pricePerPersonINR || 0),
+        origPrice: Number(v.baseRatePerPersonINR || v.pricePerPersonINR || 0),
+        discountPercent: Number(v.discountPercent || 0),
+        discountBadge: v.discountBadge || '',
+        startDate: v.startDate || '',
+        endDate: v.endDate || '',
+        overview: v.overview || '',
+        isActive: true,
+        isFeatured: true
+      });
+    });
+    (adminToursData || []).forEach(t => {
+      const origP = Number(t.originalPriceINR || t.starting_price_inr || 0);
+      const sellP = Number(t.sellingPriceINR || t.priceINR || t.discountedRateINR || origP);
+      const discP = origP > sellP && origP > 0 ? Math.round(((origP - sellP) / origP) * 100) : 0;
+      unified.push({
+        _source: 'tour',
+        id: t.id,
+        title: t.title,
+        destination: t.destination,
+        category: t.category || 'Tour Circuit',
+        durationLabel: t.duration || `${Number(t.days || 5)} Days`,
+        image: t.image_url || '/images/hero-himalaya.jpg',
+        sellPrice: sellP,
+        origPrice: origP,
+        discountPercent: discP,
+        discountBadge: discP > 0 ? `${discP}% OFF` : '',
+        startDate: t.startDate || t.start_date || '',
+        endDate: t.endDate || t.end_date || '',
+        overview: t.overview || '',
+        isActive: t.isActive !== false && t.is_active !== 0,
+        isFeatured: Boolean(t.isFeatured || t.is_featured === 1)
+      });
+    });
+
+    let list = unified;
+    if (q) {
+      list = list.filter(item =>
+        String(item.title || '').toLowerCase().includes(q) ||
+        String(item.destination || '').toLowerCase().includes(q) ||
+        String(item.category || '').toLowerCase().includes(q)
+      );
+    }
+    if (st === 'active') list = list.filter(item => item.isActive);
+    else if (st === 'inactive') list = list.filter(item => !item.isActive);
+    else if (st === 'featured') list = list.filter(item => item.isFeatured);
+
+    const cntEl = document.getElementById('adminTourCount');
+    if (cntEl) cntEl.textContent = `${list.length} / ${unified.length} Packages`;
+
+    if (!list.length) {
+      el.innerHTML = '<div style="padding:24px;color:var(--text-muted);">No matching vacation packages found.</div>';
       return;
     }
-    el.innerHTML = adminVacPackagesData.map(v => `
-      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;">
-        <img src="${safeUrl(v.image)}" alt="${esc(v.title)}" style="width:100%;height:140px;object-fit:cover;">
-        <div style="padding:14px;">
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:#2563EB;font-weight:700;">
-            <span>${esc(v.category)} · ${esc(v.durationLabel)}</span>
-            <span>${esc(v.discountBadge || '')}</span>
+
+    el.innerHTML = list.map(item => `
+      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid ${item.isActive ? '#E2E8F0' : '#FCA5A5'};opacity:${item.isActive ? '1' : '0.78'};border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
+        <img src="${safeUrl(item.image, '/images/circuit-goa.jpg')}" alt="${esc(item.title)}" style="width:100%;height:140px;object-fit:cover;">
+        <div style="padding:14px;flex:1;display:flex;flex-direction:column;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;gap:6px;flex-wrap:wrap;">
+            <span style="color:#2563EB;font-weight:700;">${esc(item.category)} · ${esc(item.durationLabel)}</span>
+            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${item.isActive ? '#DCFCE7' : '#FEE2E2'};color:${item.isActive ? '#166534' : '#991B1B'};">${item.isActive ? 'Active · PWA' : 'Inactive'}</span>
           </div>
-          <div style="font-size:17px;font-weight:700;color:#0F172A;margin:4px 0;">${esc(v.title)}</div>
-          <div style="font-size:12.5px;color:var(--text-muted);">${esc(v.destination)} ${v.startDate ? `· ${esc(v.startDate)} to ${esc(v.endDate || '')}` : ''}</div>
-          <div style="margin-top:8px;font-size:14px;color:#0F172A;">
-            ₹${Number(v.pricePerPersonINR).toLocaleString('en-IN')}/person
-            ${v.discountPercent > 0 ? `<small style="color:#64748B;text-decoration:line-through;margin-left:6px;">₹${Number(v.baseRatePerPersonINR).toLocaleString('en-IN')}</small>` : ''}
+          <div style="font-size:16.5px;font-weight:700;color:#0F172A;margin:4px 0;">${item._source === 'tour' && item.isFeatured ? '★ ' : ''}${esc(item.title)}</div>
+          <div style="font-size:12.5px;color:var(--text-muted);">${esc(item.destination)} ${item.startDate ? `· ${esc(item.startDate)} to ${esc(item.endDate || '')}` : ''}</div>
+          ${item.overview ? `<div style="font-size:12px;color:#64748B;margin-top:6px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(item.overview)}</div>` : ''}
+          <div style="margin-top:8px;font-size:14.5px;color:#0F172A;">
+            <strong>₹${item.sellPrice.toLocaleString('en-IN')}</strong> <span style="font-size:11.5px;color:#64748B;">/ person</span>
+            ${item.origPrice > item.sellPrice ? `<small style="color:#64748B;text-decoration:line-through;margin-left:6px;">₹${item.origPrice.toLocaleString('en-IN')}</small>` : ''}
+            ${item.discountPercent > 0 ? `<span style="margin-left:6px;font-size:11px;font-weight:700;color:#C2410C;">${item.discountPercent}% OFF</span>` : ''}
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
-            <button type="button" onclick="openEditVacModal('${esc(v.id)}')" style="padding:8px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;cursor:pointer;">Edit</button>
-            <button type="button" onclick="removeAdminVacPkg('${esc(v.id)}')" style="padding:8px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;cursor:pointer;">Remove</button>
-          </div>
+          ${item._source === 'vacation' ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding-top:12px;">
+            <button type="button" onclick="openEditVacModal('${esc(item.id)}')" style="padding:8px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:12px;cursor:pointer;">Edit</button>
+            <button type="button" onclick="removeAdminVacPkg('${esc(item.id)}')" style="padding:8px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;font-size:12px;cursor:pointer;">Remove</button>
+          </div>` : `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto;padding-top:12px;">
+            <button type="button" onclick="openEditTourModal('${esc(item.id)}')" style="padding:7px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:12px;cursor:pointer;">Edit</button>
+            <button type="button" onclick="toggleAdminTourFlag('${esc(item.id)}', 'isFeatured', ${!item.isFeatured})" style="padding:7px;border-radius:6px;border:1px solid #FDE68A;background:${item.isFeatured ? '#FEF3C7' : '#FFFBEB'};color:#92400E;font-weight:700;font-size:12px;cursor:pointer;">${item.isFeatured ? '★ Featured' : '☆ Feature'}</button>
+            <button type="button" onclick="toggleAdminTourFlag('${esc(item.id)}', 'isActive', ${!item.isActive})" style="padding:7px;border-radius:6px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-weight:700;font-size:12px;cursor:pointer;">${item.isActive ? 'Deactivate' : 'Activate'}</button>
+            <button type="button" onclick="removeAdminTour('${esc(item.id)}', '${esc(item.title).replace(/'/g, "\\'")}')" style="padding:7px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;font-size:12px;cursor:pointer;">Delete</button>
+          </div>`}
         </div>
       </div>`).join('');
   }
@@ -5228,7 +5215,8 @@
         endDate: document.getElementById('vacPkgEnd').value,
         imageUrl: document.getElementById('vacPkgPhotoUrl').value.trim() || '/images/circuit-goa.jpg',
         inclusions: document.getElementById('vacPkgInclusions').value,
-        highlights: document.getElementById('vacPkgHighlights').value
+        highlights: document.getElementById('vacPkgHighlights').value,
+        overview: document.getElementById('vacPkgOverview')?.value.trim() || ''
     })
     });
     const d = await res.json();

@@ -288,6 +288,34 @@ test('HTTP endpoints: /api/tours search/filter/sort, /api/tours/:id, /tour-packa
     assert.equal(vacEdit.body.package.discountPercent, 15);
     const vacDel = await req(`/api/admin/vacation-packages/${encodeURIComponent(vacAdd.body.package.id)}`, { method: 'DELETE', headers: adminHeaders });
     assert.equal(vacDel.status, 200);
+
+    // 8. Unified /api/vacation-packages returns both vacation & imported tour packages, and allows booking tour_pkg_01
+    const unifiedVac = await req('/api/vacation-packages');
+    assert.equal(unifiedVac.status, 200);
+    assert.ok(unifiedVac.body.packages.some(p => p.id === 'coorg-ooty'), 'Includes default vacation package');
+    assert.ok(unifiedVac.body.packages.some(p => p.id === 'tour_pkg_01'), 'Includes imported 67 catalog package in Vacation Escape');
+    const futDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    const custToken = authSvc.generateSignedToken({
+      userId: 'cust_unified_vac_test',
+      role: 'customer',
+      email: 'unified_vac@example.com',
+      displayName: 'Unified Test Traveler'
+    });
+    const custHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${custToken}` };
+    const bookTourInVac = await req('/api/vacation-bookings', { method: 'POST', headers: custHeaders }, {
+      packageId: 'tour_pkg_01',
+      passengerName: 'Unified Test Traveler',
+      age: 30,
+      contactNumber: '+919888811111',
+      numPeople: 2,
+      pickupAddress: 'Kolkata',
+      destination: 'Purulia',
+      travelDate: futDate
+    });
+    assert.equal(bookTourInVac.status, 201);
+    assert.equal(bookTourInVac.body.booking.packageId, 'tour_pkg_01');
+    assert.equal(bookTourInVac.body.booking.pricePerPersonINR, 11399);
+    assert.equal(bookTourInVac.body.booking.totalAmountINR, 22798);
   } finally {
     await new Promise(resolve => srv.close(resolve));
     try { appHandler.db.close && appHandler.db.close(); } catch (_) {}

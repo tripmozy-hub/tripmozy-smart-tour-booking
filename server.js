@@ -1912,7 +1912,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   // VACATION ESCAPE PACKAGES & BOOKING APIs
   // --------------------------------------------------------------------------
   if (pathname === '/api/vacation-packages' && method === 'GET') {
-    sendJson(200, { success: true, packages: vacationService.getCatalog() });
+    sendJson(200, { success: true, packages: vacationService.getUnifiedCatalog() });
     return;
   }
 
