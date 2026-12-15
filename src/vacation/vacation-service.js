@@ -6,7 +6,7 @@
 
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
-const { calculateDiscountPercent, resolvePackageImage } = require('../tours/tour-catalog-data');
+const { calculateDiscountPercent, resolvePackageImage, isTrekPackageRow } = require('../tours/tour-catalog-data');
 
 const VACATION_PACKAGES = Object.freeze([
   {
@@ -315,7 +315,9 @@ class VacationService {
   }
 
   getUnifiedCatalog() {
-    const vacRows = this.getCatalog().map(v => ({ ...v, packageType: 'vacation' }));
+    const vacRows = this.getCatalog()
+      .filter(v => !isTrekPackageRow(v))
+      .map(v => ({ ...v, packageType: 'vacation' }));
     const seenIds = new Set(vacRows.map(v => v.id));
     let tourRows = [];
     try {
@@ -327,7 +329,7 @@ class VacationService {
                  created_at DESC
       `);
       for (const r of rows) {
-        if (seenIds.has(r.id)) continue;
+        if (seenIds.has(r.id) || isTrekPackageRow(r)) continue;
         tourRows.push(this.formatTourAsVacationPackage(r));
         seenIds.add(r.id);
       }

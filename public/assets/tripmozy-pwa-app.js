@@ -2899,19 +2899,23 @@
             trekEl.innerHTML = '<div style="background:#fff;border-radius:14px;padding:24px;text-align:center;color:#6E727B;">No matching treks found. Try clearing your search.</div>';
           } else {
             trekEl.innerHTML = filtered.map(function (t) {
+              var badgeTxt = t.discountBadge || t.difficulty || 'TREK';
+              var origP = Number(t.baseRatePerPersonINR || 0);
+              var sellP = Number(t.pricePerPersonINR || 0);
+              var origHtml = origP > sellP ? ('<small style="font-size:11px;color:#6E727B;text-decoration:line-through;margin-right:4px;">&#8377;' + origP.toLocaleString('en-IN') + '</small>') : '';
               return [
                 '<article class="tma-place-card" data-trek-pkg-id="' + esc(t.id) + '" style="position:relative;">',
                 '  <div style="position:relative;">',
-                '    <img class="tma-place-img" src="' + t.image + '" alt="' + esc(t.title) + '">',
-                '    <span class="tma-vac-badge-off">' + esc(t.discountBadge || t.difficulty || 'TREK') + '</span>',
+                '    <img class="tma-place-img" src="' + esc(t.image || '/images/hero-himalaya.jpg') + '" alt="' + esc(t.title) + '" loading="lazy">',
+                (badgeTxt ? '    <span class="tma-vac-badge-off">' + esc(badgeTxt) + '</span>' : ''),
                 '  </div>',
                 '  <div class="tma-place-body">',
                 '    <div class="tma-place-meta"><span class="tma-place-tag">' + esc(t.difficulty || 'Moderate') + (t.altitudeFt ? ' · ' + esc(t.altitudeFt) : '') + '</span><span class="tma-place-dur">' + esc(t.durationLabel) + '</span></div>',
                 '    <div class="tma-place-title">' + esc(t.title) + '</div>',
-                '    <div class="tma-place-desc">' + esc(t.destination) + ' · &#9733; ' + t.rating + ' (' + esc(t.reviewsLabel || 'Verified') + ')</div>',
+                '    <div class="tma-place-desc">' + esc(t.destination) + ' · &#9733; ' + esc(String(t.rating || '4.8')) + ' (' + esc(t.reviewsLabel || 'Verified') + ')</div>',
                 '    <div class="tma-place-foot">',
-                '      <div class="tma-place-price">&#8377;' + t.pricePerPersonINR.toLocaleString('en-IN') + '<span>/person</span></div>',
-                '      <button type="button" class="tma-pill-cta is-amber">View Trek &rarr;</button>',
+                '      <div class="tma-place-price">' + origHtml + '&#8377;' + sellP.toLocaleString('en-IN') + '<span>/person</span></div>',
+                '      <button type="button" class="tma-pill-cta is-amber">Book / View &rarr;</button>',
                 '    </div>',
                 '  </div>',
                 '</article>'

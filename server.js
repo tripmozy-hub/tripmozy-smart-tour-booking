@@ -1817,7 +1817,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   // TREKKINGS CATALOG & BOOKING APIs
   // --------------------------------------------------------------------------
   if (pathname === '/api/treks' && method === 'GET') {
-    sendJson(200, { success: true, treks: trekService.getCatalog() });
+    sendJson(200, { success: true, treks: trekService.getUnifiedCatalog() });
     return;
   }
 
@@ -4437,7 +4437,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     const adminCtx = verifyAdminAuth();
     if (!adminCtx) return;
     try {
-      sendJson(200, { success: true, treks: trekService.getCatalog() });
+      sendJson(200, { success: true, treks: trekService.getUnifiedCatalog() });
     } catch (e) {
       sendJson(403, { error: e.message });
     }

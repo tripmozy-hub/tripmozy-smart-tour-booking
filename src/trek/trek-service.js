@@ -6,6 +6,7 @@
 
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
+const { calculateDiscountPercent, resolvePackageImage, isTrekPackageRow } = require('../tours/tour-catalog-data');
 
 const DEFAULT_TREKS = Object.freeze([
   {
@@ -215,6 +216,72 @@ class TrekService {
     return DEFAULT_TREKS;
   }
 
+  formatTourAsTrek(row) {
+    if (!row) return null;
+    let inclusions = [];
+    let highlights = [];
+    try { inclusions = JSON.parse(row.inclusions_json || '[]'); } catch (_) {}
+    try { highlights = JSON.parse(row.highlights_json || '[]'); } catch (_) {}
+    const orig = Number(row.original_price_inr || row.starting_price_inr || 0);
+    const sell = Number(row.selling_price_inr || row.discounted_rate_inr || row.starting_price_inr || orig);
+    const discPct = calculateDiscountPercent(orig, sell);
+    const nights = Number(row.nights || Math.max(1, Number(row.days || 5) - 1));
+    const days = Number(row.days || (nights + 1));
+    const overview = String(row.overview || '');
+    const lowerOv = overview.toLowerCase();
+    let difficulty = 'Moderate';
+    if (lowerOv.includes('difficult') || lowerOv.includes('challenging') || lowerOv.includes('strenuous')) difficulty = 'Challenging';
+    else if (lowerOv.includes('expedition') || lowerOv.includes('peak')) difficulty = 'Expedition';
+    else if (lowerOv.includes('easy') && !lowerOv.includes('moderate')) difficulty = 'Easy';
+    const altMatch = overview.match(/(\d[\d,\-–]*\s*ft)/i);
+
+    return {
+      id: row.id,
+      title: row.title,
+      destination: row.destination,
+      difficulty,
+      altitudeFt: altMatch ? altMatch[1] : '',
+      durationLabel: row.duration || `${nights} Nights / ${days} Days`,
+      nights,
+      days,
+      baseRatePerPersonINR: orig,
+      pricePerPersonINR: sell,
+      discountPercent: discPct,
+      discountBadge: discPct > 0 ? `${discPct}% OFF` : (row.badge && row.badge !== 'Package' ? row.badge : ''),
+      rating: 4.8,
+      reviewsLabel: 'Verified Trek',
+      startDate: row.start_date || '',
+      endDate: row.end_date || '',
+      image: resolvePackageImage(row.image_url, row.destination, row.title),
+      overview,
+      inclusions: Array.isArray(inclusions) ? inclusions : [],
+      highlights: Array.isArray(highlights) ? highlights : [],
+      packageType: 'tour_trek',
+      createdAt: row.created_at
+    };
+  }
+
+  getUnifiedCatalog() {
+    const trekRows = this.getCatalog().map(t => ({ ...t, packageType: 'trek' }));
+    const seenIds = new Set(trekRows.map(t => t.id));
+    let importedTreks = [];
+    try {
+      const rows = this.db.query(`
+        SELECT * FROM featured_tour_cards
+        WHERE COALESCE(is_active, 1) = 1
+        ORDER BY COALESCE(is_featured, 1) DESC, display_order ASC,
+                 CASE WHEN source_package_id IS NULL THEN 999999 ELSE source_package_id END ASC,
+                 created_at DESC
+      `);
+      for (const r of rows) {
+        if (seenIds.has(r.id) || !isTrekPackageRow(r)) continue;
+        importedTreks.push(this.formatTourAsTrek(r));
+        seenIds.add(r.id);
+      }
+    } catch (_) {}
+    return [...trekRows, ...importedTreks];
+  }
+
   addTrek(payload = {}, actorContext) {
     if (!actorContext || !actorContext.isAdmin()) {
       throw new AccessControlError('Administrator privileges required');
@@ -380,7 +447,7 @@ class TrekService {
   }
 
   getTrekByIdOrDestination(trekId, destination = '') {
-    const list = this.getCatalog();
+    const list = this.getUnifiedCatalog();
     if (trekId) {
       const match = list.find(t => t.id === trekId);
       if (match) return match;

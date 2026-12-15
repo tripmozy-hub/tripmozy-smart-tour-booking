@@ -289,11 +289,21 @@ test('HTTP endpoints: /api/tours search/filter/sort, /api/tours/:id, /tour-packa
     const vacDel = await req(`/api/admin/vacation-packages/${encodeURIComponent(vacAdd.body.package.id)}`, { method: 'DELETE', headers: adminHeaders });
     assert.equal(vacDel.status, 200);
 
-    // 8. Unified /api/vacation-packages returns both vacation & imported tour packages, and allows booking tour_pkg_01
+    // 8. Unified /api/vacation-packages excludes treks, includes non-trek tours, and books tour_pkg_01
     const unifiedVac = await req('/api/vacation-packages');
     assert.equal(unifiedVac.status, 200);
     assert.ok(unifiedVac.body.packages.some(p => p.id === 'coorg-ooty'), 'Includes default vacation package');
     assert.ok(unifiedVac.body.packages.some(p => p.id === 'tour_pkg_01'), 'Includes imported 67 catalog package in Vacation Escape');
+    assert.ok(unifiedVac.body.packages.some(p => p.id === 'tour_pkg_03'), 'Keeps non-trek Sandakphu Tour Package in Vacation Escape');
+    assert.ok(!unifiedVac.body.packages.some(p => p.id === 'tour_pkg_12'), 'Excludes Kedarkantha Trek from Vacation Escape');
+    assert.ok(!unifiedVac.body.packages.some(p => p.id === 'tour_pkg_17'), 'Excludes Roopkund Trek from Vacation Escape');
+
+    // 9. /api/treks includes curated treks + all imported trek packages, and supports booking
+    const treksRes = await req('/api/treks');
+    assert.equal(treksRes.status, 200);
+    assert.ok(treksRes.body.treks.some(t => t.id === 'trek-hampta-pass'), 'Includes curated trek');
+    assert.ok(treksRes.body.treks.some(t => t.id === 'tour_pkg_12'), 'Includes Kedarkantha Trek in Trekkings');
+    assert.ok(treksRes.body.treks.some(t => t.id === 'tour_pkg_17'), 'Includes Roopkund Trek in Trekkings');
     const futDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
     const custToken = authSvc.generateSignedToken({
       userId: 'cust_unified_vac_test',
@@ -316,6 +326,19 @@ test('HTTP endpoints: /api/tours search/filter/sort, /api/tours/:id, /tour-packa
     assert.equal(bookTourInVac.body.booking.packageId, 'tour_pkg_01');
     assert.equal(bookTourInVac.body.booking.pricePerPersonINR, 11399);
     assert.equal(bookTourInVac.body.booking.totalAmountINR, 22798);
+
+    const bookTrekFromCatalog = await req('/api/trek-bookings', { method: 'POST', headers: custHeaders }, {
+      trekId: 'tour_pkg_12',
+      passengerName: 'Unified Trek Traveler',
+      age: 28,
+      contactNumber: '+919888811112',
+      numPeople: 2,
+      pickupAddress: 'Dehradun',
+      destination: 'Sankri',
+      travelDate: futDate
+    });
+    assert.equal(bookTrekFromCatalog.status, 201);
+    assert.equal(bookTrekFromCatalog.body.booking.package_id, 'tour_pkg_12');
   } finally {
     await new Promise(resolve => srv.close(resolve));
     try { appHandler.db.close && appHandler.db.close(); } catch (_) {}

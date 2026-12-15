@@ -740,6 +740,15 @@ function toCanonicalTourPackage(raw) {
   };
 }
 
+function isTrekPackageRow(row = {}) {
+  const cat = String(row.category || '').trim().toLowerCase();
+  if (cat === 'trekking' || cat === 'trek') return true;
+  const overview = String(row.overview || row.description || '').toLowerCase();
+  if (overview.includes('non-trek')) return false;
+  const title = String(row.title || '').trim().toLowerCase();
+  return /\btrek\b|\btrekkings?\b/.test(title);
+}
+
 const CANONICAL_TOUR_PACKAGES = Object.freeze(RAW_TOUR_PACKAGES.map(toCanonicalTourPackage));
 
 module.exports = {
@@ -750,5 +759,6 @@ module.exports = {
   extractVerifiedItinerary,
   extractVerifiedFacilities,
   resolvePackageImage,
+  isTrekPackageRow,
   toCanonicalTourPackage
 };
