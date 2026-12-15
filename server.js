@@ -550,6 +550,12 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/my-trips' || pathname === '/trips') {
+    res.writeHead(302, { Location: '/?pwa-app=1#my-trips' });
+    res.end();
+    return;
+  }
+
   if (pathname === '/tour-package' || pathname.match(/^\/tours\/[^/]+$/)) {
     sendHtml(path.join(__dirname, 'public', 'tour-package.html'));
     return;

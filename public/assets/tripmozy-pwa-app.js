@@ -222,8 +222,8 @@
       '.tma-member-card{border-radius:14px;background:linear-gradient(135deg,#14171C 0%,#252932 100%);color:#F7F5F0;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;box-shadow:0 10px 24px rgba(20,23,28,0.14);}',
       '.tma-quick-access{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;}',
       '.tma-qa-tile{background:#FFFFFF;border:1px solid rgba(20,23,28,0.07);border-radius:12px;padding:11px 6px;text-align:center;text-decoration:none;color:#14171C;font-size:11.5px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(20,23,28,0.03);}',
-      '.tma-bottom-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;z-index:45;background:rgba(255,255,255,0.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(20,23,28,0.08);display:grid;grid-template-columns:repeat(5,1fr);padding:7px 4px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(20,23,28,0.05);}',
-      '.tma-nav-btn{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:#7C8089;cursor:pointer;padding:4px 0;font-family:inherit;}',
+      '.tma-bottom-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;z-index:120;pointer-events:auto;touch-action:manipulation;background:rgba(255,255,255,0.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(20,23,28,0.08);display:grid;grid-template-columns:repeat(5,1fr);padding:7px 4px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(20,23,28,0.05);}',
+      '.tma-nav-btn{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:#7C8089;cursor:pointer;padding:4px 0;font-family:inherit;touch-action:manipulation;}',
       '.tma-nav-btn.is-active{color:#9E6B30;}',
       '.tma-nav-btn svg{width:20px;height:20px;stroke-width:1.75;}',
       '.tma-embed-bar{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:14px;z-index:2147483001;}',
@@ -1332,24 +1332,68 @@
     }
 
     function loadMyTripsFeed() {
+      var listEl = document.getElementById('tmaMyTripsList');
+      var setCnt = function (id, val) { var el = document.getElementById(id); if (el) el.textContent = String(val || 0); };
       var tok = getCustomerToken();
       var hdrs = {};
       if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
       fetch('/api/customer/my-trips', { headers: hdrs, credentials: 'same-origin', cache: 'no-store' })
-        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (r) {
+          if (r && (r.status === 401 || r.status === 403)) return { authRequired: true };
+          if (!r || !r.ok) return { failed: true };
+          return r.json();
+        })
         .then(function (d) {
-          if (!d || !d.success) return;
+          if (d && d.authRequired) {
+            cachedMyTrips = [];
+            ['tmaCntAll', 'tmaCntCab', 'tmaCntTour', 'tmaCntTravel', 'tmaCntVac'].forEach(function (id) { setCnt(id, 0); });
+            if (listEl) {
+              listEl.innerHTML = [
+                '<div style="background:#FFFFFF;border:1px solid #E2DDD3;border-radius:16px;padding:24px 18px;text-align:center;box-shadow:0 6px 20px rgba(13,27,42,0.06);">',
+                '  <div style="font-size:16px;font-weight:800;color:#0B2239;margin-bottom:6px;">Sign in to view My Trips</div>',
+                '  <div style="font-size:13px;color:#5A6475;line-height:1.5;margin-bottom:14px;">Access your booked Cabs, Auto Tours, Travel Transfers &amp; Vacation Packages anytime.</div>',
+                '  <button type="button" id="tmaMyTripsSignInBtn" class="tma-vac-orange-btn" style="width:100%;max-width:260px;margin:0 auto 10px;">Sign In / Create Account &rarr;</button>',
+                '  <div><button type="button" id="tmaMyTripsRetryBtn" style="background:none;border:none;color:#1D4ED8;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">Already signed in? Refresh Trips</button></div>',
+                '</div>'
+              ].join('');
+              var siBtn = document.getElementById('tmaMyTripsSignInBtn');
+              if (siBtn) siBtn.addEventListener('click', function () { openSignInPage(); });
+              var rtBtn = document.getElementById('tmaMyTripsRetryBtn');
+              if (rtBtn) rtBtn.addEventListener('click', loadMyTripsFeed);
+            }
+            return;
+          }
+          if (!d || !d.success || d.failed) {
+            if (listEl) {
+              listEl.innerHTML = [
+                '<div style="background:#FFFFFF;border:1px solid #FECACA;border-radius:16px;padding:22px 18px;text-align:center;">',
+                '  <div style="font-size:15px;font-weight:800;color:#991B1B;margin-bottom:6px;">Could not load your trips</div>',
+                '  <div style="font-size:12.5px;color:#5A6475;margin-bottom:12px;">Please check your connection and try again.</div>',
+                '  <button type="button" id="tmaMyTripsRetryBtn" class="tma-vac-navy-btn" style="max-width:200px;margin:0 auto;">Try Again</button>',
+                '</div>'
+              ].join('');
+              var rtBtn2 = document.getElementById('tmaMyTripsRetryBtn');
+              if (rtBtn2) rtBtn2.addEventListener('click', loadMyTripsFeed);
+            }
+            return;
+          }
           cachedMyTrips = Array.isArray(d.trips) ? d.trips : [];
           var c = d.counts || {};
-          var setCnt = function (id, val) { var el = document.getElementById(id); if (el) el.textContent = String(val || 0); };
           setCnt('tmaCntAll', c.all);
           setCnt('tmaCntCab', c.cab);
           setCnt('tmaCntTour', c.tour);
           setCnt('tmaCntTravel', c.travel);
           setCnt('tmaCntVac', c.vacation);
           renderMyTripsList();
+          if (typeof window.tmRefreshPwa3D === 'function') window.tmRefreshPwa3D();
         })
-        .catch(function () {});
+        .catch(function () {
+          if (listEl) {
+            listEl.innerHTML = '<div style="background:#FFFFFF;border:1px solid #FECACA;border-radius:16px;padding:22px 18px;text-align:center;"><div style="font-size:14px;font-weight:700;color:#991B1B;margin-bottom:10px;">Unable to load trips right now.</div><button type="button" id="tmaMyTripsRetryBtn" class="tma-vac-navy-btn" style="max-width:180px;margin:0 auto;">Retry</button></div>';
+            var rtBtn3 = document.getElementById('tmaMyTripsRetryBtn');
+            if (rtBtn3) rtBtn3.addEventListener('click', loadMyTripsFeed);
+          }
+        });
     }
 
     var captainPollTimer = null;
@@ -2545,9 +2589,24 @@
       });
     }
 
-    if (window.location.hash === '#my-trips' || window.location.hash === '#trips') {
-      setTab('trips');
+    function syncHashTabFromLocation() {
+      var h = String(window.location.hash || '').toLowerCase();
+      var sp = new URLSearchParams(window.location.search || '');
+      var qTab = String(sp.get('tab') || sp.get('view') || '').toLowerCase();
+      if (h === '#my-trips' || h === '#trips' || qTab === 'trips' || qTab === 'my-trips') {
+        setTab('trips');
+      } else if (h === '#offers' || qTab === 'offers') {
+        setTab('offers');
+      } else if (h === '#support' || qTab === 'support') {
+        setTab('support');
+      } else if (h === '#more' || qTab === 'more') {
+        setTab('more');
+      } else if (h === '#vacation-escape' || qTab === 'vacation-escape') {
+        setTab('vacation-escape');
+      }
     }
+    syncHashTabFromLocation();
+    window.addEventListener('hashchange', syncHashTabFromLocation);
 
     shell.querySelectorAll('[data-tma-tab]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {

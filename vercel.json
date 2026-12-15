@@ -58,6 +58,8 @@
     { "source": "/vacation-escape", "destination": "/vacation-escape.html" },
     { "source": "/booking", "destination": "/customer-booking.html" },
     { "source": "/my-booking", "destination": "/customer-booking.html" },
+    { "source": "/my-trips", "destination": "/api/index.js?__url=/my-trips" },
+    { "source": "/trips", "destination": "/api/index.js?__url=/trips" },
     { "source": "/login", "destination": "/login.html" },
     { "source": "/signin", "destination": "/login.html" },
     { "source": "/customer-login", "destination": "/login.html" },
