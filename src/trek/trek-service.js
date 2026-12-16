@@ -202,6 +202,7 @@ class TrekService {
       startDate: row.start_date || '',
       endDate: row.end_date || '',
       image: resolvePlacePhoto({
+        id: row.id,
         title: row.title,
         destination: row.destination,
         currentImageUrl: row.image_url,

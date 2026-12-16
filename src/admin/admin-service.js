@@ -454,6 +454,7 @@ class AdminService {
     return cards.map(c => ({
       ...c,
       image_url: resolvePlacePhoto({
+        id: c.id,
         title: c.title,
         destination: c.destination,
         currentImageUrl: c.image_url,

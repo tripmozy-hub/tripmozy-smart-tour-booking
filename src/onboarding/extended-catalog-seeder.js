@@ -29,6 +29,7 @@ function seedExtendedCatalog(db) {
       `);
       for (const p of (data.vacations || [])) {
         const img = resolvePlacePhoto({
+          id: p.id,
           title: p.title,
           destination: p.destination,
           currentImageUrl: p.image_url,
@@ -55,6 +56,7 @@ function seedExtendedCatalog(db) {
       `);
       for (const t of (data.treks || [])) {
         const img = resolvePlacePhoto({
+          id: t.id,
           title: t.title,
           destination: t.destination,
           currentImageUrl: t.image_url,
@@ -81,6 +83,7 @@ function seedExtendedCatalog(db) {
       `);
       for (const c of (data.tours || [])) {
         const img = resolvePlacePhoto({
+          id: c.id,
           title: c.title,
           destination: c.destination,
           currentImageUrl: c.image_url,
