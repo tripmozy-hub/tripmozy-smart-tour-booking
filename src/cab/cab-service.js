@@ -593,7 +593,85 @@ class CabService {
     return rows.map(r => this.formatRide(r, { revealCustomerPii: true }));
   }
 
+  refreshDriverCancellationWindow(vendorId = null, dbRunner = this.db) {
+    const globalLimit = this.getDriverCancellationLimit();
+    const vendorFilterSql = vendorId ? 'AND driver_id = ?' : '';
+    const vendorParams = vendorId ? [vendorId] : [];
+    const normalizedCancelledAt = "datetime(replace(replace(substr(cancelled_at, 1, 19), 'T', ' '), 'Z', ''))";
+
+    const expiredRes = dbRunner.execute(
+      `UPDATE cab_driver_cancellations
+       SET is_active_strike = 0,
+           reset_at = COALESCE(reset_at, datetime('now')),
+           reset_note = COALESCE(NULLIF(reset_note, ''), 'Auto-reset after 24 hours')
+       WHERE is_active_strike = 1
+         AND ${normalizedCancelledAt} <= datetime('now', '-24 hours')
+         ${vendorFilterSql}`,
+      vendorParams
+    );
+    const expiredStrikes = Number(expiredRes?.changes || 0);
+
+    const targetVendors = vendorId
+      ? dbRunner.query('SELECT id, driver_cancel_count, driver_cancel_blocked, driver_cancel_limit, updated_at, created_at FROM vendor_accounts WHERE id = ?', [vendorId])
+      : dbRunner.query('SELECT id, driver_cancel_count, driver_cancel_blocked, driver_cancel_limit, updated_at, created_at FROM vendor_accounts WHERE COALESCE(driver_cancel_count, 0) > 0 OR COALESCE(driver_cancel_blocked, 0) = 1');
+
+    let resetDrivers = 0;
+    let oldestActiveStrikeAt = null;
+
+    for (const v of targetVendors) {
+      const agg = dbRunner.queryOne(
+        `SELECT COUNT(*) AS cnt, MIN(${normalizedCancelledAt}) AS oldest_at
+         FROM cab_driver_cancellations
+         WHERE driver_id = ?
+           AND is_active_strike = 1
+           AND ${normalizedCancelledAt} > datetime('now', '-24 hours')`,
+        [v.id]
+      );
+      const activeStrikes = Number(agg?.cnt || 0);
+      if (vendorId && agg?.oldest_at) {
+        oldestActiveStrikeAt = agg.oldest_at;
+      }
+
+      const limit = v.driver_cancel_limit !== null && v.driver_cancel_limit !== undefined
+        ? Math.max(1, Number(v.driver_cancel_limit))
+        : globalLimit;
+      const recordedCount = Math.max(0, Number(v.driver_cancel_count || 0));
+      const wasBlocked = Boolean(v.driver_cancel_blocked);
+
+      let nextCount = activeStrikes;
+      if (activeStrikes === 0 && recordedCount > 0) {
+        const legacyExpired = dbRunner.queryOne(
+          `SELECT 1 AS expired FROM vendor_accounts
+           WHERE id = ?
+             AND datetime(replace(replace(substr(COALESCE(updated_at, created_at), 1, 19), 'T', ' '), 'Z', '')) <= datetime('now', '-24 hours')`,
+          [v.id]
+        );
+        if (legacyExpired) {
+          nextCount = 0;
+        } else if (expiredStrikes === 0) {
+          nextCount = recordedCount;
+        }
+      }
+
+      const nextBlocked = nextCount >= limit ? 1 : 0;
+      if (nextCount !== recordedCount || nextBlocked !== (wasBlocked ? 1 : 0)) {
+        dbRunner.execute(
+          `UPDATE vendor_accounts
+           SET driver_cancel_count = ?, driver_cancel_blocked = ?, updated_at = datetime('now')
+           WHERE id = ?`,
+          [nextCount, nextBlocked, v.id]
+        );
+        if (nextCount < recordedCount || (!nextBlocked && wasBlocked)) {
+          resetDrivers += 1;
+        }
+      }
+    }
+
+    return { expiredStrikes, resetDrivers, oldestActiveStrikeAt };
+  }
+
   getDriverProfile(vendorId) {
+    const { oldestActiveStrikeAt } = this.refreshDriverCancellationWindow(vendorId);
     const drv = this.db.queryOne('SELECT * FROM vendor_accounts WHERE id = ?', [vendorId]);
     if (!drv) return null;
     const globalLimit = this.getDriverCancellationLimit();
@@ -603,6 +681,16 @@ class CabService {
     const count = Math.max(0, Number(drv.driver_cancel_count || 0));
     const remaining = Math.max(0, limit - count);
     const blocked = Boolean(drv.driver_cancel_blocked || count >= limit);
+
+    let nextCancelResetAt = null;
+    if (count > 0) {
+      const refIso = (oldestActiveStrikeAt || drv.updated_at || drv.created_at || '').trim();
+      const normalized = refIso ? (refIso.includes('T') ? refIso : `${refIso.replace(' ', 'T')}Z`) : '';
+      const parsedMs = normalized ? Date.parse(normalized) : NaN;
+      if (Number.isFinite(parsedMs)) {
+        nextCancelResetAt = new Date(parsedMs + 24 * 60 * 60 * 1000).toISOString();
+      }
+    }
 
     return {
       id: drv.id,
@@ -617,7 +705,8 @@ class CabService {
       cancelCount: count,
       cancelLimit: limit,
       remainingCancellations: remaining,
-      isCancelBlocked: blocked
+      isCancelBlocked: blocked,
+      nextCancelResetAt
     };
   }
 
@@ -808,6 +897,7 @@ class CabService {
     }
 
     return this.db.transaction((tx) => {
+      this.refreshDriverCancellationWindow(vendorId, tx);
       const driver = tx.queryOne('SELECT * FROM vendor_accounts WHERE id = ?', [vendorId]);
       if (!driver || String(driver.status).toLowerCase() !== 'active') {
         throw new AccessControlError('Driver account is suspended or inactive');
@@ -988,6 +1078,7 @@ class CabService {
         throw new Error(`Ride cannot be cancelled from current status "${ride.status}"`);
       }
 
+      this.refreshDriverCancellationWindow(vendorId, tx);
       const driver = tx.queryOne('SELECT * FROM vendor_accounts WHERE id = ?', [vendorId]);
       if (!driver) throw new Error('Driver account not found');
 
@@ -1278,6 +1369,7 @@ class CabService {
 
   getAllDriversWithStats(actorContext) {
     this.assertAdmin(actorContext);
+    this.refreshDriverCancellationWindow();
     const globalLimit = this.getDriverCancellationLimit();
     const vendors = this.db.query(`
       SELECT * FROM vendor_accounts

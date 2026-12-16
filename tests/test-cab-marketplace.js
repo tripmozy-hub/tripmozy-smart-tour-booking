@@ -169,3 +169,81 @@ test('Cab Vendor Marketplace: advance booking, two-way bargaining, 30% payment, 
 
   try { fs.unlinkSync(tmpDb); } catch (_) {}
 });
+
+test('Cab Driver Cancellation Limit auto-refreshes to 0 after every 24 hours', async () => {
+  process.env.NODE_ENV = 'test';
+  const tmpDb = path.join(os.tmpdir(), `tm_cab_cancel_24h_${Date.now()}.sqlite`);
+  process.env.DATABASE_FILE = tmpDb;
+
+  const { TripMozyDatabase } = require('../src/db/database');
+  const { CabService } = require('../src/cab/cab-service');
+  const { NotificationService } = require('../src/notifications/notification-service');
+
+  const db = new TripMozyDatabase(tmpDb);
+  await db.ready;
+  const notif = new NotificationService(db);
+  const cab = new CabService(db, notif);
+
+  const uId = db.uuid();
+  const vId = db.uuid();
+  db.execute("INSERT INTO user_profiles (id, email, phone, role, display_name, status) VALUES (?, 'drv24@test.com', '+919900003333', 'vendor', 'Driver 24h', 'active')", [uId]);
+  db.execute("INSERT INTO vendor_accounts (id, user_id, business_name, contact_person, contact_phone, contact_email, verification_status, account_scope, vehicle_type, vehicle_number, seating_capacity, is_driver_online, driver_cancel_count, driver_cancel_blocked, status) VALUES (?, ?, '24h Cabs', 'Driver 24h', '+919900003333', 'drv24@test.com', 'verified', 'cab_only', 'AC Sedan', 'WB03T3333', 4, 1, 3, 1, 'active')", [vId, uId]);
+
+  const r1 = db.uuid();
+  const r2 = db.uuid();
+  const r3 = db.uuid();
+  const r4 = db.uuid();
+  for (const [idx, rid] of [r1, r2, r3, r4].entries()) {
+    db.execute(
+      `INSERT INTO cab_rides (id, ride_reference, customer_name, customer_phone, pickup_address, pickup_lat, pickup_lng, destination_address, destination_lat, destination_lng, distance_km, estimated_fare_inr, assigned_driver_id, status)
+       VALUES (?, ?, 'Test Rider', '+919900004444', 'Pickup', 22.57, 88.36, 'Drop', 22.60, 88.40, 10, 400, ?, ?)`,
+      [rid, `TMCAB-24H-${idx + 1}`, idx === 3 ? vId : null, idx === 3 ? 'accepted' : 'cancelled_by_driver']
+    );
+  }
+  const s1 = db.uuid();
+  const s2 = db.uuid();
+  const s3 = db.uuid();
+  db.execute("INSERT INTO cab_driver_cancellations (id, driver_id, ride_id, reason, cancelled_at, is_active_strike) VALUES (?, ?, ?, 'Reason 1', datetime('now', '-25 hours'), 1)", [s1, vId, r1]);
+  db.execute("INSERT INTO cab_driver_cancellations (id, driver_id, ride_id, reason, cancelled_at, is_active_strike) VALUES (?, ?, ?, 'Reason 2', datetime('now', '-25 hours'), 1)", [s2, vId, r2]);
+  db.execute("INSERT INTO cab_driver_cancellations (id, driver_id, ride_id, reason, cancelled_at, is_active_strike) VALUES (?, ?, ?, 'Reason 3', datetime('now', '-2 hours'), 1)", [s3, vId, r3]);
+
+  // Two strikes older than 24h auto-expire, leaving only the 2h-old strike
+  const pAfterPartial = cab.getDriverProfile(vId);
+  assert.equal(pAfterPartial.cancelCount, 1);
+  assert.equal(pAfterPartial.remainingCancellations, 2);
+  assert.equal(pAfterPartial.isCancelBlocked, false);
+  assert.ok(typeof pAfterPartial.nextCancelResetAt === 'string' && pAfterPartial.nextCancelResetAt.endsWith('Z'));
+
+  // Expire the remaining strike past 24 hours -> resets to 0 / 3 and unblocks driverCancelRide
+  db.execute("UPDATE cab_driver_cancellations SET cancelled_at = datetime('now', '-24 hours', '-1 minute') WHERE id = ?", [s3]);
+  const pAfterFull = cab.getDriverProfile(vId);
+  assert.equal(pAfterFull.cancelCount, 0);
+  assert.equal(pAfterFull.remainingCancellations, 3);
+  assert.equal(pAfterFull.isCancelBlocked, false);
+  assert.equal(pAfterFull.nextCancelResetAt, null);
+
+  // Also test driverCancelRide unblocks automatically inside transaction when all 3 strikes are >=24h old
+  const { SecurityContext, ROLES } = require('../src/auth/roles');
+  db.execute("UPDATE vendor_accounts SET driver_cancel_count = 3, driver_cancel_blocked = 1, updated_at = datetime('now', '-25 hours') WHERE id = ?", [vId]);
+  const cancelRes = cab.driverCancelRide({
+    rideId: r4,
+    vendorId: vId,
+    reason: 'Testing auto-unblock after 24 hours',
+    actorContext: new SecurityContext({ role: ROLES.VENDOR, vendorId: vId, user: { id: uId, role: 'vendor' } })
+  });
+  assert.equal(cancelRes.ride.status, 'cancelled_by_driver');
+  assert.equal(cancelRes.driverProfile.cancelCount, 1);
+  const pAfterNewStrike = cab.getDriverProfile(vId);
+  assert.equal(pAfterNewStrike.cancelCount, 1);
+  assert.equal(pAfterNewStrike.remainingCancellations, 2);
+  assert.equal(pAfterNewStrike.isCancelBlocked, false);
+
+  // Legacy account with driver_cancel_count > 0 and no strike rows older than 24h also refreshes to 0
+  db.execute("DELETE FROM cab_driver_cancellations WHERE driver_id = ?", [vId]);
+  db.execute("UPDATE vendor_accounts SET driver_cancel_count = 2, driver_cancel_blocked = 0, updated_at = datetime('now', '-25 hours') WHERE id = ?", [vId]);
+  const pLegacyReset = cab.getDriverProfile(vId);
+  assert.equal(pLegacyReset.cancelCount, 0);
+  assert.equal(pLegacyReset.isCancelBlocked, false);
+
+  try { fs.unlinkSync(tmpDb); } catch (_) {}
+});

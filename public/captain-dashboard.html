@@ -431,7 +431,7 @@
             <div class="stat-card">
               <div class="stat-lbl">Cancellation Limit</div>
               <div class="stat-val" id="statCancelQuota">0 / 3</div>
-              <div class="stat-sub" id="statCancelHint">3 max server-enforced</div>
+              <div class="stat-sub" id="statCancelHint">Auto-resets to 0 every 24h</div>
             </div>
           </div>
 
@@ -722,7 +722,20 @@
         var cCnt = Number(dp.cancelCount || 0);
         var cLim = Number(dp.cancelLimit || 3);
         document.getElementById('statCancelQuota').textContent = cCnt + ' / ' + cLim;
-        document.getElementById('statCancelHint').textContent = dp.isCancelBlocked ? 'Limit reached — contact Admin' : (Math.max(0, cLim - cCnt) + ' remaining before limit');
+        var resetHint = 'Auto-resets to 0 every 24h';
+        if (cCnt > 0 && dp.nextCancelResetAt) {
+          var msLeft = Date.parse(dp.nextCancelResetAt) - Date.now();
+          if (Number.isFinite(msLeft) && msLeft > 0) {
+            var hrsLeft = Math.floor(msLeft / 3600000);
+            var minsLeft = Math.max(0, Math.ceil((msLeft % 3600000) / 60000));
+            resetHint = hrsLeft > 0 ? ('Resets in ' + hrsLeft + 'h ' + minsLeft + 'm') : ('Resets in ' + minsLeft + 'm');
+          } else {
+            resetHint = 'Auto-resets to 0 every 24h';
+          }
+        }
+        document.getElementById('statCancelHint').textContent = dp.isCancelBlocked
+          ? ('Limit reached · ' + resetHint)
+          : (Math.max(0, cLim - cCnt) + ' remaining · ' + resetHint);
 
         document.getElementById('cntIncoming').textContent = String(incoming.length);
         var cntNeg = document.getElementById('cntNegotiations'); if (cntNeg) cntNeg.textContent = String(negotiations.length);

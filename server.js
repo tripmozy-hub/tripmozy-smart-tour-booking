@@ -152,6 +152,10 @@ if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
       if (res.releasedCount > 0) {
         console.log(`[TripMozy Cron] Released ${res.releasedCount} expired inventory holds`);
       }
+      const cabReset = cabService.refreshDriverCancellationWindow();
+      if (cabReset.expiredStrikes > 0 || cabReset.resetDrivers > 0) {
+        console.log(`[TripMozy Cron] Auto-reset ${cabReset.resetDrivers} driver cancellation quota(s) (${cabReset.expiredStrikes} expired strike(s))`);
+      }
     } catch (err) {
       console.error('[TripMozy Cron Error]', err.message);
     }
