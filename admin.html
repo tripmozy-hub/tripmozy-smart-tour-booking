@@ -1337,9 +1337,16 @@
       </div>
     </div>
 
-    <!-- TAB 15: TREKKINGS MANAGER (Add / Update / Remove Treks) -->
+    <!-- TAB 15: TREKKINGS MANAGER (Requests + Catalog Add / Update / Remove Treks) -->
     <div id="tabTreks" class="tab-pane" style="display: none;">
-      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+        <button type="button" class="filter-pill active" onclick="document.getElementById('adminTrekBookingsSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Trek Booking Requests <span id="badgeTrekBookings" style="margin-left:4px;font-weight:800;">0</span></button>
+        <button type="button" class="filter-pill" onclick="document.getElementById('adminTreksCatalogSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Trekkings Catalog</button>
+      </div>
+      <div id="adminTrekBookingsSection" class="movements-stream" style="margin-bottom:22px;">
+        <div id="adminTrekBookingsContainer"></div>
+      </div>
+      <div id="adminTreksCatalogSection" style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
         <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Trekkings Catalog (Add / Update / Remove Treks)</h3>
         <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Publish, edit, or remove trekking expeditions shown live in the PWA Trekkings section with photos, altitude, difficulty, per-person rates, and discounts.</p>
         <form id="adminAddTrekForm" onsubmit="submitAdminTrek(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;">
@@ -3650,9 +3657,13 @@
     }
     if (trekR.ok) {
       adminTreksData = (await trekR.json()).treks || [];
+      const trekBookingsCount = (adminVacationBookingsData || []).filter(isTrekBookingRecord).length;
       const btr = document.getElementById('badgeTreks');
-      if (btr) btr.textContent = adminTreksData.length;
+      if (btr) btr.textContent = trekBookingsCount > 0 ? `${trekBookingsCount} req · ${adminTreksData.length}` : adminTreksData.length;
+      const btb = document.getElementById('badgeTrekBookings');
+      if (btb) btb.textContent = trekBookingsCount;
       renderAdminTreksCatalog();
+      renderAdminVacations();
     }
     if (offR.ok) { adminOffersData = (await offR.json()).offers || []; }
     if (popR.ok) { adminPopupsData = (await popR.json()).popups || []; }
@@ -3875,37 +3886,68 @@
     if (res.ok) await loadAllAdminData();
   }
 
+  function isTrekBookingRecord(v) {
+    if (!v) return false;
+    const ref = String(v.bookingReference || '').toUpperCase();
+    const cat = String(v.category || '').toLowerCase();
+    return ref.startsWith('TMTRK') || cat.startsWith('trekking') || cat === 'trek';
+  }
+
+  function renderPackageBookingCard(v, opOpts, selectPrefix) {
+    return `
+      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid rgba(212,175,55,0.22);border-radius:10px;padding:16px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div><strong style="color:#2563EB;">${esc(v.bookingReference)}</strong> · <strong style="color:#0F172A;">${esc(v.packageTitle)}</strong> (${esc(v.destination)})</div>
+          <span class="status-badge">${esc(String(v.status).toUpperCase())}</span>
+        </div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:6px;line-height:1.6;">
+          Traveler: <strong style="color:#0F172A;">${esc(v.passengerName)}</strong> (Age ${esc(String(v.age || '—'))}) · ${esc(v.contactNumber)}<br>
+          Pickup: ${esc(v.pickupAddress)} · Travel: ${esc(v.travelDate)} to ${esc(v.returnDate || '')} · ${v.numTravelers} Travelers<br>
+          Total Package: <strong style="color:#2563EB;">₹${Number(v.totalAmountINR || 0).toLocaleString('en-IN')}</strong> · Operator: <strong>${esc(v.assignedOperatorName || 'Unassigned')}</strong>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="${selectPrefix}${esc(v.id)}" style="background:#FFFFFF;color:#0F172A;border:1px solid #CBD5E1;padding:5px 8px;border-radius:5px;font-size:12px;">
+            <option value="">Assign Operator...</option>${opOpts}
+          </select>
+          <button type="button" onclick="adminUpdateVacation('${esc(v.id)}','confirmed','${selectPrefix}')" style="padding:6px 12px;border:none;border-radius:5px;background:#2563EB;color:#FFFFFF;font-weight:700;font-size:12px;cursor:pointer;">Assign / Confirm</button>
+          <button type="button" onclick="adminUpdateVacation('${esc(v.id)}','completed','${selectPrefix}')" style="padding:6px 12px;border:none;border-radius:5px;background:#1B5E44;color:#FFFFFF;font-weight:700;font-size:12px;cursor:pointer;">Complete</button>
+          <button type="button" onclick="adminUpdateVacation('${esc(v.id)}','cancelled','${selectPrefix}')" style="padding:6px 12px;border:1px solid #FECACA;border-radius:5px;background:#FEF2F2;color:#DC2626;font-size:12px;cursor:pointer;">Cancel</button>
+        </div>
+      </div>`;
+  }
+
   function renderAdminVacations() {
+    const opOpts = operatorsData.map(op => `<option value="${esc(op.id)}">${esc(op.businessName)}</option>`).join('');
+    const vacBookings = (adminVacationBookingsData || []).filter(v => !isTrekBookingRecord(v));
+    const trekBookings = (adminVacationBookingsData || []).filter(isTrekBookingRecord);
+
+    const btb = document.getElementById('badgeTrekBookings');
+    if (btb) btb.textContent = trekBookings.length;
+    const btr = document.getElementById('badgeTreks');
+    if (btr && Array.isArray(adminTreksData)) {
+      btr.textContent = trekBookings.length > 0 ? `${trekBookings.length} req · ${adminTreksData.length}` : adminTreksData.length;
+    }
+
+    const trekEl = document.getElementById('adminTrekBookingsContainer');
+    if (trekEl) {
+      if (!trekBookings.length) {
+        trekEl.innerHTML = `<div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:18px;color:var(--text-muted);font-size:13px;">No customer trek booking requests yet. When a traveler books a trek in the PWA (<code>TMTRK...</code>), it will appear right here.</div>`;
+      } else {
+        trekEl.innerHTML = `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Customer Trek Booking Requests (${trekBookings.length})</h3>` +
+          trekBookings.map(v => renderPackageBookingCard(v, opOpts, 'trekOp-')).join('');
+      }
+    }
+
     const el = document.getElementById('adminVacationsContainer');
     if (!el) return;
-    if (!adminVacationBookingsData.length && !adminVacationsData.length) {
+    if (!vacBookings.length && !adminVacationsData.length) {
       el.innerHTML = `<div style="text-align:center;padding:36px;color:var(--text-muted);">No vacation package bookings or requests yet.</div>`;
       return;
     }
-    const opOpts = operatorsData.map(op => `<option value="${esc(op.id)}">${esc(op.businessName)}</option>`).join('');
     let html = '';
-    if (adminVacationBookingsData.length) {
-      html += `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Vacation Package Bookings (${adminVacationBookingsData.length})</h3>`;
-      html += adminVacationBookingsData.map(v => `
-        <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid rgba(212,175,55,0.22);border-radius:10px;padding:16px;margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div><strong style="color:#2563EB;">${esc(v.bookingReference)}</strong> · <strong style="color:#0F172A;">${esc(v.packageTitle)}</strong> (${esc(v.destination)})</div>
-            <span class="status-badge">${esc(String(v.status).toUpperCase())}</span>
-          </div>
-          <div style="font-size:13px;color:var(--text-muted);margin-top:6px;line-height:1.6;">
-            Traveler: <strong style="color:#0F172A;">${esc(v.passengerName)}</strong> (Age ${esc(String(v.age || '—'))}) · ${esc(v.contactNumber)}<br>
-            Pickup: ${esc(v.pickupAddress)} · Travel: ${esc(v.travelDate)} to ${esc(v.returnDate || '')} · ${v.numTravelers} Travelers<br>
-            Total Package: <strong style="color:#2563EB;">₹${Number(v.totalAmountINR || 0).toLocaleString('en-IN')}</strong> · Operator: <strong>${esc(v.assignedOperatorName || 'Unassigned')}</strong>
-          </div>
-          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <select id="vacOp-${esc(v.id)}" style="background:#FFFFFF;color:#0F172A;border:1px solid #CBD5E1;padding:5px 8px;border-radius:5px;font-size:12px;">
-              <option value="">Assign Operator...</option>${opOpts}
-            </select>
-            <button type="button" onclick="adminUpdateVacation('${esc(v.id)}','confirmed')" style="padding:6px 12px;border:none;border-radius:5px;background:#2563EB;color:#FFFFFF;font-weight:700;font-size:12px;cursor:pointer;">Assign / Confirm</button>
-            <button type="button" onclick="adminUpdateVacation('${esc(v.id)}','completed')" style="padding:6px 12px;border:none;border-radius:5px;background:#1B5E44;color:#0F172A;font-weight:700;font-size:12px;cursor:pointer;">Complete</button>
-            <button type="button" onclick="adminUpdateVacation('${esc(v.id)}','cancelled')" style="padding:6px 12px;border:1px solid #FECACA;border-radius:5px;background:#FEF2F2;color:#DC2626;font-size:12px;cursor:pointer;">Cancel</button>
-          </div>
-        </div>`).join('');
+    if (vacBookings.length) {
+      html += `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Vacation Package Bookings (${vacBookings.length})</h3>`;
+      html += vacBookings.map(v => renderPackageBookingCard(v, opOpts, 'vacOp-')).join('');
     }
     if (adminVacationsData.length) {
       html += `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin:16px 0 10px;">Custom Vacation Tour Requests (${adminVacationsData.length})</h3>`;
@@ -3918,8 +3960,8 @@
     el.innerHTML = html;
   }
 
-  async function adminUpdateVacation(bookingId, status) {
-    const sel = document.getElementById(`vacOp-${bookingId}`);
+  async function adminUpdateVacation(bookingId, status, selectPrefix = 'vacOp-') {
+    const sel = document.getElementById(`${selectPrefix}${bookingId}`) || document.getElementById(`vacOp-${bookingId}`) || document.getElementById(`trekOp-${bookingId}`);
     const assignedOperatorId = sel && sel.value ? sel.value : null;
     const res = await fetch(`/api/admin/vacations/${encodeURIComponent(bookingId)}/update`, {
       method: 'POST', headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
