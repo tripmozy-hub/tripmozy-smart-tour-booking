@@ -971,6 +971,57 @@ class CabMarketplaceService {
     return this.cabService.formatRide(updated, { revealCustomerPii: true });
   }
 
+  vendorReconfirmBooking({ vendorId, rideId, note = '', actorContext }) {
+    this._assertVendorActor(vendorId, actorContext);
+    const ride = this.db.queryOne('SELECT * FROM cab_rides WHERE id = ? OR ride_reference = ?', [rideId, rideId]);
+    if (!ride) throw new Error('Cab booking not found');
+    if (ride.assigned_driver_id !== vendorId) {
+      throw new AccessControlError('Only the assigned cab vendor can reconfirm this ride');
+    }
+    if (ride.payment_status !== 'paid') throw new Error('Only confirmed paid bookings can be reconfirmed');
+
+    const timeline = safeJsonParse(ride.timeline_json, []);
+    timeline.push({
+      event: 'RECONFIRMED',
+      actorRole: 'vendor',
+      actorId: vendorId,
+      note: note || 'Cab vendor called traveler and reconfirmed scheduled pickup',
+      timestamp: new Date().toISOString()
+    });
+    this.db.execute(`
+      UPDATE cab_rides
+      SET reconfirmation_status = 'reconfirmed',
+          marketplace_status = 'RECONFIRMED',
+          reconfirmed_at = datetime('now'),
+          reconfirmed_by = ?,
+          timeline_json = ?,
+          updated_at = datetime('now')
+      WHERE id = ?
+    `, [vendorId, JSON.stringify(timeline), ride.id]);
+
+    this.db.logAudit({
+      actorId: actorContext.user?.id || vendorId,
+      actorRole: 'vendor',
+      action: 'cab.vendor_reconfirmed',
+      entityType: 'cab_ride',
+      entityId: ride.id,
+      afterState: { reconfirmationStatus: 'reconfirmed' }
+    });
+
+    if (ride.customer_email) {
+      this._notify(ride.customer_email, 'email', 'cab_24h_reconfirmed', 'cab.24h_reconfirmed', {
+        rideReference: ride.ride_reference,
+        driverName: ride.driver_name,
+        driverPhone: ride.driver_phone,
+        scheduledAt: ride.scheduled_at || 'Scheduled',
+        message: 'Your cab vendor has reconfirmed your scheduled pickup and arrival time.'
+      });
+    }
+
+    const updated = this.db.queryOne('SELECT * FROM cab_rides WHERE id = ?', [ride.id]);
+    return this.cabService.formatRide(updated, { revealCustomerPii: true });
+  }
+
   process24HourReconfirmations() {
     const dueRides = this.db.query(`
       SELECT * FROM cab_rides
@@ -999,6 +1050,25 @@ class CabMarketplaceService {
           scheduledAt: r.scheduled_at,
           message: 'Please call the assigned driver at least 24 hours before your scheduled pickup time to reconfirm the booking, pickup location, and arrival time.'
         });
+      }
+
+      if (r.assigned_driver_id) {
+        const vendor = this.db.queryOne('SELECT contact_email, contact_phone FROM vendor_accounts WHERE id = ?', [r.assigned_driver_id]);
+        const vendorPayload = {
+          rideReference: r.ride_reference,
+          customerName: r.customer_name,
+          customerPhone: r.customer_phone,
+          pickupAddress: r.pickup_address,
+          destinationAddress: r.destination_address,
+          scheduledAt: r.scheduled_at,
+          message: `24-Hour Pre-Booking Reminder: Scheduled pickup (${r.pickup_date || ''} ${r.pickup_time || ''}) is within 24 hours. Please call ${r.customer_name} (${r.customer_phone || ''}) to reconfirm pickup location and arrival time.`
+        };
+        if (vendor && vendor.contact_email) {
+          this._notify(vendor.contact_email, 'email', 'cab_24h_reconfirmation_vendor', 'cab.24h_reconfirmation_vendor', vendorPayload);
+        }
+        if (vendor && vendor.contact_phone) {
+          this._notify(vendor.contact_phone, 'whatsapp', 'cab_24h_reconfirmation_vendor', 'cab.24h_reconfirmation_vendor', vendorPayload);
+        }
       }
     }
     return { remindedCount: dueRides.length };
@@ -1164,6 +1234,14 @@ class CabMarketplaceService {
       } else if (['navigating_to_pickup', 'arrived_at_pickup', 'in_progress', 'navigating_to_destination'].includes(row.status)) {
         activeRides.push(formatted);
       } else if (row.payment_status === 'paid' || row.status === 'accepted') {
+        if (formatted.scheduledAt) {
+          const msDiff = new Date(formatted.scheduledAt).getTime() - Date.now();
+          formatted.hoursUntilPickup = Number((msDiff / 3600000).toFixed(1));
+          formatted.isDueWithin24h = msDiff <= 24 * 3600000;
+        } else {
+          formatted.hoursUntilPickup = null;
+          formatted.isDueWithin24h = false;
+        }
         confirmedBookings.push(formatted);
         if (row.is_scheduled || row.scheduled_at) {
           upcomingBookings.push(formatted);
@@ -1184,6 +1262,8 @@ class CabMarketplaceService {
       } catch (_) {}
     }
 
+    const preBookedDue24h = upcomingBookings.filter(r => r.isDueWithin24h && r.reconfirmationStatus !== 'reconfirmed');
+
     return {
       driverProfile: baseFeed.driverProfile,
       vendorProfile: {
@@ -1199,6 +1279,7 @@ class CabMarketplaceService {
       availableRequests,
       negotiations,
       upcomingBookings,
+      preBookedDue24h,
       confirmedBookings,
       activeRides,
       completedRides,

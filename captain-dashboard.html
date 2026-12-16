@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Captain Dispatch Desk | TripMozy Cab Service</title>
+  <title>Cab Vendor Dashboard | TripMozy Cab Marketplace</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -14,22 +14,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --navy: #0B2239;
-      --navy-deep: #081829;
-      --bg: #F3F5F9;
+      --navy: #061D55;
+      --navy-deep: #001747;
+      --bg: #F4F7FC;
       --surface: #FFFFFF;
       --surface-soft: #F8FAFC;
       --ink: #0F172A;
       --muted: #64748B;
-      --border: #E2E8F0;
-      --amber: #F59E0B;
-      --orange: #EA580C;
+      --border: #DCE5F5;
+      --amber: #FF8A00;
+      --orange: #FF7900;
       --gold: #9E6B30;
-      --emerald: #047857;
+      --emerald: #16A34A;
       --emerald-soft: #ECFDF5;
       --crimson: #B91C1C;
       --crimson-soft: #FEF2F2;
-      --shadow: 0 10px 28px rgba(11, 34, 57, 0.08);
+      --shadow: 0 10px 28px rgba(6, 29, 85, 0.08);
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -173,17 +173,59 @@
       display: flex; gap: 8px; flex-wrap: wrap;
       border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px;
     }
-    .desk-tab {
-      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
-      border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 7px;
+    .vendor-shell {
+      display: grid;
+      grid-template-columns: 256px 1fr;
+      gap: 20px;
+      align-items: start;
     }
-    .desk-tab.is-active { background: var(--navy); color: #FFFFFF; border-color: var(--navy); }
+    .vendor-sidebar {
+      background: linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 100%);
+      color: #FFFFFF;
+      border-radius: 20px;
+      padding: 18px 12px;
+      box-shadow: 0 14px 32px rgba(0, 23, 71, 0.22);
+      position: sticky;
+      top: 84px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sidebar-brand {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 6px;
+    }
+    .desk-tabs {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin: 0;
+    }
+    .desk-tab {
+      background: transparent; border: none; color: rgba(255,255,255,0.82);
+      border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      text-align: left; width: 100%; transition: background 0.15s ease, color 0.15s ease;
+    }
+    .desk-tab:hover { background: rgba(255,255,255,0.1); color: #FFFFFF; }
+    .desk-tab.is-active { background: var(--orange); color: #FFFFFF; box-shadow: 0 4px 14px rgba(255, 121, 0, 0.35); }
     .tab-cnt {
-      background: rgba(245, 158, 11, 0.22); color: var(--orange);
+      background: rgba(255,255,255,0.16); color: #FFFFFF;
       border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 800;
     }
-    .desk-tab.is-active .tab-cnt { background: var(--amber); color: var(--navy); }
+    .desk-tab.is-active .tab-cnt { background: #FFFFFF; color: var(--navy); }
+    .vendor-main-col { min-width: 0; }
+    .sidebar-mobile-btn { display: none; }
+    @media (max-width: 920px) {
+      .vendor-shell { grid-template-columns: 1fr; }
+      .vendor-sidebar {
+        position: static;
+        display: none;
+        margin-bottom: 14px;
+      }
+      .vendor-sidebar.is-open { display: flex; }
+      .sidebar-mobile-btn { display: inline-flex; }
+    }
 
     /* RIDE REQUEST CARDS */
     .cards-grid {
@@ -261,7 +303,28 @@
     }
     .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
     .footer-links a { color: #FCD34D; text-decoration: none; font-weight: 600; }
+
+    /* REACTIVE HOVER & POLISH */
+    .stat-card, .ride-card, .desk-tab, .btn-accept, .btn-reject, .btn-step, .btn-gps, .status-toggle, .btn-header {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.18s ease,
+                  border-color 0.18s ease,
+                  background-color 0.18s ease;
+    }
+    .stat-card:hover, .ride-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--orange);
+      box-shadow: 0 14px 30px rgba(6, 29, 85, 0.11);
+    }
+    .btn-accept:not(:disabled):hover, .btn-step:not(:disabled):hover, .status-toggle:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(6, 29, 85, 0.2);
+    }
+    .btn-reject:not(:disabled):hover, .btn-gps:not(:disabled):hover {
+      transform: translateY(-1px);
+    }
   </style>
+  <style id="tmAppBgStyle">body{background:#F4F7FC url('/images/app-bg.jpg') center/cover no-repeat fixed !important;}</style>
 </head>
 <body>
   <header>
@@ -270,10 +333,11 @@
         <a href="/" class="brand">
           <div class="brand-logo">Trip<span>Mozy</span></div>
         </a>
-        <div class="brand-badge">Captain Dispatch Desk</div>
-        <span class="cap-meta-pill" id="headerCaptainInfo" style="display:none;">Captain Offline</span>
+        <div class="brand-badge">Cab Vendor Dashboard</div>
+        <span class="cap-meta-pill" id="headerCaptainInfo" style="display:none;">Vendor Offline</span>
       </div>
       <div class="cap-actions" id="headerCapActions" style="display:none;">
+        <button type="button" class="btn-header sidebar-mobile-btn" id="vendorSidebarToggle">&#9776; Menu</button>
         <button type="button" class="status-toggle is-online" id="onlineToggleBtn">ONLINE · ACCEPTING RIDES</button>
         <button type="button" class="btn-header" id="refreshBtn">&#8635; Refresh</button>
         <button type="button" class="btn-header" id="logoutBtn" style="background:rgba(185,28,28,0.28);border-color:rgba(254,202,202,0.4);">Sign Out</button>
@@ -286,22 +350,22 @@
 
     <!-- CAPTAIN SIGN-IN GATE -->
     <section id="capLoginGate" class="login-card">
-      <span class="kicker">TripMozy Cab Fleet</span>
-      <h1 class="login-h1">Captain Sign In</h1>
-      <p class="login-sub">Sign in with your registered Captain phone number or email to receive live Cab Service ride requests. First Captain to accept wins the ride.</p>
+      <span class="kicker">TripMozy Cab Vendor Marketplace</span>
+      <h1 class="login-h1">Cab Vendor Sign In</h1>
+      <p class="login-sub">Sign in with your registered Cab Vendor phone number or email to manage ride requests, two-way fare bargaining, upcoming advance bookings, and live trips.</p>
 
       <div id="loginAlert" class="alert-box"></div>
 
       <form id="capLoginForm">
         <div class="field">
-          <label for="capIdentifier">Captain Phone Number or Email *</label>
-          <input type="text" id="capIdentifier" placeholder="+91 98765 43210 or captain@email.com" autocomplete="username" required>
+          <label for="capIdentifier">Vendor Phone Number or Email *</label>
+          <input type="text" id="capIdentifier" placeholder="+91 98765 43210 or vendor@email.com" autocomplete="username" required>
         </div>
         <div class="field">
           <label for="capPassword">Account Password *</label>
-          <input type="password" id="capPassword" placeholder="Enter your password (default: last 6 digits of phone)" autocomplete="current-password" required>
+          <input type="password" id="capPassword" placeholder="Enter your password" autocomplete="current-password" required>
         </div>
-        <button type="submit" class="btn-primary" id="capLoginBtn">Enter Captain Dashboard &rarr;</button>
+        <button type="submit" class="btn-primary" id="capLoginBtn">Enter Cab Vendor Dashboard &rarr;</button>
       </form>
 
       <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap;gap:8px;">
@@ -310,39 +374,70 @@
       </div>
     </section>
 
-    <!-- CAPTAIN LIVE DISPATCH WORKSPACE -->
+    <!-- CAB VENDOR DASHBOARD WORKSPACE -->
     <section id="capWorkspace" style="display:none;">
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-lbl">Incoming Requests</div>
-          <div class="stat-val" id="statIncoming">0</div>
-          <div class="stat-sub">Auto-clears when any Captain accepts</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-lbl">Active Ride</div>
-          <div class="stat-val" id="statActive">0</div>
-          <div class="stat-sub" id="statVehicleSub">Cab Fleet Ready</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-lbl">Completed Rides</div>
-          <div class="stat-val" id="statCompleted">0</div>
-          <div class="stat-sub" id="statEarningsSub">Total Fare: ₹0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-lbl">Cancellation Limit</div>
-          <div class="stat-val" id="statCancelQuota">0 / 3</div>
-          <div class="stat-sub" id="statCancelHint">3 max server-enforced</div>
+      <div class="vendor-shell">
+        <aside class="vendor-sidebar" id="vendorSidebar">
+          <div class="sidebar-brand">
+            <div class="brand-logo" style="font-size:22px;">Trip<span>Mozy</span></div>
+            <span style="font-size:10px;font-weight:800;letter-spacing:0.08em;color:#FF8A00;text-transform:uppercase;">Vendor</span>
+          </div>
+          <div class="desk-tabs" id="capDeskTabs">
+            <button type="button" class="desk-tab" data-cap-tab="overview">Dashboard</button>
+            <button type="button" class="desk-tab is-active" data-cap-tab="incoming">Ride Requests <span class="tab-cnt" id="cntIncoming">0</span></button>
+            <button type="button" class="desk-tab" data-cap-tab="negotiations">Bargaining <span class="tab-cnt" id="cntNegotiations">0</span></button>
+            <button type="button" class="desk-tab" data-cap-tab="upcoming">Pre-Booked Rides <span class="tab-cnt" id="cntUpcoming">0</span></button>
+            <button type="button" class="desk-tab" data-cap-tab="confirmed">My Bookings <span class="tab-cnt" id="cntConfirmed">0</span></button>
+            <button type="button" class="desk-tab" data-cap-tab="active">Active Rides <span class="tab-cnt" id="cntActive">0</span></button>
+            <button type="button" class="desk-tab" data-cap-tab="completed">Completed Rides <span class="tab-cnt" id="cntCompleted">0</span></button>
+            <button type="button" class="desk-tab" data-cap-tab="cancelled">Cancelled Rides <span class="tab-cnt" id="cntCancelled">0</span></button>
+            <button type="button" class="desk-tab" data-cap-tab="earnings">Earnings</button>
+            <button type="button" class="desk-tab" data-cap-tab="profile">Vehicle Management</button>
+            <button type="button" class="desk-tab" data-cap-tab="availability">Availability</button>
+            <button type="button" class="desk-tab" data-cap-tab="notifications">Notifications <span class="tab-cnt" id="cntNotifications">0</span></button>
+            <button type="button" class="desk-tab" data-cap-tab="support">Support</button>
+            <button type="button" class="desk-tab" id="sidebarLogoutBtn" style="margin-top:8px;color:#FCA5A5;">Logout</button>
+          </div>
+        </aside>
+
+        <div class="vendor-main-col">
+          <div style="background:#FEF3C7;border:1.5px solid #F59E0B;color:#92400E;padding:11px 16px;border-radius:14px;margin-bottom:12px;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span>Reminder: Call the customer at least 24 hours before pickup time for all Pre-Booked rides.</span>
+            <button type="button" id="jumpPreBookedBtn" style="background:#92400E;color:#FFFFFF;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">View Pre-Booked &rarr;</button>
+          </div>
+          <div id="preBook24hDueBox" style="display:none;background:#FEF2F2;border:1.5px solid #EF4444;color:#991B1B;padding:12px 16px;border-radius:14px;margin-bottom:14px;font-size:12.5px;"></div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-lbl">Active Requests</div>
+              <div class="stat-val" id="statIncoming">0</div>
+              <div class="stat-sub">Live marketplace &amp; bargaining</div>
+            </div>
+            <div class="stat-card" id="statPreBookedCard" style="cursor:pointer;border-color:#FDBA74;" title="Click to view Pre-Booked Rides">
+              <div class="stat-lbl">Pre-Booked Rides</div>
+              <div class="stat-val" id="statPreBooked" style="color:var(--orange);">0</div>
+              <div class="stat-sub" id="statPreBookedSub">Scheduled advance bookings</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-lbl">Active Ride</div>
+              <div class="stat-val" id="statActive">0</div>
+              <div class="stat-sub" id="statVehicleSub">Cab Fleet Ready</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-lbl">Completed &amp; Earnings</div>
+              <div class="stat-val" id="statCompleted">0</div>
+              <div class="stat-sub" id="statEarningsSub">Total Agreed: ₹0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-lbl">Cancellation Limit</div>
+              <div class="stat-val" id="statCancelQuota">0 / 3</div>
+              <div class="stat-sub" id="statCancelHint">3 max server-enforced</div>
+            </div>
+          </div>
+
+          <div id="capFeedContainer"></div>
         </div>
       </div>
-
-      <div class="desk-tabs" id="capDeskTabs">
-        <button type="button" class="desk-tab is-active" data-cap-tab="incoming">Live Cab Requests <span class="tab-cnt" id="cntIncoming">0</span></button>
-        <button type="button" class="desk-tab" data-cap-tab="active">Active Ride <span class="tab-cnt" id="cntActive">0</span></button>
-        <button type="button" class="desk-tab" data-cap-tab="completed">Completed <span class="tab-cnt" id="cntCompleted">0</span></button>
-        <button type="button" class="desk-tab" data-cap-tab="cancelled">Cancelled History <span class="tab-cnt" id="cntCancelled">0</span></button>
-      </div>
-
-      <div id="capFeedContainer"></div>
     </section>
   </main>
 
@@ -452,17 +547,156 @@
         state.pollTimer = setInterval(loadFeed, 2500);
       }
 
+      function getHoursUntilPickup(r) {
+        if (typeof r.hoursUntilPickup === 'number') return r.hoursUntilPickup;
+        if (!r.scheduledAt && !r.pickupDate) return null;
+        var iso = r.scheduledAt || (r.pickupDate + 'T' + (r.pickupTime || '09:00') + ':00');
+        var ms = new Date(iso).getTime();
+        if (!Number.isFinite(ms)) return null;
+        return Number(((ms - Date.now()) / 3600000).toFixed(1));
+      }
+
+      function formatCountdownBadge(r) {
+        if (r.reconfirmationStatus === 'reconfirmed') {
+          return '<span style="background:#DCFCE7;color:#166534;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;">RECONFIRMED &#10003;</span>';
+        }
+        var hrs = getHoursUntilPickup(r);
+        if (hrs === null) return '';
+        if (hrs <= 0) {
+          return '<span style="background:#FEE2E2;color:#991B1B;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;">PICKUP TIME NEAR / DUE</span>';
+        }
+        if (hrs <= 24) {
+          return '<span style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;">DUE IN ' + Math.max(0.5, hrs).toFixed(1) + 'h · CALL CUSTOMER</span>';
+        }
+        var days = Math.floor(hrs / 24);
+        var remH = Math.round(hrs % 24);
+        return '<span style="background:#EFF6FF;color:#1D4ED8;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;">In ' + days + 'd ' + remH + 'h</span>';
+      }
+
+      function renderIncomingRequestCard(r) {
+        var pref = Number(r.preferredPriceINR || r.estimatedFareINR || 0);
+        var est = Number(r.estimatedFareINR || 0);
+        var isPreBook = Boolean(r.pickupDate || r.isScheduled);
+        var schedLabel = r.pickupDate ? (esc(r.pickupDate) + ' ' + esc(r.pickupTime || '')) : 'Immediate Dispatch';
+        return [
+          '<article class="ride-card is-live" data-ride-card="' + esc(r.id) + '">',
+          '  <div class="ride-top">',
+          '    <span class="ride-ref">' + esc(r.rideReference || r.id) + ' · ' + (isPreBook ? 'PRE-BOOKED' : esc((r.tripType || 'one_way').toUpperCase())) + '</span>',
+          '    <span class="ride-fare">Preferred: ₹' + pref.toLocaleString('en-IN') + '</span>',
+          '  </div>',
+          '  <div class="route-block">',
+          '    <div class="route-row"><span class="dot-p"></span><div><strong>Pickup:</strong> ' + esc(r.pickupAddress) + '</div></div>',
+          '    <div class="route-row"><span class="dot-d"></span><div><strong>Destination:</strong> ' + esc(r.destinationAddress) + '</div></div>',
+          '  </div>',
+          '  <div class="ride-meta-row">',
+          '    <span>Schedule: <strong>' + schedLabel + '</strong></span>',
+          '    <span>Distance: <strong>' + Number(r.distanceKm || 0).toFixed(1) + ' km</strong> · Est ₹' + est.toLocaleString('en-IN') + '</span>',
+          '  </div>',
+          '  <div class="ride-meta-row">',
+          '    <span>Vehicle: <strong>' + esc(r.vehicleType || 'Standard Cab') + '</strong> · Pax: <strong>' + (r.passengerCount || 2) + '</strong></span>',
+          '    <span>' + (r.expiresAt ? ('Expires: ' + esc(String(r.expiresAt).slice(0, 16).replace('T', ' '))) : 'Active') + '</span>',
+          '  </div>',
+          (r.myOffer ? '<div style="font-size:12px;background:#EFF6FF;color:#1E40AF;padding:6px 10px;border-radius:8px;font-weight:700;">Your Offer: ₹' + Number(r.myOffer.offeredPriceINR).toLocaleString('en-IN') + ' (' + esc(r.myOffer.status) + ')</div>' : ''),
+          '  <div class="action-pair" style="grid-template-columns:1fr 1fr 1fr;">',
+          '    <button type="button" class="btn-accept" data-mkt-accept="' + esc(r.id) + '">&#10003; Accept ₹' + pref + '</button>',
+          '    <button type="button" class="btn-step" data-mkt-counter="' + esc(r.id) + '" data-pref="' + pref + '" style="margin-top:0;">Counteroffer</button>',
+          '    <button type="button" class="btn-reject" data-mkt-decline="' + esc(r.id) + '">&#10005; Decline</button>',
+          '  </div>',
+          '</article>'
+        ].join('');
+      }
+
+      function wireMarketplaceOfferButtons(container) {
+        container.querySelectorAll('[data-mkt-accept]').forEach(function (btn) {
+          btn.addEventListener('click', async function () {
+            var rid = btn.getAttribute('data-mkt-accept');
+            btn.disabled = true; btn.textContent = 'Submitting...';
+            var res = await capFetch('/api/vendor/cab-marketplace/requests/' + encodeURIComponent(rid) + '/respond?vendorId=' + encodeURIComponent(state.vendorId), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'accept_price' })
+            });
+            if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Could not submit offer', 'error');
+            else {
+              showBanner('globalAlert', 'Accepted traveler preferred price! Waiting for traveler confirmation & 30% payment.', 'ok');
+              state.activeTab = 'negotiations';
+              syncTabUI();
+            }
+            await loadFeed();
+          });
+        });
+
+        container.querySelectorAll('[data-mkt-counter]').forEach(function (btn) {
+          btn.addEventListener('click', async function () {
+            var rid = btn.getAttribute('data-mkt-counter');
+            var pref = btn.getAttribute('data-pref') || '';
+            var priceStr = window.prompt('Enter your counteroffer fare in INR (Traveler preferred ₹' + pref + '):', pref);
+            if (!priceStr) return;
+            var etaStr = window.prompt('Estimated arrival / readiness time in minutes (optional):', '15');
+            var res = await capFetch('/api/vendor/cab-marketplace/requests/' + encodeURIComponent(rid) + '/respond?vendorId=' + encodeURIComponent(state.vendorId), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'counteroffer', counterPriceINR: Number(priceStr), etaMinutes: etaStr ? Number(etaStr) : null })
+            });
+            if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Could not send counteroffer', 'error');
+            else {
+              showBanner('globalAlert', 'Counteroffer of ₹' + Number(priceStr).toLocaleString('en-IN') + ' sent to traveler!', 'ok');
+              state.activeTab = 'negotiations';
+              syncTabUI();
+            }
+            await loadFeed();
+          });
+        });
+
+        container.querySelectorAll('[data-mkt-decline]').forEach(function (btn) {
+          btn.addEventListener('click', async function () {
+            var rid = btn.getAttribute('data-mkt-decline');
+            btn.disabled = true;
+            await capFetch('/api/vendor/cab-marketplace/requests/' + encodeURIComponent(rid) + '/respond?vendorId=' + encodeURIComponent(state.vendorId), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'decline' })
+            });
+            await loadFeed();
+          });
+        });
+      }
+
+      async function vendorMarkReconfirmed(rideId, btn) {
+        if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+        var res = await capFetch('/api/vendor/cab-marketplace/rides/' + encodeURIComponent(rideId) + '/reconfirm?vendorId=' + encodeURIComponent(state.vendorId), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note: 'Driver called customer within 24h reminder window' })
+        });
+        if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Could not mark reconfirmed', 'error');
+        else showBanner('globalAlert', 'Pre-booked ride marked RECONFIRMED (24h customer call completed).', 'ok');
+        await loadFeed();
+      }
+
       function renderFeed() {
         var f = state.feed;
         if (!f) return;
-        var dp = f.driverProfile || {};
-        var incoming = Array.isArray(f.incomingRequests) ? f.incomingRequests : [];
+        var dp = f.vendorProfile || f.driverProfile || {};
+        var incoming = Array.isArray(f.availableRequests) ? f.availableRequests : (Array.isArray(f.incomingRequests) ? f.incomingRequests : []);
+        var scheduledOpen = incoming.filter(function (r) { return Boolean(r.pickupDate || r.isScheduled); });
+        var negotiations = Array.isArray(f.negotiations) ? f.negotiations : [];
+        var upcoming = Array.isArray(f.upcomingBookings) ? f.upcomingBookings : [];
+        var preBookedDue24h = Array.isArray(f.preBookedDue24h)
+          ? f.preBookedDue24h
+          : upcoming.filter(function (r) {
+              var hrs = getHoursUntilPickup(r);
+              return hrs !== null && hrs <= 24 && r.reconfirmationStatus !== 'reconfirmed';
+            });
+        var confirmed = Array.isArray(f.confirmedBookings) ? f.confirmedBookings : [];
         var active = Array.isArray(f.activeRides) ? f.activeRides : [];
         var completed = Array.isArray(f.completedRides) ? f.completedRides : [];
         var cancelled = Array.isArray(f.cancelledRides) ? f.cancelledRides : [];
+        var notifications = Array.isArray(f.notifications) ? f.notifications : [];
+        var earnings = f.earnings || { totalAgreedINR: 0, totalDepositsCollectedINR: 0, totalRemainingCashINR: 0 };
 
         var hdrInfo = document.getElementById('headerCaptainInfo');
-        hdrInfo.textContent = (dp.contactPerson || dp.businessName || 'Captain') + (dp.vehicleNumber ? (' · ' + dp.vehicleNumber) : '');
+        hdrInfo.textContent = (dp.contactPerson || dp.businessName || 'Cab Vendor') + (dp.vehicleNumber ? (' · ' + dp.vehicleNumber) : '');
 
         var isOnline = dp.isDriverOnline !== false;
         var togBtn = document.getElementById('onlineToggleBtn');
@@ -470,11 +704,20 @@
         togBtn.textContent = isOnline ? 'ONLINE · ACCEPTING RIDES' : 'OFFLINE · PAUSED';
 
         document.getElementById('statIncoming').textContent = String(incoming.length);
+        var totalPreBooked = upcoming.length + scheduledOpen.length;
+        var statPreEl = document.getElementById('statPreBooked');
+        if (statPreEl) statPreEl.textContent = String(totalPreBooked);
+        var statPreSubEl = document.getElementById('statPreBookedSub');
+        if (statPreSubEl) {
+          statPreSubEl.textContent = preBookedDue24h.length
+            ? (preBookedDue24h.length + ' due within 24h — call customer!')
+            : (upcoming.length + ' confirmed · ' + scheduledOpen.length + ' open request(s)');
+        }
         document.getElementById('statActive').textContent = String(active.length);
         document.getElementById('statVehicleSub').textContent = [dp.vehicleType || 'Cab', dp.vehicleNumber || ''].filter(Boolean).join(' · ') || 'Verified Cab';
         document.getElementById('statCompleted').textContent = String(completed.length);
-        var earned = completed.reduce(function (s, r) { return s + Number(r.estimatedFareINR || 0); }, 0);
-        document.getElementById('statEarningsSub').textContent = 'Total Fare: ₹' + earned.toLocaleString('en-IN');
+        var earned = earnings.totalAgreedINR || completed.reduce(function (s, r) { return s + Number(r.agreedFareINR || r.estimatedFareINR || 0); }, 0);
+        document.getElementById('statEarningsSub').textContent = 'Total Agreed: ₹' + earned.toLocaleString('en-IN');
 
         var cCnt = Number(dp.cancelCount || 0);
         var cLim = Number(dp.cancelLimit || 3);
@@ -482,9 +725,39 @@
         document.getElementById('statCancelHint').textContent = dp.isCancelBlocked ? 'Limit reached — contact Admin' : (Math.max(0, cLim - cCnt) + ' remaining before limit');
 
         document.getElementById('cntIncoming').textContent = String(incoming.length);
+        var cntNeg = document.getElementById('cntNegotiations'); if (cntNeg) cntNeg.textContent = String(negotiations.length);
+        var cntUp = document.getElementById('cntUpcoming'); if (cntUp) cntUp.textContent = String(totalPreBooked);
+        var cntConf = document.getElementById('cntConfirmed'); if (cntConf) cntConf.textContent = String(confirmed.length);
         document.getElementById('cntActive').textContent = String(active.length);
         document.getElementById('cntCompleted').textContent = String(completed.length);
         document.getElementById('cntCancelled').textContent = String(cancelled.length);
+        var cntNotif = document.getElementById('cntNotifications'); if (cntNotif) cntNotif.textContent = String(notifications.length);
+
+        var dueBox = document.getElementById('preBook24hDueBox');
+        if (dueBox) {
+          if (preBookedDue24h.length) {
+            dueBox.style.display = 'block';
+            dueBox.innerHTML = '<div style="font-weight:800;margin-bottom:8px;">&#9200; 24-Hour Pre-Booking Alert (' + preBookedDue24h.length + ' ride due soon): Please call the customer to reconfirm pickup time &amp; location!</div>' +
+              preBookedDue24h.map(function (r) {
+                var hrs = getHoursUntilPickup(r);
+                var hrsTxt = hrs !== null && hrs > 0 ? ('Starts in ' + hrs.toFixed(1) + 'h') : 'Pickup due soon';
+                return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#FFFFFF;border:1px solid #FCA5A5;border-radius:10px;padding:8px 10px;margin-top:6px;">' +
+                  '<div><strong>' + esc(r.rideReference) + '</strong> (' + esc(hrsTxt) + ') · Pickup: <strong>' + esc((r.pickupDate || '') + ' ' + (r.pickupTime || '')) + '</strong> · Traveler: <strong>' + esc(r.customerName) + '</strong> (' + esc(r.customerPhone || 'N/A') + ')</div>' +
+                  '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                  (r.customerPhone ? '<a href="tel:' + esc(r.customerPhone) + '" style="background:#061D55;color:#FFFFFF;padding:5px 10px;border-radius:6px;font-weight:700;text-decoration:none;font-size:11.5px;">Call Customer</a>' : '') +
+                  '<button type="button" data-due-reconfirm="' + esc(r.id) + '" style="background:#16A34A;color:#FFFFFF;border:none;padding:5px 10px;border-radius:6px;font-weight:700;font-size:11.5px;cursor:pointer;">Mark Reconfirmed (24h)</button>' +
+                  '</div></div>';
+              }).join('');
+            dueBox.querySelectorAll('[data-due-reconfirm]').forEach(function (btn) {
+              btn.addEventListener('click', function () {
+                vendorMarkReconfirmed(btn.getAttribute('data-due-reconfirm'), btn);
+              });
+            });
+          } else {
+            dueBox.style.display = 'none';
+            dueBox.innerHTML = '';
+          }
+        }
 
         if (!active.length && window.__tmCapWatchId && navigator.geolocation) {
           navigator.geolocation.clearWatch(window.__tmCapWatchId);
@@ -493,67 +766,258 @@
         }
         var wrap = document.getElementById('capFeedContainer');
 
+        if (state.activeTab === 'overview') {
+          wrap.innerHTML = [
+            '<div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;padding:12px 16px;border-radius:12px;margin-bottom:14px;font-size:13px;">',
+            '  <strong>Mandatory 24-Hour Driver Contact Requirement:</strong> Please call the assigned driver / reconfirm with traveler at least 24 hours before scheduled pickup time to reconfirm the booking, pickup location, and arrival time.',
+            '</div>',
+            '<div class="cards-grid">',
+            '  <div class="ride-card"><strong>Available Requests</strong><div style="font-size:24px;font-weight:800;color:var(--navy);">' + incoming.length + '</div><p style="font-size:12px;color:var(--muted);">Open traveler cab requests awaiting your quote or acceptance.</p></div>',
+            '  <div class="ride-card"><strong>Active Negotiations</strong><div style="font-size:24px;font-weight:800;color:var(--amber);">' + negotiations.length + '</div><p style="font-size:12px;color:var(--muted);">Two-way fare bargaining threads in progress.</p></div>',
+            '  <div class="ride-card"><strong>Upcoming Scheduled</strong><div style="font-size:24px;font-weight:800;color:var(--emerald);">' + upcoming.length + '</div><p style="font-size:12px;color:var(--muted);">Advance bookings with verified 30% online deposit.</p></div>',
+            '  <div class="ride-card"><strong>30% Deposits &amp; 70% Balance</strong><div style="font-size:20px;font-weight:800;color:var(--navy);">₹' + Number(earnings.totalDepositsCollectedINR || 0).toLocaleString('en-IN') + ' / ₹' + Number(earnings.totalRemainingCashINR || 0).toLocaleString('en-IN') + '</div><p style="font-size:12px;color:var(--muted);">Online 30% deposits vs remaining 70% payable at trip.</p></div>',
+            '</div>'
+          ].join('');
+          return;
+        }
+
         if (state.activeTab === 'incoming') {
           if (!incoming.length) {
-            wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);margin-bottom:6px;">' + (isOnline ? 'No Live Cab Requests Right Now' : 'You Are Currently Offline') + '</h3><p style="font-size:13px;">' + (isOnline ? 'New customer cab bookings appear here in real time. The moment any Captain accepts a request, it automatically disappears from everyone else.' : 'Switch your status to ONLINE above to start receiving live Cab requests.') + '</p></div>';
+            wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);margin-bottom:6px;">' + (isOnline ? 'No Available Ride Requests Right Now' : 'You Are Currently Offline') + '</h3><p style="font-size:13px;">' + (isOnline ? 'New traveler cab requests appear here in real time. Accept the traveler\'s preferred price, submit a counteroffer, or decline.' : 'Switch your status to ONLINE above to receive immediate &amp; advance cab requests.') + '</p></div>';
             return;
           }
-          wrap.innerHTML = '<div class="cards-grid">' + incoming.map(function (r) {
+          wrap.innerHTML = '<div class="cards-grid">' + incoming.map(renderIncomingRequestCard).join('') + '</div>';
+          wireMarketplaceOfferButtons(wrap);
+          return;
+        }
+
+        if (state.activeTab === 'negotiations') {
+          if (!negotiations.length) {
+            wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);">No Active Bargaining Threads</h3><p style="font-size:13px;">Quote or accept a price from Available Ride Requests to start negotiating.</p></div>';
+            return;
+          }
+          wrap.innerHTML = '<div class="cards-grid">' + negotiations.map(function (n) {
+            var r = n.ride;
+            var o = n.offer;
+            var histHtml = (n.history || []).map(function (h) {
+              return '<div style="font-size:11.5px;padding:4px 0;border-bottom:1px dashed #E2E8F0;"><strong>' + esc(h.actor_role) + '</strong> (' + esc(h.action_type) + '): <strong>₹' + Number(h.amount_inr || 0).toLocaleString('en-IN') + '</strong>' + (h.note ? ' — ' + esc(h.note) : '') + '</div>';
+            }).join('');
+            var canAcceptTravelerCounter = o.lastActor === 'traveler' && o.status === 'countered';
             return [
-              '<article class="ride-card is-live" data-ride-card="' + esc(r.id) + '">',
-              '  <div class="ride-top">',
-              '    <span class="ride-ref">' + esc(r.rideReference || r.id) + '</span>',
-              '    <span class="ride-fare">₹' + Number(r.estimatedFareINR || 0).toLocaleString('en-IN') + '</span>',
-              '  </div>',
-              '  <div class="route-block">',
-              '    <div class="route-row"><span class="dot-p"></span><div><strong>Pickup:</strong> ' + esc(r.pickupAddress) + '</div></div>',
-              '    <div class="route-row"><span class="dot-d"></span><div><strong>Destination:</strong> ' + esc(r.destinationAddress) + '</div></div>',
-              '  </div>',
-              '  <div class="ride-meta-row">',
-              '    <span>Distance: <strong>' + Number(r.distanceKm || 0).toFixed(1) + ' km</strong> (' + Number(r.durationMinutes || 0) + ' min)</span>',
-              '    <span>Cab: <strong>' + esc(r.vehicleType || 'Standard Cab') + '</strong></span>',
-              '  </div>',
-              '  <div class="ride-meta-row">',
-              '    <span>Customer: <strong>' + esc(r.customerName || 'Traveler') + '</strong></span>',
-              '    <span>Phone: <strong>' + esc(r.customerPhone || 'Verified') + '</strong></span>',
-              '  </div>',
-              '  <div class="action-pair">',
-              '    <button type="button" class="btn-accept" data-accept-id="' + esc(r.id) + '">&#10003; Accept Ride</button>',
-              '    <button type="button" class="btn-reject" data-reject-id="' + esc(r.id) + '">&#10005; Reject</button>',
-              '  </div>',
+              '<article class="ride-card">',
+              '  <div class="ride-top"><span class="ride-ref">' + esc(r.rideReference) + ' · ' + esc(o.status.toUpperCase()) + '</span><span class="ride-fare">₹' + Number(o.offeredPriceINR || 0).toLocaleString('en-IN') + '</span></div>',
+              '  <div style="font-size:13px;font-weight:700;">' + esc(r.pickupAddress) + ' &rarr; ' + esc(r.destinationAddress) + '</div>',
+              '  <div class="ride-meta-row"><span>Schedule: <strong>' + (r.pickupDate ? esc(r.pickupDate + ' ' + (r.pickupTime || '')) : 'Immediate') + '</strong></span><span>Status: <strong>' + esc(r.marketplaceStatus) + '</strong></span></div>',
+              '  <div style="background:#F8FAFC;padding:8px 10px;border-radius:10px;border:1px solid var(--border);max-height:130px;overflow-y:auto;">' + (histHtml || 'No messages yet') + '</div>',
+              canAcceptTravelerCounter
+                ? '<div class="action-pair"><button type="button" class="btn-accept" data-accept-counter-ride="' + esc(r.id) + '" data-accept-counter-offer="' + esc(o.id) + '">&#10003; Accept Traveler ₹' + Number(o.offeredPriceINR) + '</button><button type="button" class="btn-step" style="margin-top:0;" data-re-counter-ride="' + esc(r.id) + '" data-pref="' + Number(o.offeredPriceINR) + '">Counter Again</button></div>'
+                : '<div style="font-size:12px;color:var(--muted);font-weight:700;">' + (o.status === 'accepted' ? 'Fare agreed! Waiting for traveler 30% booking confirmation payment.' : 'Waiting for traveler response...') + '</div>',
               '</article>'
             ].join('');
           }).join('') + '</div>';
 
-          wrap.querySelectorAll('[data-accept-id]').forEach(function (btn) {
+          wrap.querySelectorAll('[data-accept-counter-ride]').forEach(function (btn) {
             btn.addEventListener('click', async function () {
-              var rid = btn.getAttribute('data-accept-id');
-              btn.disabled = true; btn.textContent = 'Accepting...';
-              showBanner('globalAlert', '');
-              var res = await capFetch('/api/vendor/cab-rides/' + encodeURIComponent(rid) + '/accept?vendorId=' + encodeURIComponent(state.vendorId), { method: 'POST' });
-              if (!res.ok) {
-                var cardEl = wrap.querySelector('[data-ride-card="' + rid + '"]');
-                if (cardEl) cardEl.remove();
-                showBanner('globalAlert', (res.d && res.d.error ? res.d.error : 'Ride already accepted') + ' — removed automatically from your queue.', 'warn');
-              } else {
-                showBanner('globalAlert', 'Ride accepted! Proceed to Pickup and share your live GPS.', 'ok');
-                state.activeTab = 'active';
-                syncTabUI();
-              }
+              var rid = btn.getAttribute('data-accept-counter-ride');
+              var oid = btn.getAttribute('data-accept-counter-offer');
+              btn.disabled = true;
+              var res = await capFetch('/api/vendor/cab-marketplace/requests/' + encodeURIComponent(rid) + '/offers/' + encodeURIComponent(oid) + '/accept-counter?vendorId=' + encodeURIComponent(state.vendorId), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+              });
+              if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Could not accept counteroffer', 'error');
+              else showBanner('globalAlert', 'Fare agreed! Traveler can now pay the 30% booking confirmation amount.', 'ok');
               await loadFeed();
             });
           });
 
-          wrap.querySelectorAll('[data-reject-id]').forEach(function (btn) {
+          wrap.querySelectorAll('[data-re-counter-ride]').forEach(function (btn) {
             btn.addEventListener('click', async function () {
-              var rid = btn.getAttribute('data-reject-id');
-              btn.disabled = true; btn.textContent = 'Removing...';
-              await capFetch('/api/vendor/cab-rides/' + encodeURIComponent(rid) + '/reject?vendorId=' + encodeURIComponent(state.vendorId), { method: 'POST' });
-              var cardEl = wrap.querySelector('[data-ride-card="' + rid + '"]');
-              if (cardEl) cardEl.remove();
+              var rid = btn.getAttribute('data-re-counter-ride');
+              var pref = btn.getAttribute('data-pref') || '';
+              var priceStr = window.prompt('Enter your revised counteroffer in INR:', pref);
+              if (!priceStr) return;
+              var res = await capFetch('/api/vendor/cab-marketplace/requests/' + encodeURIComponent(rid) + '/respond?vendorId=' + encodeURIComponent(state.vendorId), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'counteroffer', counterPriceINR: Number(priceStr) })
+              });
+              if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Could not send counteroffer', 'error');
               await loadFeed();
             });
           });
+          return;
+        }
+
+        if (state.activeTab === 'upcoming' || state.activeTab === 'confirmed') {
+          var bookList = state.activeTab === 'upcoming' ? upcoming : confirmed;
+          if (!bookList.length && (state.activeTab !== 'upcoming' || !scheduledOpen.length)) {
+            wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);">No ' + (state.activeTab === 'upcoming' ? 'Pre-Booked Rides' : 'Confirmed Bookings') + ' Yet</h3><p style="font-size:13px;">Confirmed bookings appear here once the traveler completes the 30% online booking confirmation payment.</p></div>';
+            return;
+          }
+          var htmlParts = [];
+          if (bookList.length) {
+            if (state.activeTab === 'upcoming') {
+              htmlParts.push('<h3 style="margin:0 0 10px;color:var(--navy);font-size:18px;">Confirmed Pre-Booked Rides (' + bookList.length + ')</h3>');
+            }
+            htmlParts.push('<div class="cards-grid" style="margin-bottom:20px;">' + bookList.map(function (r) {
+              var cdBadge = formatCountdownBadge(r);
+              var showReconfirmBtn = r.paymentStatus === 'paid' && r.reconfirmationStatus !== 'reconfirmed';
+              return [
+                '<article class="ride-card">',
+                '  <div class="ride-top"><span class="ride-ref">' + esc(r.rideReference) + ' · ' + esc(r.marketplaceStatus) + '</span><span class="ride-fare">₹' + Number(r.agreedFareINR || r.estimatedFareINR || 0).toLocaleString('en-IN') + '</span></div>',
+                (cdBadge ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' + cdBadge + '<span style="font-size:11.5px;color:var(--muted);">Schedule: <strong>' + (r.pickupDate ? esc(r.pickupDate + ' ' + (r.pickupTime || '')) : 'Immediate') + '</strong></span></div>' : ''),
+                '  <div style="font-size:13px;font-weight:700;">' + esc(r.pickupAddress) + ' &rarr; ' + esc(r.destinationAddress) + '</div>',
+                '  <div class="ride-meta-row"><span>Traveler: <strong>' + esc(r.customerName) + ' (' + esc(r.customerPhone || 'N/A') + ')</strong></span><span>Distance: <strong>' + Number(r.distanceKm || 0).toFixed(1) + ' km</strong></span></div>',
+                '  <div class="ride-meta-row"><span>30% Paid: <strong style="color:var(--emerald);">₹' + Number(r.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></span><span>70% Balance: <strong>₹' + Number(r.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong></span></div>',
+                '  <div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;padding:8px 10px;border-radius:8px;font-size:11.5px;"><strong>24h Reconfirmation (' + esc(r.reconfirmationStatus || 'pending') + '):</strong> Call the customer at least 24 hours before pickup time to reconfirm pickup location &amp; arrival time.</div>',
+                '  <div class="action-pair" style="grid-template-columns:1fr 1fr;">',
+                (r.customerPhone ? '    <a class="btn-accept" style="text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;" href="tel:' + esc(r.customerPhone) + '">Call Customer</a>' : '    <span></span>'),
+                (showReconfirmBtn ? '    <button type="button" class="btn-step" style="margin-top:0;background:#16A34A;color:#FFFFFF;" data-vendor-reconfirm="' + esc(r.id) + '">Mark Reconfirmed (24h)</button>' : '    <span style="display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#166534;background:#DCFCE7;border-radius:10px;padding:8px;">24h Reconfirmed &#10003;</span>'),
+                '  </div>',
+                '  <div class="action-pair">',
+                '    <button type="button" class="btn-step" style="margin-top:0;" data-step-id="' + esc(r.id) + '" data-next-st="navigating_to_pickup">Start Navigation to Pickup</button>',
+                '    <a class="btn-reject" style="text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;" href="/api/cab/rides/' + encodeURIComponent(r.id) + '/receipt.pdf" target="_blank">Download PDF Receipt</a>',
+                '  </div>',
+                '</article>'
+              ].join('');
+            }).join('') + '</div>');
+          }
+          if (state.activeTab === 'upcoming' && scheduledOpen.length) {
+            htmlParts.push('<h3 style="margin:6px 0 10px;color:var(--navy);font-size:18px;">Open Pre-Book Ride Requests (' + scheduledOpen.length + ')</h3>');
+            htmlParts.push('<div class="cards-grid">' + scheduledOpen.map(renderIncomingRequestCard).join('') + '</div>');
+          }
+          wrap.innerHTML = htmlParts.join('');
+
+          wireMarketplaceOfferButtons(wrap);
+          wrap.querySelectorAll('[data-vendor-reconfirm]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              vendorMarkReconfirmed(btn.getAttribute('data-vendor-reconfirm'), btn);
+            });
+          });
+          wrap.querySelectorAll('[data-step-id]').forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+              var rid = btn.getAttribute('data-step-id');
+              var st = btn.getAttribute('data-next-st');
+              btn.disabled = true;
+              var res = await capFetch('/api/vendor/cab-rides/' + encodeURIComponent(rid) + '/transition?vendorId=' + encodeURIComponent(state.vendorId), {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: st })
+              });
+              if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Could not start ride', 'error');
+              else { state.activeTab = 'active'; syncTabUI(); }
+              await loadFeed();
+            });
+          });
+          return;
+        }
+
+        if (state.activeTab === 'earnings') {
+          var paidRides = confirmed.concat(active).concat(completed).filter(function (r) { return r.paymentStatus === 'paid'; });
+          wrap.innerHTML = [
+            '<div class="cards-grid" style="margin-bottom:14px;">',
+            '  <div class="ride-card"><strong>Total Agreed Fare Value</strong><div style="font-size:24px;font-weight:800;color:var(--navy);">₹' + Number(earnings.totalAgreedINR || 0).toLocaleString('en-IN') + '</div></div>',
+            '  <div class="ride-card"><strong>30% Advance Collected Online</strong><div style="font-size:24px;font-weight:800;color:var(--emerald);">₹' + Number(earnings.totalDepositsCollectedINR || 0).toLocaleString('en-IN') + '</div></div>',
+            '  <div class="ride-card"><strong>70% Balance Payable at Trip</strong><div style="font-size:24px;font-weight:800;color:var(--amber);">₹' + Number(earnings.totalRemainingCashINR || 0).toLocaleString('en-IN') + '</div></div>',
+            '</div>',
+            '<div class="ride-card"><strong>Confirmed Payment Ledger</strong>' + (paidRides.length ? paidRides.map(function (r) {
+              return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:12.5px;"><span><strong>' + esc(r.rideReference) + '</strong> · ' + esc(r.paymentReceiptNumber || 'Paid') + '</span><span>Agreed ₹' + Number(r.agreedFareINR || r.estimatedFareINR).toLocaleString('en-IN') + ' (30% ₹' + Number(r.depositAmountINR || 0).toLocaleString('en-IN') + ')</span></div>';
+            }).join('') : '<p style="font-size:13px;color:var(--muted);">No confirmed payments yet.</p>') + '</div>'
+          ].join('');
+          return;
+        }
+
+        if (state.activeTab === 'availability' || state.activeTab === 'profile') {
+          var locs = Array.isArray(dp.serviceLocations) ? dp.serviceLocations.join(', ') : '';
+          var prefs = dp.bookingPreferences || {};
+          wrap.innerHTML = [
+            '<div class="ride-card" style="max-width:680px;">',
+            '  <h3 style="color:var(--navy);">' + (state.activeTab === 'availability' ? 'Availability &amp; Service Areas' : 'Profile &amp; Vehicle Management') + '</h3>',
+            '  <div class="field"><label>Vehicle Type</label><input type="text" id="profVehType" value="' + esc(dp.vehicleType || 'AC Sedan') + '"></div>',
+            '  <div class="field"><label>Vehicle Registration Number</label><input type="text" id="profVehNo" value="' + esc(dp.vehicleNumber || '') + '"></div>',
+            '  <div class="field"><label>Seating Capacity (Passengers)</label><input type="number" id="profSeats" min="2" max="20" value="' + Number(dp.seatingCapacity || 4) + '"></div>',
+            '  <div class="field"><label>Base City</label><input type="text" id="profCity" value="' + esc(dp.city || 'India') + '"></div>',
+            '  <div class="field"><label>Service Locations (comma-separated cities/airports)</label><input type="text" id="profLocs" placeholder="Kolkata, Durgapur, Siliguri, Delhi" value="' + esc(locs) + '"></div>',
+            '  <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;">',
+            '    <label><input type="checkbox" id="prefInstant" ' + (prefs.acceptInstant !== false ? 'checked' : '') + '> Accept Immediate Rides</label>',
+            '    <label><input type="checkbox" id="prefAdvance" ' + (prefs.acceptAdvance !== false ? 'checked' : '') + '> Accept Advance Scheduled Bookings</label>',
+            '    <label><input type="checkbox" id="prefOutstation" ' + (prefs.acceptOutstation !== false ? 'checked' : '') + '> Accept Outstation / Round-Trip</label>',
+            '  </div>',
+            '  <div style="font-size:12px;color:var(--muted);">Verification Status: <strong>' + esc(dp.verificationStatus || 'verified') + '</strong> · Vehicle Verified: <strong>' + (dp.vehicleVerified ? 'Yes' : 'Pending Admin Review') + '</strong></div>',
+            '  <button type="button" class="btn-primary" id="saveVendorProfBtn">Save Vendor Settings</button>',
+            '</div>'
+          ].join('');
+
+          document.getElementById('saveVendorProfBtn').addEventListener('click', async function () {
+            var res = await capFetch('/api/vendor/cab-marketplace/profile?vendorId=' + encodeURIComponent(state.vendorId), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                vehicleType: document.getElementById('profVehType').value.trim(),
+                vehicleNumber: document.getElementById('profVehNo').value.trim(),
+                seatingCapacity: Number(document.getElementById('profSeats').value || 4),
+                city: document.getElementById('profCity').value.trim(),
+                serviceLocations: document.getElementById('profLocs').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+                bookingPreferences: {
+                  acceptInstant: document.getElementById('prefInstant').checked,
+                  acceptAdvance: document.getElementById('prefAdvance').checked,
+                  acceptOutstation: document.getElementById('prefOutstation').checked
+                }
+              })
+            });
+            if (res.ok) showBanner('globalAlert', 'Cab Vendor profile & availability settings saved.', 'ok');
+            else showBanner('globalAlert', (res.d && res.d.error) || 'Could not save settings', 'error');
+            await loadFeed();
+          });
+          return;
+        }
+
+        if (state.activeTab === 'notifications') {
+          if (!notifications.length) {
+            wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);">No Notifications Yet</h3></div>';
+            return;
+          }
+          wrap.innerHTML = '<div class="cards-grid">' + notifications.map(function (n) {
+            return '<div class="ride-card"><div class="ride-top"><span class="ride-ref">' + esc(n.event_type) + '</span><span style="font-size:11px;color:var(--muted);">' + esc(n.created_at) + '</span></div><div style="font-size:12.5px;">' + esc(JSON.stringify(n.payload || {})) + '</div></div>';
+          }).join('') + '</div>';
+          return;
+        }
+
+        if (state.activeTab === 'support') {
+          wrap.innerHTML = [
+            '<div class="ride-card" style="max-width:640px;">',
+            '  <h3 style="color:var(--navy);">TripMozy Cab Vendor Support</h3>',
+            '  <p style="font-size:13px;color:var(--muted);">Need help with a booking, payout, or traveler dispute? Raise a support ticket below or email <strong>tripmozy@gmail.com</strong>.</p>',
+            '  <div class="field"><label>Booking Reference (optional)</label><input type="text" id="supBookingRef" placeholder="TM-CAB-..."></div>',
+            '  <div class="field"><label>Issue Category</label><select id="supCategory" style="width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--border);"><option>Booking Issue</option><option>Payment / Payout Issue</option><option>Traveler Unreachable</option><option>Vehicle / Profile Update</option></select></div>',
+            '  <div class="field"><label>Message *</label><textarea id="supMsg" rows="4" style="width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--border);" placeholder="Describe your issue..."></textarea></div>',
+            '  <button type="button" class="btn-primary" id="submitVendorSupBtn">Submit Support Ticket</button>',
+            '</div>'
+          ].join('');
+
+          document.getElementById('submitVendorSupBtn').addEventListener('click', async function () {
+            var res = await capFetch('/api/support-messages', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                name: dp.contactPerson || dp.businessName || 'Cab Vendor',
+                email: dp.contactEmail || 'tripmozy@gmail.com',
+                topic: '[' + (document.getElementById('supBookingRef').value.trim() || 'Cab Vendor') + '] ' + document.getElementById('supCategory').value,
+                message: document.getElementById('supMsg').value.trim()
+              })
+            });
+            if (res.ok) {
+              showBanner('globalAlert', 'Support ticket submitted (' + ((res.d && res.d.ticketId) || 'Open') + '). TripMozy Support will respond shortly.', 'ok');
+              document.getElementById('supMsg').value = '';
+            } else {
+              showBanner('globalAlert', (res.d && res.d.error) || 'Could not submit ticket', 'error');
+            }
+          });
+          return;
+        }
+
+        if (state.activeTab === 'legacy_unused') {
+          wrap.innerHTML = '';
           return;
         }
 
@@ -749,7 +1213,7 @@
 
       async function loadFeed() {
         if (!state.token || !state.vendorId) return;
-        var res = await capFetch('/api/vendor/cab-feed?vendorId=' + encodeURIComponent(state.vendorId));
+        var res = await capFetch('/api/vendor/cab-marketplace/feed?vendorId=' + encodeURIComponent(state.vendorId));
         if (res.status === 401 || res.status === 403) {
           clearAuth();
           showLoginScreen();
@@ -757,7 +1221,7 @@
           return;
         }
         if (res.ok && res.d && res.d.success) {
-          var nextIncoming = Array.isArray(res.d.incomingRequests) ? res.d.incomingRequests : [];
+          var nextIncoming = Array.isArray(res.d.availableRequests) ? res.d.availableRequests : [];
           if (state.initialLoadDone) {
             var hasBrandNew = nextIncoming.some(function (r) { return !state.prevIncomingIds.has(r.id); });
             if (hasBrandNew) playAlertChime();
@@ -766,6 +1230,8 @@
           state.initialLoadDone = true;
           state.feed = res.d;
           renderFeed();
+        } else if (res.d && res.d.error) {
+          showBanner('globalAlert', res.d.error, 'error');
         }
       }
 
@@ -783,13 +1249,36 @@
         });
       });
 
+      document.getElementById('jumpPreBookedBtn')?.addEventListener('click', function () {
+        state.activeTab = 'upcoming';
+        syncTabUI();
+        renderFeed();
+      });
+      document.getElementById('statPreBookedCard')?.addEventListener('click', function () {
+        state.activeTab = 'upcoming';
+        syncTabUI();
+        renderFeed();
+      });
+
       document.getElementById('onlineToggleBtn').addEventListener('click', async function () {
-        var isNow = state.feed && state.feed.driverProfile ? state.feed.driverProfile.isDriverOnline !== false : true;
-        await capFetch('/api/vendor/driver/status?vendorId=' + encodeURIComponent(state.vendorId), {
+        var prof = state.feed ? (state.feed.vendorProfile || state.feed.driverProfile) : null;
+        var isNow = prof ? (prof.isDriverOnline !== false) : this.classList.contains('is-online');
+        var res = await capFetch('/api/vendor/driver/status?vendorId=' + encodeURIComponent(state.vendorId), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ isOnline: !isNow })
         });
+        if (res.ok && res.d && res.d.driverProfile) {
+          if (state.feed) {
+            if (state.feed.vendorProfile) state.feed.vendorProfile.isDriverOnline = res.d.driverProfile.isDriverOnline;
+            if (state.feed.driverProfile) state.feed.driverProfile.isDriverOnline = res.d.driverProfile.isDriverOnline;
+            renderFeed();
+          } else {
+            var nowOn = res.d.driverProfile.isDriverOnline !== false;
+            this.className = 'status-toggle ' + (nowOn ? 'is-online' : 'is-offline');
+            this.textContent = nowOn ? 'ONLINE · ACCEPTING RIDES' : 'OFFLINE · PAUSED';
+          }
+        }
         await loadFeed();
       });
 
@@ -800,6 +1289,20 @@
         clearAuth();
         showLoginScreen();
       });
+
+      var sbToggle = document.getElementById('vendorSidebarToggle');
+      if (sbToggle) {
+        sbToggle.addEventListener('click', function () {
+          var sb = document.getElementById('vendorSidebar');
+          if (sb) sb.classList.toggle('is-open');
+        });
+      }
+      var sbLogout = document.getElementById('sidebarLogoutBtn');
+      if (sbLogout) {
+        sbLogout.addEventListener('click', function () {
+          document.getElementById('logoutBtn').click();
+        });
+      }
 
       document.getElementById('capLoginForm').addEventListener('submit', async function (e) {
         e.preventDefault();
@@ -816,16 +1319,16 @@
             body: JSON.stringify({ identifier: idVal, password: pwVal })
           });
           var d = await res.json();
-          if (!res.ok) throw new Error(d.error || 'Invalid Captain credentials');
+          if (!res.ok) throw new Error(d.error || 'Invalid Cab Vendor credentials');
           if (d.role !== 'vendor' || !d.vendor || !d.vendor.id) {
-            throw new Error('This account is not registered as a Cab Captain or Driver.');
+            throw new Error('This account is not registered as a Cab Vendor or Driver.');
           }
           saveAuth(d.token || d.sessionToken, d.vendor);
           enterWorkspace();
         } catch (err) {
           showBanner('loginAlert', err.message, 'error');
         } finally {
-          btn.disabled = false; btn.textContent = 'Enter Captain Dashboard →';
+          btn.disabled = false; btn.textContent = 'Enter Cab Vendor Dashboard →';
         }
       });
 

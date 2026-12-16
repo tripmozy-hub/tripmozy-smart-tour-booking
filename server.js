@@ -4089,6 +4089,27 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname.match(/^\/api\/vendor\/cab-marketplace\/rides\/[^/]+\/reconfirm$/) && method === 'POST') {
+    const scope = verifyVendorScopeAuth();
+    if (scope.forbidden) return sendJson(scope.status || 403, { error: scope.error });
+    const rideId = pathname.split('/')[5];
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const ride = cabMarketplaceService.vendorReconfirmBooking({
+          vendorId: scope.vendorId,
+          rideId,
+          note: body?.note || '',
+          actorContext: scope.actorContext
+        });
+        sendJson(200, { success: true, ride });
+      } catch (e) {
+        sendJson(e.statusCode || 400, { error: e.message });
+      }
+    });
+    return;
+  }
+
   if (pathname === '/api/vendor/cab-marketplace/profile' && method === 'POST') {
     const scope = verifyVendorScopeAuth();
     if (scope.forbidden) return sendJson(scope.status || 403, { error: scope.error });

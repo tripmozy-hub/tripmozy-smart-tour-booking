@@ -145,7 +145,20 @@ test('Cab Vendor Marketplace: advance booking, two-way bargaining, 30% payment, 
   const pdf = mkt.generateReceiptPdfBuffer(reqRes.ride.id, custUser);
   assert.ok(pdf.buffer.toString('utf8', 0, 8).startsWith('%PDF-1.4'));
 
-  // 6. 24h Reconfirmation
+  // 6. Vendor feed preBookedDue24h + 24h Reconfirmation (Vendor & Customer)
+  const vFeed = mkt.getMarketplaceFeedForVendor(v1, v1Ctx);
+  assert.ok(Array.isArray(vFeed.upcomingBookings) && vFeed.upcomingBookings.length === 1);
+  assert.ok(Array.isArray(vFeed.preBookedDue24h));
+
+  const vendorReconf = mkt.vendorReconfirmBooking({
+    vendorId: v1,
+    rideId: reqRes.ride.id,
+    note: 'Vendor called traveler within 24h',
+    actorContext: v1Ctx
+  });
+  assert.equal(vendorReconf.reconfirmationStatus, 'reconfirmed');
+  assert.equal(vendorReconf.marketplaceStatus, 'RECONFIRMED');
+
   const reconf = mkt.reconfirmBooking({ rideId: reqRes.ride.id, action: 'reconfirm', user: custUser });
   assert.equal(reconf.reconfirmationStatus, 'reconfirmed');
   assert.equal(reconf.marketplaceStatus, 'RECONFIRMED');
