@@ -1019,6 +1019,13 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  // Google Play Store Terms of Service Page
+  if ((pathname === '/terms' || pathname === '/terms-of-service') && method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms of Service | TripMozy</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:760px;margin:0 auto;padding:28px 18px;line-height:1.65;color:#0F172A;background:#F8FAFC;}h1,h2{color:#061D55;}a{color:#FF7900;font-weight:600;}.card{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:22px;}</style></head><body><div class="card"><h1>TripMozy Terms of Service</h1><p><strong>Effective Date:</strong> December 2026</p><p>These Terms of Service govern your use of the TripMozy website and Android app ("TripMozy"), operated for private tour commissioning, vacation packages, trekking itineraries, and cab booking services.</p><h2>1. Bookings &amp; Pricing</h2><ul><li>Tour, trek, vacation, and cab fares displayed at checkout reflect agreed partner quotes or applicable route rates.</li><li>Pre-booked cab marketplace requests require a 30% booking confirmation deposit after final fare agreement, with the remaining 70% balance payable directly at pickup/trip completion.</li></ul><h2>2. Pre-Booking Reconfirmation &amp; Cancellations</h2><ul><li>For pre-booked cabs, travelers must call their assigned Cab Captain at least 24 hours before the scheduled pickup time to reconfirm pickup details.</li><li>Refunds for eligible cancellations are processed in accordance with the booking policy displayed on your PDF confirmation receipt.</li></ul><h2>3. User &amp; Partner Conduct</h2><p>Travelers and verified partners must provide accurate booking details and follow applicable local travel and safety laws. Fraudulent bookings or unauthorized misuse of accounts may lead to suspension.</p><h2>4. Privacy &amp; Contact</h2><p>Your data is handled in accordance with our <a href="/privacy-policy">Privacy Policy</a>. For support, billing queries, or disputes, contact <a href="mailto:tripmozy@gmail.com">tripmozy@gmail.com</a> or call <a href="tel:+919641866181">+91 96418 66181</a>.</p><p><a href="/">Return to TripMozy</a></p></div></body></html>`);
+    return;
+  }
+
   // --------------------------------------------------------------------------
   // AUTHENTICATION & LOGIN API ENDPOINTS (Customer & Tour Operator)
   // --------------------------------------------------------------------------
