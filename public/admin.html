@@ -1098,6 +1098,10 @@
           <span>Travel Management</span>
           <span class="tab-counter" id="badgeTravels">0</span>
         </button>
+        <button class="nav-tab-luxury" data-admin-tab="bookings" onclick="switchAdminTab('bookings')">
+          <span>Bookings</span>
+          <span class="tab-counter" id="badgeBookings">0</span>
+        </button>
         <button class="nav-tab-luxury" data-admin-tab="vacations" onclick="switchAdminTab('vacations')">
           <span>Vacation Management</span>
           <span class="tab-counter" id="badgeVacations">0</span>
@@ -1373,6 +1377,43 @@
         </form>
       </div>
       <div id="adminTreksCatalogGrid" class="featured-grid-luxury"></div>
+    </div>
+
+    <!-- TAB 15B: UNIFIED BOOKINGS (SECTION 1: VACATION ESCAPE · SECTION 2: TREKKINGS) -->
+    <div id="tabBookings" class="tab-pane" style="display: none;">
+      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+          <div>
+            <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:4px;">Bookings Requests</h3>
+            <p style="font-size:12.5px;color:var(--text-muted);margin:0;">Manage incoming customer booking requests across <strong>Vacation Escape</strong> and <strong>Trekkings</strong> in one place.</p>
+          </div>
+          <div class="filter-pills-row" id="adminBookingsFilterBar">
+            <button type="button" class="filter-pill active" onclick="setAdminBookingsFilter('all', this)">All (<span id="badgeBookingsAll">0</span>)</button>
+            <button type="button" class="filter-pill" onclick="setAdminBookingsFilter('vacation', this)">1. Vacation Escape (<span id="badgeBookingsVac">0</span>)</button>
+            <button type="button" class="filter-pill" onclick="setAdminBookingsFilter('trek', this)">2. Trekkings (<span id="badgeBookingsTrek">0</span>)</button>
+          </div>
+        </div>
+      </div>
+
+      <section id="adminBookingsVacSection" style="margin-bottom:24px;">
+        <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-left:4px solid #2563EB;border-radius:12px;padding:16px 18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+            <h4 style="font-family:var(--font-serif);font-size:20px;color:#0F172A;margin:0;">1. Vacation Escape Bookings</h4>
+            <span style="font-size:11.5px;font-weight:700;color:#1D4ED8;background:#EFF6FF;padding:4px 10px;border-radius:999px;" id="pillBookingsVacCount">0 Requests</span>
+          </div>
+          <div id="adminBookingsVacContainer" class="movements-stream"></div>
+        </div>
+      </section>
+
+      <section id="adminBookingsTrekSection" style="margin-bottom:24px;">
+        <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-left:4px solid #EA580C;border-radius:12px;padding:16px 18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+            <h4 style="font-family:var(--font-serif);font-size:20px;color:#0F172A;margin:0;">2. Trekkings Bookings</h4>
+            <span style="font-size:11.5px;font-weight:700;color:#C2410C;background:#FFF7ED;padding:4px 10px;border-radius:999px;" id="pillBookingsTrekCount">0 Requests</span>
+          </div>
+          <div id="adminBookingsTrekContainer" class="movements-stream"></div>
+        </div>
+      </section>
     </div>
 
     <!-- TAB 16: OFFERS & APP LAUNCH POPUPS MANAGER -->
@@ -2462,6 +2503,7 @@
       cabs: 'tabCabs',
       'cab-settings': 'tabCabSettings',
       travels: 'tabTravels',
+      bookings: 'tabBookings',
       vacations: 'tabVacations',
       treks: 'tabTreks',
       offers: 'tabOffers',
@@ -3916,13 +3958,61 @@
       </div>`;
   }
 
+  function buildVacationBookingsHtml(vacBookings, customVacations, opOpts, selectPrefix) {
+    if (!vacBookings.length && !customVacations.length) {
+      return `<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">No Vacation Escape booking requests yet.</div>`;
+    }
+    let html = '';
+    if (vacBookings.length) {
+      html += vacBookings.map(v => renderPackageBookingCard(v, opOpts, selectPrefix)).join('');
+    }
+    if (customVacations.length) {
+      html += `<h4 style="font-family:var(--font-serif);font-size:18px;color:#0F172A;margin:14px 0 8px;">Custom Vacation Tour Requests (${customVacations.length})</h4>`;
+      html += customVacations.map(v => `
+        <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:10px;padding:16px;margin-bottom:10px;">
+          <strong style="color:#2563EB;">${esc(v.reference)}</strong> · <strong>${esc(v.tour?.destination || 'India')}</strong> (${esc(v.status)})
+          <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">Traveler: ${esc(v.customer?.name)} (${esc(v.customer?.phone)}) · Budget: ₹${Number(v.tour?.totalBudgetINR || 0).toLocaleString('en-IN')}</div>
+        </div>`).join('');
+    }
+    return html;
+  }
+
+  function buildTrekBookingsHtml(trekBookings, opOpts, selectPrefix) {
+    if (!trekBookings.length) {
+      return `<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">No customer trek booking requests yet. When a traveler books a trek in the PWA (<code>TMTRK...</code>), it will appear right here.</div>`;
+    }
+    return trekBookings.map(v => renderPackageBookingCard(v, opOpts, selectPrefix)).join('');
+  }
+
+  function setAdminBookingsFilter(mode, btn) {
+    const bar = document.getElementById('adminBookingsFilterBar');
+    if (bar && btn) {
+      bar.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    const vacSec = document.getElementById('adminBookingsVacSection');
+    const trekSec = document.getElementById('adminBookingsTrekSection');
+    if (vacSec) vacSec.style.display = (mode === 'all' || mode === 'vacation') ? 'block' : 'none';
+    if (trekSec) trekSec.style.display = (mode === 'all' || mode === 'trek') ? 'block' : 'none';
+  }
+
   function renderAdminVacations() {
     const opOpts = operatorsData.map(op => `<option value="${esc(op.id)}">${esc(op.businessName)}</option>`).join('');
     const vacBookings = (adminVacationBookingsData || []).filter(v => !isTrekBookingRecord(v));
     const trekBookings = (adminVacationBookingsData || []).filter(isTrekBookingRecord);
+    const customVacs = adminVacationsData || [];
+    const totalVacBookings = vacBookings.length + customVacs.length;
+    const totalAllBookings = totalVacBookings + trekBookings.length;
 
-    const btb = document.getElementById('badgeTrekBookings');
-    if (btb) btb.textContent = trekBookings.length;
+    const setTxt = (id, val) => { const n = document.getElementById(id); if (n) n.textContent = String(val); };
+    setTxt('badgeTrekBookings', trekBookings.length);
+    setTxt('badgeBookings', totalAllBookings);
+    setTxt('badgeBookingsAll', totalAllBookings);
+    setTxt('badgeBookingsVac', totalVacBookings);
+    setTxt('badgeBookingsTrek', trekBookings.length);
+    setTxt('pillBookingsVacCount', `${totalVacBookings} Request${totalVacBookings === 1 ? '' : 's'}`);
+    setTxt('pillBookingsTrekCount', `${trekBookings.length} Request${trekBookings.length === 1 ? '' : 's'}`);
+
     const btr = document.getElementById('badgeTreks');
     if (btr && Array.isArray(adminTreksData)) {
       btr.textContent = trekBookings.length > 0 ? `${trekBookings.length} req · ${adminTreksData.length}` : adminTreksData.length;
@@ -3930,38 +4020,27 @@
 
     const trekEl = document.getElementById('adminTrekBookingsContainer');
     if (trekEl) {
-      if (!trekBookings.length) {
-        trekEl.innerHTML = `<div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:18px;color:var(--text-muted);font-size:13px;">No customer trek booking requests yet. When a traveler books a trek in the PWA (<code>TMTRK...</code>), it will appear right here.</div>`;
-      } else {
-        trekEl.innerHTML = `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Customer Trek Booking Requests (${trekBookings.length})</h3>` +
-          trekBookings.map(v => renderPackageBookingCard(v, opOpts, 'trekOp-')).join('');
-      }
+      trekEl.innerHTML = (trekBookings.length ? `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Customer Trek Booking Requests (${trekBookings.length})</h3>` : '') +
+        buildTrekBookingsHtml(trekBookings, opOpts, 'trekOp-');
+    }
+
+    const bookingsVacEl = document.getElementById('adminBookingsVacContainer');
+    if (bookingsVacEl) {
+      bookingsVacEl.innerHTML = buildVacationBookingsHtml(vacBookings, customVacs, opOpts, 'bookVacOp-');
+    }
+    const bookingsTrekEl = document.getElementById('adminBookingsTrekContainer');
+    if (bookingsTrekEl) {
+      bookingsTrekEl.innerHTML = buildTrekBookingsHtml(trekBookings, opOpts, 'bookTrekOp-');
     }
 
     const el = document.getElementById('adminVacationsContainer');
     if (!el) return;
-    if (!vacBookings.length && !adminVacationsData.length) {
-      el.innerHTML = `<div style="text-align:center;padding:36px;color:var(--text-muted);">No vacation package bookings or requests yet.</div>`;
-      return;
-    }
-    let html = '';
-    if (vacBookings.length) {
-      html += `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Vacation Package Bookings (${vacBookings.length})</h3>`;
-      html += vacBookings.map(v => renderPackageBookingCard(v, opOpts, 'vacOp-')).join('');
-    }
-    if (adminVacationsData.length) {
-      html += `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin:16px 0 10px;">Custom Vacation Tour Requests (${adminVacationsData.length})</h3>`;
-      html += adminVacationsData.map(v => `
-        <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:10px;padding:16px;margin-bottom:10px;">
-          <strong style="color:#2563EB;">${esc(v.reference)}</strong> · <strong>${esc(v.tour?.destination || 'India')}</strong> (${esc(v.status)})
-          <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">Traveler: ${esc(v.customer?.name)} (${esc(v.customer?.phone)}) · Budget: ₹${Number(v.tour?.totalBudgetINR || 0).toLocaleString('en-IN')}</div>
-        </div>`).join('');
-    }
-    el.innerHTML = html;
+    el.innerHTML = (totalVacBookings ? `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Vacation Package Bookings (${vacBookings.length})</h3>` : '') +
+      buildVacationBookingsHtml(vacBookings, customVacs, opOpts, 'vacOp-');
   }
 
   async function adminUpdateVacation(bookingId, status, selectPrefix = 'vacOp-') {
-    const sel = document.getElementById(`${selectPrefix}${bookingId}`) || document.getElementById(`vacOp-${bookingId}`) || document.getElementById(`trekOp-${bookingId}`);
+    const sel = document.getElementById(`${selectPrefix}${bookingId}`) || document.getElementById(`bookVacOp-${bookingId}`) || document.getElementById(`bookTrekOp-${bookingId}`) || document.getElementById(`vacOp-${bookingId}`) || document.getElementById(`trekOp-${bookingId}`);
     const assignedOperatorId = sel && sel.value ? sel.value : null;
     const res = await fetch(`/api/admin/vacations/${encodeURIComponent(bookingId)}/update`, {
       method: 'POST', headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
