@@ -1251,6 +1251,7 @@
         </div>
         <div class="filter-pills-row">
           <button class="filter-pill active" onclick="setAdminCabFilter('all', this)">All Rides</button>
+          <button class="filter-pill" onclick="setAdminCabFilter('scheduled', this)">Pre-Booked</button>
           <button class="filter-pill" onclick="setAdminCabFilter('requested', this)">Live Requests</button>
           <button class="filter-pill" onclick="setAdminCabFilter('active', this)">Accepted &amp; Active</button>
           <button class="filter-pill" onclick="setAdminCabFilter('completed', this)">Completed</button>
@@ -1265,7 +1266,12 @@
     <div id="tabTravels" class="tab-pane" style="display: none;">
       <div class="controls-luxury">
         <div class="search-box-luxury">
-          <input type="text" id="travelSearch" placeholder="Search booking ID, passenger, pickup, destination..." oninput="renderAdminTravels()">
+          <input type="text" id="travelSearch" placeholder="Search booking ID, passenger, cab, date, pickup, destination..." oninput="renderAdminTravels()">
+        </div>
+        <div class="filter-pills-row">
+          <button class="filter-pill active" onclick="setAdminTravelFilter('all', this)">All Travel</button>
+          <button class="filter-pill" onclick="setAdminTravelFilter('scheduled_cab', this)">Pre-Booked Cabs</button>
+          <button class="filter-pill" onclick="setAdminTravelFilter('travel_booking', this)">Charter / Station / Airport</button>
         </div>
       </div>
       <div class="table-container-luxury">
@@ -3620,6 +3626,7 @@
   let adminCabsData = [];
   let adminCabFilter = 'all';
   let adminTravelsData = [];
+  let adminTravelFilter = 'all';
   let adminVacationsData = [];
   let adminVacationBookingsData = [];
   let adminVacPackagesData = [];
@@ -3748,60 +3755,108 @@
     renderAdminCabs();
   }
 
+  function setAdminTravelFilter(filter, btn) {
+    adminTravelFilter = filter;
+    const wrap = btn ? btn.parentElement : null;
+    if (wrap) wrap.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderAdminTravels();
+  }
+
+  function formatCabPickupSchedule(r) {
+    const pDate = (r.pickupDate || r.travelDate || '').trim();
+    const pTime = (r.pickupTime || (r.bookingSlot && r.bookingSlot !== 'Scheduled' ? r.bookingSlot : '') || '').trim();
+    if (pDate) return pTime ? `${pDate} · ${pTime}` : pDate;
+    if (r.scheduledAt) {
+      const s = String(r.scheduledAt).replace('T', ' ').slice(0, 16);
+      return s;
+    }
+    return '';
+  }
+
   function renderAdminCabs() {
     const container = document.getElementById('adminCabsContainer');
     if (!container) return;
     const q = (document.getElementById('cabSearch')?.value || '').toLowerCase();
     const filtered = adminCabsData.filter(r => {
+      const isPreBooked = Boolean(r.isScheduled || r.pickupDate || r.scheduledAt);
+      if (adminCabFilter === 'scheduled' && !isPreBooked) return false;
       if (adminCabFilter === 'requested' && r.status !== 'requested') return false;
       if (adminCabFilter === 'active' && !['accepted', 'navigating_to_pickup', 'arrived_at_pickup', 'in_progress', 'navigating_to_destination'].includes(r.status)) return false;
       if (adminCabFilter === 'completed' && r.status !== 'completed') return false;
       if (adminCabFilter === 'cancelled' && !r.status.startsWith('cancelled')) return false;
       if (adminCabFilter === 'disputed' && (!r.disputeStatus || r.disputeStatus === 'none' || r.disputeStatus === 'resolved')) return false;
       if (!q) return true;
-      return `${r.rideReference} ${r.customerName} ${r.customerPhone} ${r.driverName || ''} ${r.pickupAddress} ${r.destinationAddress}`.toLowerCase().includes(q);
+      return `${r.rideReference} ${r.customerName} ${r.customerPhone} ${r.driverName || ''} ${r.pickupAddress} ${r.destinationAddress} ${r.pickupDate || ''} ${r.pickupTime || ''} ${r.vehicleType || ''} ${r.tripType || ''}`.toLowerCase().includes(q);
     });
     if (!filtered.length) {
       container.innerHTML = `<div style="text-align:center;padding:36px;color:var(--text-muted);">No cab rides match this filter.</div>`;
       return;
     }
     const driverOptions = operatorsData.map(op => `<option value="${esc(op.id)}">${esc(op.businessName)} (${esc(op.contactPerson)})</option>`).join('');
-    container.innerHTML = filtered.map(r => `
-      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:10px;padding:18px;margin-bottom:12px;">
+    container.innerHTML = filtered.map(r => {
+      const isPreBooked = Boolean(r.isScheduled || r.pickupDate || r.scheduledAt);
+      const schedLabel = formatCabPickupSchedule(r);
+      const fareMain = Number(r.agreedFareINR || r.estimatedFareINR || 0);
+      const tripLabel = String(r.tripType || 'one_way').replace(/_/g, ' ').toUpperCase();
+      const statusPill = r.status === 'completed'
+        ? 'background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;'
+        : (r.status.startsWith('cancelled')
+          ? 'background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;'
+          : 'background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;');
+      return `
+      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid ${isPreBooked ? '#FDBA74' : '#E2E8F0'};border-radius:10px;padding:18px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong style="color:#2563EB;">${esc(r.rideReference)}</strong>
-            <span style="margin-left:8px;font-size:12px;color:var(--text-muted);">${esc(r.requestedAt || r.createdAt)}</span>
+            ${isPreBooked
+              ? `<span style="padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;background:#FFF7ED;color:#C2410C;border:1px solid #FDBA74;letter-spacing:0.04em;">PRE-BOOKED CAB</span>`
+              : `<span style="padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">IMMEDIATE</span>`}
+            <span style="font-size:12px;color:var(--text-muted);">Requested: ${esc(r.requestedAt || r.createdAt)}</span>
           </div>
-          <span style="padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(212,175,55,0.15);color:#f3d27a;">${esc(r.status.replace(/_/g,' ').toUpperCase())}</span>
+          <span style="padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;${statusPill}">${esc(r.status.replace(/_/g,' ').toUpperCase())}</span>
         </div>
         <div style="margin:8px 0;font-size:15px;color:#0F172A;font-weight:600;">${esc(r.pickupAddress)} &rarr; ${esc(r.destinationAddress)}</div>
-        <div style="font-size:13px;color:var(--text-muted);line-height:1.6;">
-          Road Distance: <strong style="color:#0F172A;">${esc(String(r.distanceKm))} km</strong> &middot; Fare: <strong style="color:#2563EB;">₹${Number(r.estimatedFareINR).toLocaleString('en-IN')}</strong><br>
-          Customer: <strong style="color:#0F172A;">${esc(r.customerName)}</strong> (${esc(r.customerPhone || '')})<br>
-          Assigned Driver: <strong style="color:#0F172A;">${esc(r.driverName || 'Unassigned (Waiting)')}</strong> ${r.driverPhone ? '(' + esc(r.driverPhone) + ')' : ''}
-          ${r.cancelReason ? `<br><span style="color:#f87171;">Cancel Reason (${esc(r.cancelledByRole || '')}): ${esc(r.cancelReason)}</span>` : ''}
-          ${r.disputeStatus && r.disputeStatus !== 'none' ? `<br><span style="color:#fbbf24;">Dispute (${esc(r.disputeStatus)}): ${esc(r.disputeNotes || '')}</span>` : ''}
+        ${isPreBooked ? `
+          <div style="margin:6px 0 8px;padding:8px 12px;border-radius:8px;background:#FFF7ED;border:1px solid #FED7AA;font-size:12.5px;color:#9A3412;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <span><strong>Booked Pickup Date &amp; Time:</strong> ${esc(schedLabel || 'Scheduled')}</span>
+            ${r.returnJourney && r.returnDate ? `<span><strong>Return:</strong> ${esc(r.returnDate)}${r.returnTime ? ' · ' + esc(r.returnTime) : ''}</span>` : ''}
+            <span><strong>24h Reconfirm:</strong> ${esc(String(r.reconfirmationStatus || 'pending').replace(/_/g,' ').toUpperCase())}</span>
+          </div>` : ''}
+        <div style="font-size:13px;color:var(--text-muted);line-height:1.65;">
+          Vehicle: <strong style="color:#0F172A;">${esc(r.vehicleType || 'Standard Cab')}</strong> &middot; Trip: <strong style="color:#0F172A;">${esc(tripLabel)}</strong> &middot; Passengers: <strong style="color:#0F172A;">${esc(String(r.passengerCount || 2))}</strong>${r.luggageInfo ? ` &middot; Luggage: <strong style="color:#0F172A;">${esc(r.luggageInfo)}</strong>` : ''}<br>
+          Road Distance: <strong style="color:#0F172A;">${esc(String(r.distanceKm))} km</strong> &middot; Fare: <strong style="color:#2563EB;">₹${fareMain.toLocaleString('en-IN')}</strong>${r.preferredPriceINR ? ` (Preferred: ₹${Number(r.preferredPriceINR).toLocaleString('en-IN')})` : ''}${r.depositAmountINR ? ` &middot; 30% Deposit: <strong style="color:#047857;">₹${Number(r.depositAmountINR).toLocaleString('en-IN')} (${esc(String(r.paymentStatus || 'unpaid').toUpperCase())})</strong>` : ''}<br>
+          Customer: <strong style="color:#0F172A;">${esc(r.customerName)}</strong> (${esc(r.customerPhone || '')}${r.alternatePhone ? ' / Alt: ' + esc(r.alternatePhone) : ''})<br>
+          Assigned Driver: <strong style="color:#0F172A;">${esc(r.driverName || 'Unassigned (Waiting)')}</strong> ${r.driverPhone ? '(' + esc(r.driverPhone) + ')' : ''}${r.vehicleInfo ? ' &middot; ' + esc(r.vehicleInfo) : ''}
+          ${r.additionalRequirements ? `<br>Notes: <strong style="color:#0F172A;">${esc(r.additionalRequirements)}</strong>` : ''}
+          ${r.cancelReason ? `<br><span style="color:#DC2626;">Cancel Reason (${esc(r.cancelledByRole || '')}): ${esc(r.cancelReason)}</span>` : ''}
+          ${r.disputeStatus && r.disputeStatus !== 'none' ? `<br><span style="color:#B45309;">Dispute (${esc(r.disputeStatus)}): ${esc(r.disputeNotes || '')}</span>` : ''}
         </div>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button type="button" onclick="inspectCabRideDetails('${esc(r.id)}')" style="padding:7px 12px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#0F172A;font-size:12px;cursor:pointer;">Timeline &amp; Route Map</button>
+          <button type="button" onclick="inspectCabRideDetails('${esc(r.id)}')" style="padding:7px 12px;border-radius:6px;border:1px solid #CBD5E1;background:#F8FAFC;color:#0F172A;font-size:12px;font-weight:600;cursor:pointer;">Timeline &amp; Route Map</button>
           <select id="assignSel-${esc(r.id)}" style="padding:6px 10px;border-radius:6px;background:#FFFFFF;color:#0F172A;border:1px solid #CBD5E1;font-size:12px;">
             <option value="">Assign / Reassign Driver...</option>${driverOptions}
           </select>
           <button type="button" onclick="adminAssignCabDriver('${esc(r.id)}')" style="padding:7px 12px;border-radius:6px;border:none;background:#2563EB;color:#FFFFFF;font-weight:700;font-size:12px;cursor:pointer;">Assign</button>
-          <button type="button" onclick="adminCancelCabRide('${esc(r.id)}')" style="padding:7px 12px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-size:12px;cursor:pointer;">Admin Cancel</button>
-          <button type="button" onclick="adminDisputeCabRide('${esc(r.id)}')" style="padding:7px 12px;border-radius:6px;border:1px solid rgba(251,191,36,0.4);background:transparent;color:#fde68a;font-size:12px;cursor:pointer;">Dispute Review</button>
+          <button type="button" onclick="adminCancelCabRide('${esc(r.id)}')" style="padding:7px 12px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-size:12px;font-weight:600;cursor:pointer;">Admin Cancel</button>
+          <button type="button" onclick="adminDisputeCabRide('${esc(r.id)}')" style="padding:7px 12px;border-radius:6px;border:1px solid #FCD34D;background:#FFFBEB;color:#B45309;font-size:12px;font-weight:600;cursor:pointer;">Dispute Review</button>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
 
   function inspectCabRideDetails(rideId) {
-    const r = adminCabsData.find(x => x.id === rideId);
+    const r = adminCabsData.find(x => x.id === rideId) || adminTravelsData.find(x => x.id === rideId);
     if (!r) return;
     const tl = (r.timeline || []).map(ev => `• ${ev.timestamp || ''} — ${ev.event}: ${ev.note || ''}`).join('\n');
-    const osmLink = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${r.pickupLat}%2C${r.pickupLng}%3B${r.destinationLat}%2C${r.destinationLng}`;
+    const pLat = r.pickupLat || 22.57;
+    const pLng = r.pickupLng || 88.36;
+    const dLat = r.destinationLat || 22.6;
+    const dLng = r.destinationLng || 88.4;
+    const sched = formatCabPickupSchedule(r);
+    const osmLink = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${pLat}%2C${pLng}%3B${dLat}%2C${dLng}`;
     const openMap = window.confirm(
-      `Ride: ${r.rideReference}\nRoute: ${r.pickupAddress} -> ${r.destinationAddress}\nDistance: ${r.distanceKm} km | Fare: ₹${r.estimatedFareINR}\n\nTimeline:\n${tl || 'No events'}\n\nClick OK to inspect live OpenStreetMap road directions in a new tab.`
+      `Ride: ${r.rideReference || r.bookingReference}${sched ? '\nBooked For Pickup: ' + sched : ''}\nRoute: ${r.pickupAddress} -> ${r.destinationAddress || r.destination}\nDistance: ${r.distanceKm} km | Fare: ₹${r.agreedFareINR || r.estimatedFareINR}\n\nTimeline:\n${tl || 'No events'}\n\nClick OK to inspect live OpenStreetMap road directions in a new tab.`
     );
     if (openMap) window.open(osmLink, '_blank', 'noopener,noreferrer');
   }
@@ -3883,13 +3938,71 @@
     const tbody = document.getElementById('adminTravelsTableBody');
     if (!tbody) return;
     const q = (document.getElementById('travelSearch')?.value || '').toLowerCase();
-    const list = adminTravelsData.filter(b => !q || `${b.bookingReference} ${b.passengerName} ${b.contactNumber} ${b.pickupAddress} ${b.destination}`.toLowerCase().includes(q));
+    const list = adminTravelsData.filter(b => {
+      if (adminTravelFilter === 'scheduled_cab' && !b.isScheduledCab) return false;
+      if (adminTravelFilter === 'travel_booking' && b.isScheduledCab) return false;
+      if (!q) return true;
+      return `${b.bookingReference} ${b.passengerName} ${b.contactNumber} ${b.alternatePhone || ''} ${b.pickupAddress} ${b.destination} ${b.travelDate || ''} ${b.bookingSlot || ''} ${b.vehicleType || ''} ${b.assignedOperatorName || ''}`.toLowerCase().includes(q);
+    });
     if (!list.length) {
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">No travel bookings found.</td></tr>';
       return;
     }
     const opOpts = operatorsData.map(op => `<option value="${esc(op.id)}">${esc(op.businessName)}</option>`).join('');
-    tbody.innerHTML = list.map(b => `
+    tbody.innerHTML = list.map(b => {
+      if (b.isScheduledCab) {
+        const fareVal = Number(b.agreedFareINR || b.estimatedFareINR || 0);
+        const reconfTxt = String(b.reconfirmationStatus || 'pending').replace(/_/g, ' ').toUpperCase();
+        return `
+        <tr style="background:#FFFBF5;">
+          <td>
+            <strong style="color:#2563EB;">${esc(b.bookingReference)}</strong>
+            <div style="margin-top:4px;"><span style="display:inline-block;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;background:#FFF7ED;color:#C2410C;border:1px solid #FDBA74;">PRE-BOOKED CAB</span></div>
+            <small style="color:var(--text-muted);display:block;margin-top:3px;">Booked: ${esc(b.createdAt || '')}</small>
+          </td>
+          <td>
+            <strong>${esc(b.passengerName)}</strong>
+            <br><small style="color:#0F172A;">${esc(b.contactNumber)}</small>
+            ${b.alternatePhone ? `<br><small style="color:var(--text-muted);">Alt: ${esc(b.alternatePhone)}</small>` : ''}
+            ${b.email ? `<br><small style="color:var(--text-muted);">${esc(b.email)}</small>` : ''}
+          </td>
+          <td>
+            <div style="font-weight:600;color:#0F172A;">${esc(b.pickupAddress)} &rarr; <strong>${esc(b.destination)}</strong></div>
+            <small style="color:var(--text-muted);">${esc(String(b.distanceKm || 0))} km · ${esc(String(b.durationMinutes || 0))} min · <strong>${esc(b.vehicleType || 'Standard Cab')}</strong></small>
+            ${b.additionalRequirements ? `<br><small style="color:#475569;">Notes: ${esc(b.additionalRequirements)}</small>` : ''}
+          </td>
+          <td>
+            <strong style="color:#C2410C;">${esc(b.travelDate || 'Scheduled')}</strong>
+            <br><strong style="color:#0F172A;">${esc(b.bookingSlot || 'TBD')}</strong>
+            ${b.returnJourney && b.returnDate ? `<br><small style="color:#2563EB;">Return: ${esc(b.returnDate)} ${esc(b.returnTime || '')}</small>` : ''}
+          </td>
+          <td>
+            <strong>${b.numPeople || 2} pax</strong> · ${esc(String(b.tripType || 'one_way').replace(/_/g, ' ').toUpperCase())}
+            ${b.luggageInfo ? `<br><small>Luggage: ${esc(b.luggageInfo)}</small>` : ''}
+            <br><strong style="color:#2563EB;">Fare: ₹${fareVal.toLocaleString('en-IN')}</strong>${b.preferredPriceINR ? ` <small>(Pref: ₹${Number(b.preferredPriceINR).toLocaleString('en-IN')})</small>` : ''}
+            ${b.depositAmountINR ? `<br><small style="color:#047857;">30%: ₹${Number(b.depositAmountINR).toLocaleString('en-IN')} (${esc(String(b.paymentStatus || 'unpaid').toUpperCase())})</small>` : ''}
+            <br><small style="color:#92400E;">24h Reconfirm: ${esc(reconfTxt)}</small>
+          </td>
+          <td>
+            <strong>${esc(b.assignedOperatorName || 'Unassigned')}</strong>
+            ${b.driverPhone ? `<br><small>${esc(b.driverPhone)}</small>` : ''}
+            ${b.vehicleInfo ? `<br><small style="color:var(--text-muted);">${esc(b.vehicleInfo)}</small>` : ''}
+          </td>
+          <td>
+            <span class="status-badge">${esc(String(b.status || 'requested').replace(/_/g, ' ').toUpperCase())}</span>
+            ${b.marketplaceStatus && b.marketplaceStatus !== String(b.status || '').toUpperCase() ? `<br><small style="color:var(--text-muted);">${esc(b.marketplaceStatus)}</small>` : ''}
+          </td>
+          <td>
+            <select id="trvCabSel-${esc(b.id)}" style="background:#FFFFFF;color:#0F172A;border:1px solid #CBD5E1;padding:4px;border-radius:4px;font-size:11px;">
+              <option value="">Driver...</option>${opOpts}
+            </select>
+            <button type="button" onclick="adminAssignTravelCabDriver('${esc(b.id)}')" style="padding:4px 8px;border:none;border-radius:4px;background:#2563EB;color:#FFFFFF;font-weight:700;font-size:11px;cursor:pointer;">Assign</button>
+            <button type="button" onclick="inspectCabRideDetails('${esc(b.id)}')" style="padding:4px 8px;border:1px solid #CBD5E1;border-radius:4px;background:#F8FAFC;color:#0F172A;font-size:11px;cursor:pointer;">Map</button>
+            <button type="button" onclick="adminCancelCabRide('${esc(b.id)}')" style="padding:4px 8px;border:1px solid #FECACA;border-radius:4px;background:#FEF2F2;color:#DC2626;font-size:11px;cursor:pointer;">Cancel</button>
+          </td>
+        </tr>`;
+      }
+      return `
       <tr>
         <td><strong>${esc(b.bookingReference)}</strong></td>
         <td>${esc(b.passengerName)}<br><small style="color:var(--text-muted);">${esc(b.contactNumber)}</small></td>
@@ -3903,9 +4016,23 @@
             <option value="">Operator...</option>${opOpts}
           </select>
           <button type="button" onclick="adminUpdateTravel('${esc(b.id)}','assigned')" style="padding:4px 8px;border:none;border-radius:4px;background:#2563EB;color:#FFFFFF;font-weight:700;font-size:11px;cursor:pointer;">Assign</button>
-          <button type="button" onclick="adminUpdateTravel('${esc(b.id)}','completed')" style="padding:4px 8px;border:none;border-radius:4px;background:#1B5E44;color:#0F172A;font-size:11px;cursor:pointer;">Complete</button>
+          <button type="button" onclick="adminUpdateTravel('${esc(b.id)}','completed')" style="padding:4px 8px;border:none;border-radius:4px;background:#1B5E44;color:#FFFFFF;font-size:11px;cursor:pointer;">Complete</button>
         </td>
-      </tr>`).join('');
+      </tr>`;
+    }).join('');
+  }
+
+  async function adminAssignTravelCabDriver(rideId) {
+    const sel = document.getElementById(`trvCabSel-${rideId}`);
+    const driverId = sel ? sel.value : '';
+    if (!driverId) { alert('Select a driver first.'); return; }
+    const res = await fetch(`/api/admin/cabs/${encodeURIComponent(rideId)}/assign`, {
+      method: 'POST', headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ driverId })
+    });
+    const d = await res.json();
+    if (!res.ok) { alert(d.error || 'Assignment failed'); return; }
+    await loadAllAdminData();
   }
 
   async function adminUpdateTravel(bookingId, status) {

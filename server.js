@@ -5120,7 +5120,62 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     const adminCtx = verifyAdminAuth();
     if (!adminCtx) return;
     try {
-      const bookings = travelService.getAllTravelBookings(adminCtx);
+      const charterBookings = travelService.getAllTravelBookings(adminCtx).map(b => ({
+        ...b,
+        recordSource: 'travel_booking',
+        isScheduledCab: false
+      }));
+      const scheduledCabBookings = cabService.getScheduledCabBookingsForAdmin(adminCtx).map(r => ({
+        id: r.id,
+        bookingReference: r.rideReference,
+        recordSource: 'scheduled_cab',
+        isScheduledCab: true,
+        isScheduled: true,
+        passengerName: r.customerName,
+        age: null,
+        numPeople: r.passengerCount || 2,
+        contactNumber: r.customerPhone || '',
+        alternatePhone: r.alternatePhone || null,
+        email: r.customerEmail || null,
+        pickupAddress: r.pickupAddress,
+        destination: r.destinationAddress,
+        pickupLat: r.pickupLat,
+        pickupLng: r.pickupLng,
+        destinationLat: r.destinationLat,
+        destinationLng: r.destinationLng,
+        travelDate: r.pickupDate || (r.scheduledAt ? r.scheduledAt.slice(0, 10) : ''),
+        bookingSlot: r.pickupTime || (r.scheduledAt ? r.scheduledAt.slice(11, 16) : 'Scheduled'),
+        scheduledAt: r.scheduledAt || null,
+        returnJourney: Boolean(r.returnJourney),
+        returnDate: r.returnDate || null,
+        returnTime: r.returnTime || null,
+        serviceType: `Pre-Booked Cab (${String(r.tripType || 'one_way').replace(/_/g, ' ').toUpperCase()})`,
+        tripType: r.tripType || 'one_way',
+        vehicleType: r.vehicleType || 'Standard Cab',
+        luggageInfo: r.luggageInfo || null,
+        distanceKm: r.distanceKm,
+        durationMinutes: r.durationMinutes,
+        estimatedFareINR: r.estimatedFareINR,
+        preferredPriceINR: r.preferredPriceINR,
+        agreedFareINR: r.agreedFareINR,
+        depositAmountINR: r.depositAmountINR,
+        remainingBalanceINR: r.remainingBalanceINR,
+        paymentStatus: r.paymentStatus || 'unpaid',
+        paymentReceiptNumber: r.paymentReceiptNumber || null,
+        marketplaceStatus: r.marketplaceStatus || null,
+        reconfirmationStatus: r.reconfirmationStatus || 'not_required',
+        additionalRequirements: r.additionalRequirements || '',
+        assignedOperatorId: r.assignedDriverId || null,
+        assignedOperatorName: r.driverName || null,
+        driverPhone: r.driverPhone || null,
+        vehicleInfo: r.vehicleInfo || null,
+        timeline: r.timeline || [],
+        status: r.status || 'requested',
+        createdAt: r.requestedAt || r.createdAt
+      }));
+      const bookings = [...scheduledCabBookings, ...charterBookings].sort((a, b) =>
+        String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+      );
       sendJson(200, { success: true, bookings });
     } catch (e) {
       sendJson(403, { error: e.message });

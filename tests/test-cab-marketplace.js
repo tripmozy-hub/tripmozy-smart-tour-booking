@@ -163,9 +163,20 @@ test('Cab Vendor Marketplace: advance booking, two-way bargaining, 30% payment, 
   assert.equal(reconf.reconfirmationStatus, 'reconfirmed');
   assert.equal(reconf.marketplaceStatus, 'RECONFIRMED');
 
-  // 7. Admin controls
+  // 7. Admin controls & Travel Management scheduled cab feed
   const adminOverview = mkt.getAdminMarketplaceOverview(adminCtx, { bookingId: confirmed.rideReference });
   assert.equal(adminOverview.rides.length, 1);
+
+  const adminCabs = cab.getAllCabRides(adminCtx);
+  const foundCab = adminCabs.find(r => r.id === reqRes.ride.id);
+  assert.ok(foundCab && foundCab.isScheduled === true);
+  assert.ok(foundCab.pickupDate && foundCab.pickupTime);
+
+  const scheduledForTravel = cab.getScheduledCabBookingsForAdmin(adminCtx);
+  assert.equal(scheduledForTravel.length, 1);
+  assert.equal(scheduledForTravel[0].rideReference, confirmed.rideReference);
+  assert.equal(scheduledForTravel[0].agreedFareINR, 1000);
+  assert.equal(scheduledForTravel[0].depositAmountINR, 300);
 
   try { fs.unlinkSync(tmpDb); } catch (_) {}
 });

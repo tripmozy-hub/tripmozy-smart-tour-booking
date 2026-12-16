@@ -1229,6 +1229,21 @@ class CabService {
     return rows.map(r => this.formatRide(r, { revealCustomerPii: true }));
   }
 
+  getScheduledCabBookingsForAdmin(actorContext) {
+    this.assertAdmin(actorContext);
+    const rows = this.db.query(`
+      SELECT * FROM cab_rides
+      WHERE COALESCE(is_scheduled, 0) = 1
+         OR (pickup_date IS NOT NULL AND TRIM(pickup_date) <> '')
+         OR (scheduled_at IS NOT NULL AND TRIM(scheduled_at) <> '')
+      ORDER BY COALESCE(pickup_date, substr(scheduled_at, 1, 10), substr(created_at, 1, 10)) ASC,
+               COALESCE(pickup_time, substr(scheduled_at, 12, 5), '00:00') ASC,
+               created_at DESC
+      LIMIT 200
+    `);
+    return rows.map(r => this.formatRide(r, { revealCustomerPii: true }));
+  }
+
   adminAssignDriver({ rideId, driverId, actorContext }) {
     this.assertAdmin(actorContext);
     return this.db.transaction((tx) => {
