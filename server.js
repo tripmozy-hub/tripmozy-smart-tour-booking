@@ -39,6 +39,7 @@ const { CpanelSyncClient } = require('./src/db/cpanel-sync');
 const { ROLES, SecurityContext } = require('./src/auth/roles');
 const { PropertyService } = require('./src/onboarding/property-service');
 const { loadCatalogIntoDb, seedCoreTourOperators } = require('./src/onboarding/catalog-loader');
+const { seedExtendedCatalog } = require('./src/onboarding/extended-catalog-seeder');
 const { RequestService } = require('./src/requests/request-service');
 const { VendorService } = require('./src/vendor/vendor-service');
 const { InventoryHoldEngine } = require('./src/booking/inventory-hold-engine');
@@ -107,6 +108,7 @@ const cabMarketplaceService = new CabMarketplaceService(db, cabService, notifSer
 const travelService = new TravelService(db, notifService);
 const vacationService = new VacationService(db, notifService);
 const trekService = new TrekService(db, notifService);
+seedExtendedCatalog(db);
 const promoService = new PromoService(db);
 const analyticsService = new AnalyticsService(db);
 const trackingService = new TrackingService(db, notifService);
