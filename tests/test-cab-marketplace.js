@@ -78,6 +78,12 @@ test('Cab Vendor Marketplace: advance booking, two-way bargaining, 30% payment, 
   assert.equal(reqRes.ride.marketplaceStatus, 'REQUESTED');
   assert.ok(reqRes.distributedCount >= 1);
 
+  // Unpaid pre-booked cab cannot bypass 30% confirmation payment via direct acceptRide
+  assert.throws(
+    () => cab.acceptRide({ rideId: reqRes.ride.id, vendorId: v1, actorContext: v1Ctx }),
+    /30%.*confirmation payment/i
+  );
+
   const custUser = { id: reqRes.ride.customerId, role: 'customer' };
 
   // 3. Two-way bargaining: v1 counteroffers 1200 -> traveler counters 1000 -> v1 accepts 1000

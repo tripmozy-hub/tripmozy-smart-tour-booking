@@ -1118,19 +1118,25 @@
           </div>
         </section>
 
-        <!-- SCREEN 3B: 30% PAID CELEBRATION & CAPTAIN DETAILS -->
+        <!-- SCREEN 3B: PRE-BOOKED CAB 30% PAID CONFIRMATION & CAPTAIN DETAILS (ONLY FOR PRE-BOOKED CABS) -->
         <section class="cab-view" id="viewPaidConfirmed">
-          <div style="background:linear-gradient(135deg,#065F46,#047857);color:#fff;border-radius:16px;padding:18px 16px;margin-bottom:14px;text-align:center;">
-            <div style="font-size:28px;line-height:1;margin-bottom:8px;">&#127881;</div>
-            <div style="font-size:17px;font-weight:800;line-height:1.35;">Yay! The Cab Captain accepted your request — he will arrive on time!</div>
-            <div style="font-size:13px;color:#D1FAE5;margin-top:6px;font-weight:600;">Thank you for booking with TripMozy! Your cab is confirmed.</div>
+          <div style="background:linear-gradient(135deg,#065F46,#047857);color:#fff;border-radius:16px;padding:18px 16px;margin-bottom:12px;text-align:center;">
+            <div style="font-size:30px;line-height:1;margin-bottom:8px;">&#127881;</div>
+            <div style="font-size:19px;font-weight:800;line-height:1.3;">Yay! Your cab is confirmed!</div>
+            <div style="font-size:14px;color:#ECFDF5;margin-top:6px;font-weight:700;">Your Cab Captain will be on time.</div>
+            <div id="paidScheduledMeta" style="display:inline-block;margin-top:8px;background:rgba(255,255,255,0.16);color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;">Pre-Booked Schedule Confirmed</div>
+          </div>
+
+          <div style="background:#FFFBEB;border:1.5px solid #F59E0B;border-radius:14px;padding:13px 14px;margin-bottom:12px;color:#92400E;">
+            <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">&#9200; Don't forget to call him before 24 hours!</div>
+            <div style="font-size:12.5px;line-height:1.45;">Please call your assigned Cab Captain at least 24 hours before your scheduled pickup time to reconfirm the booking, pickup location, and arrival time.</div>
           </div>
 
           <div class="driver-hero-card" style="margin-bottom:12px;">
             <div style="display:flex;align-items:center;gap:11px;min-width:0;">
               <div class="drv-avatar" id="paidDrvInitial">C</div>
               <div style="min-width:0;">
-                <div style="font-size:11px;font-weight:800;color:#047857;text-transform:uppercase;">Cab Vendor Details Unlocked</div>
+                <div style="font-size:11px;font-weight:800;color:#047857;text-transform:uppercase;">Cab Captain Details Unlocked</div>
                 <div style="font-size:15px;font-weight:800;color:var(--navy);" id="paidDrvName">Cab Captain</div>
                 <div style="font-size:12px;color:#B45309;font-weight:700;" id="paidDrvRating">&#9733; 4.8 Verified</div>
                 <div style="font-size:12px;color:var(--muted);" id="paidDrvVehicle">Verified Cab</div>
@@ -1145,7 +1151,10 @@
 
           <div id="paidSummaryCard" style="background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:12px;font-size:12.5px;margin-bottom:14px;display:grid;gap:4px;"></div>
 
-          <button type="button" class="btn-amber" id="goTrackCabBtn" style="background:#FF7900;color:#fff;margin-top:0;">Track Cab &rarr;</button>
+          <div style="display:grid;gap:8px;">
+            <button type="button" class="btn-amber" id="goTrackCabBtn" style="background:#FF7900;color:#fff;margin-top:0;">Track Cab &rarr;</button>
+            <button type="button" class="btn-outline" id="paidDownloadPdfBtn">Download PDF Receipt</button>
+          </div>
         </section>
 
         <!-- SCREEN 4 & 5: DRIVER ACCEPTED & LIVE RIDE TRACKING -->
@@ -2095,12 +2104,17 @@
         completed: 'Ride Completed'
       };
 
+      function isPreBookedRide(r) {
+        return Boolean(r && (r.isScheduled || r.pickupDate || r.scheduledAt));
+      }
+
       function renderMarketplacePanels(ride, offers) {
         var offersWrap = document.getElementById('marketplaceOffersPanel');
         var payWrap = document.getElementById('marketplacePaymentPanel');
         if (!offersWrap || !payWrap) return;
 
         var mktStatus = ride.marketplaceStatus || 'REQUESTED';
+        var isPreBooked = isPreBookedRide(ride);
         if (mktStatus === 'PRICE_AGREED' || mktStatus === 'PAYMENT_PENDING' || mktStatus === 'PAYMENT_FAILED') {
           offersWrap.innerHTML = '';
           var agreed = Number(ride.agreedFareINR || ride.estimatedFareINR || 0);
@@ -2109,8 +2123,8 @@
           payWrap.style.display = 'block';
           payWrap.innerHTML = [
             '<div style="background:#FFFBEB;border:1.5px solid #F59E0B;border-radius:14px;padding:14px;font-size:13px;">',
-            '  <div style="font-weight:800;color:#0B2239;font-size:15px;margin-bottom:4px;">Fare Agreed — Complete 30% Payment</div>',
-            '  <div style="font-size:11.5px;color:#92400E;margin-bottom:8px;">Pay the 30% TripMozy confirmation amount below to unlock Cab Vendor &amp; Captain contact details.</div>',
+            '  <div style="font-weight:800;color:#0B2239;font-size:15px;margin-bottom:4px;">' + (isPreBooked ? 'Pre-Booked Cab — Pay 30% Booking Confirmation' : 'Fare Agreed — Complete 30% Payment') + '</div>',
+            '  <div style="font-size:11.5px;color:#92400E;margin-bottom:8px;">Pay the 30% TripMozy confirmation amount below to ' + (isPreBooked ? 'confirm your pre-booked cab &amp; unlock Cab Captain details.' : 'unlock Cab Vendor &amp; Captain contact details.') + '</div>',
             '  <div style="display:grid;gap:4px;margin-bottom:10px;">',
             '    <div style="display:flex;justify-content:space-between;"><span>Final Agreed Fare</span><strong>₹' + agreed.toLocaleString('en-IN') + '</strong></div>',
             '    <div style="display:flex;justify-content:space-between;color:#047857;"><span>30% Booking Confirmation Payment (Now)</span><strong>₹' + dep.toLocaleString('en-IN') + '</strong></div>',
@@ -2145,8 +2159,10 @@
                 });
                 var vData = await vRes.json();
                 if (!vRes.ok) throw new Error(vData.error || 'Payment verification failed');
-                state.showPaidConfirmation = true;
-                renderActiveRide(vData.ride, []);
+                var verifiedRide = vData.ride || ride;
+                // Only show the pre-booked confirmation screen to travelers who pre-booked the cab
+                state.showPaidConfirmation = isPreBookedRide(verifiedRide);
+                renderActiveRide(verifiedRide, []);
               };
 
               if (ord.provider === 'razorpay' && typeof window.Razorpay === 'function' && ord.keyId) {
@@ -2300,7 +2316,7 @@
             '<div><strong>Distance:</strong> ' + esc(String(ride.distanceKm)) + ' km</div>',
             '<div><strong>Driver:</strong> ' + esc(ride.driverName || 'Verified Driver') + ' (' + esc(ride.vehicleInfo || 'Cab') + ')</div>',
             '<div><strong>Agreed Fare:</strong> ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + ' (30% Paid: ₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + ' · Balance: ₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + ')</div>',
-            '<div style="color:#92400E;font-weight:700;margin-top:4px;">Reminder: Please call the assigned driver at least 24 hours before pickup time to reconfirm your booking.</div>'
+            (isPreBookedRide(ride) ? '<div style="color:#92400E;font-weight:700;margin-top:4px;">Reminder: Please call the assigned driver at least 24 hours before pickup time to reconfirm your booking.</div>' : '')
           ].join('');
           var qrWrap = document.getElementById('receiptQrBox');
           if (qrWrap) {
@@ -2353,8 +2369,16 @@
           ? ('https://wa.me/' + cleanPhone.replace(/\+/g, '') + '?text=' + encodeURIComponent('Hi ' + drvNm + ', regarding TripMozy Ride ' + (ride.rideReference || '')))
           : '#';
 
-        if (state.showPaidConfirmation && ride.paymentStatus === 'paid') {
+        var isPreBooked = isPreBookedRide(ride);
+        if (!isPreBooked) state.showPaidConfirmation = false;
+
+        if (isPreBooked && state.showPaidConfirmation && ride.paymentStatus === 'paid') {
           state.showPaidConfirmation = false;
+          var schedTxt = ride.pickupDate
+            ? (ride.pickupDate + (ride.pickupTime ? (' · ' + ride.pickupTime) : ''))
+            : (ride.scheduledAt ? String(ride.scheduledAt).replace('T', ' ').slice(0, 16) : 'Scheduled Pre-Booking');
+          var schedEl = document.getElementById('paidScheduledMeta');
+          if (schedEl) schedEl.textContent = 'Scheduled Pickup: ' + schedTxt;
           document.getElementById('paidDrvInitial').textContent = drvNm.charAt(0).toUpperCase();
           document.getElementById('paidDrvName').textContent = drvNm;
           document.getElementById('paidDrvRating').innerHTML = '&#9733; ' + esc(String(ride.driverRating || 4.8)) + ' Verified Captain';
@@ -2362,15 +2386,25 @@
           document.getElementById('paidDrvPhone').textContent = cleanPhone ? ('Phone: ' + cleanPhone) : '';
           document.getElementById('paidCallBtn').href = cleanPhone ? ('tel:' + cleanPhone) : '#';
           document.getElementById('paidMsgBtn').href = cleanPhone
-            ? ('https://wa.me/' + cleanPhone.replace(/\+/g, '') + '?text=' + encodeURIComponent('Hi ' + drvNm + ', regarding TripMozy Ride ' + (ride.rideReference || '')))
+            ? ('https://wa.me/' + cleanPhone.replace(/\+/g, '') + '?text=' + encodeURIComponent('Hi ' + drvNm + ', regarding TripMozy Pre-Booked Ride ' + (ride.rideReference || '')))
             : '#';
           document.getElementById('paidSummaryCard').innerHTML = [
             '<div style="display:flex;justify-content:space-between;"><span>Booking ID</span><strong>' + esc(ride.rideReference || ride.id) + '</strong></div>',
+            '<div style="display:flex;justify-content:space-between;"><span>Pickup Schedule</span><strong style="color:#C2410C;">' + esc(schedTxt) + '</strong></div>',
+            (ride.paymentReceiptNumber ? '<div style="display:flex;justify-content:space-between;"><span>Receipt No</span><strong>' + esc(ride.paymentReceiptNumber) + '</strong></div>' : ''),
             '<div style="display:flex;justify-content:space-between;"><span>Agreed Fare</span><strong>₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + '</strong></div>',
-            '<div style="display:flex;justify-content:space-between;color:#047857;"><span>30% Paid Online</span><strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></div>',
+            '<div style="display:flex;justify-content:space-between;color:#047857;"><span>30% Booking Amount Paid</span><strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></div>',
             '<div style="display:flex;justify-content:space-between;color:#64748B;"><span>70% Remaining Balance</span><strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong></div>'
           ].join('');
           document.getElementById('goTrackCabBtn').onclick = function () { setView('viewTracking'); };
+          var pdfPaidBtn = document.getElementById('paidDownloadPdfBtn');
+          if (pdfPaidBtn) {
+            pdfPaidBtn.onclick = function () {
+              var tok = '';
+              try { tok = window.localStorage.getItem('tm_cab_ride_token_' + ride.id) || ''; } catch (_) {}
+              window.open('/api/cab/rides/' + encodeURIComponent(ride.id) + '/receipt.pdf' + (tok ? ('?rideToken=' + encodeURIComponent(tok)) : ''), '_blank');
+            };
+          }
           setView('viewPaidConfirmed');
           return;
         }
@@ -2401,21 +2435,24 @@
 
         var recBox = document.getElementById('trk24hReconfirmBox');
         var paySumBox = document.getElementById('trkPaymentSummaryBox');
-        if (ride.paymentStatus === 'paid') {
-          if (recBox) {
+        if (recBox) {
+          if (isPreBooked && ride.paymentStatus === 'paid') {
             recBox.style.display = 'block';
             document.getElementById('trkReconfirmStatusLbl').textContent = 'Reconfirmation Status: ' + String(ride.reconfirmationStatus || 'pending').toUpperCase();
+          } else {
+            recBox.style.display = 'none';
           }
-          if (paySumBox) {
+        }
+        if (paySumBox) {
+          if (ride.paymentStatus === 'paid') {
             paySumBox.style.display = 'block';
             paySumBox.innerHTML = '<strong>Booking Confirmed (' + esc(ride.paymentReceiptNumber || 'PAID') + '):</strong> Agreed Fare ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR).toLocaleString('en-IN') + ' · 30% Paid Online: <strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong> · Remaining 70% Balance (payable to driver at trip): <strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong>';
+          } else {
+            paySumBox.style.display = 'none';
           }
-        } else {
-          if (recBox) recBox.style.display = 'none';
-          if (paySumBox) paySumBox.style.display = 'none';
         }
         var paidView = document.getElementById('viewPaidConfirmed');
-        if (paidView && paidView.classList.contains('is-active') && ride.status === 'accepted') {
+        if (isPreBooked && paidView && paidView.classList.contains('is-active') && ride.status === 'accepted') {
           return;
         }
         setView('viewTracking');
