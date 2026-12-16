@@ -1341,15 +1341,8 @@
       </div>
     </div>
 
-    <!-- TAB 15: TREKKINGS MANAGER (Requests + Catalog Add / Update / Remove Treks) -->
+    <!-- TAB 15: TREKKINGS MANAGER (Catalog Add / Update / Remove Treks) -->
     <div id="tabTreks" class="tab-pane" style="display: none;">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
-        <button type="button" class="filter-pill active" onclick="document.getElementById('adminTrekBookingsSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Trek Booking Requests <span id="badgeTrekBookings" style="margin-left:4px;font-weight:800;">0</span></button>
-        <button type="button" class="filter-pill" onclick="document.getElementById('adminTreksCatalogSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Trekkings Catalog</button>
-      </div>
-      <div id="adminTrekBookingsSection" class="movements-stream" style="margin-bottom:22px;">
-        <div id="adminTrekBookingsContainer"></div>
-      </div>
       <div id="adminTreksCatalogSection" style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
         <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Trekkings Catalog (Add / Update / Remove Treks)</h3>
         <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Publish, edit, or remove trekking expeditions shown live in the PWA Trekkings section with photos, altitude, difficulty, per-person rates, and discounts.</p>
@@ -3699,11 +3692,8 @@
     }
     if (trekR.ok) {
       adminTreksData = (await trekR.json()).treks || [];
-      const trekBookingsCount = (adminVacationBookingsData || []).filter(isTrekBookingRecord).length;
       const btr = document.getElementById('badgeTreks');
-      if (btr) btr.textContent = trekBookingsCount > 0 ? `${trekBookingsCount} req · ${adminTreksData.length}` : adminTreksData.length;
-      const btb = document.getElementById('badgeTrekBookings');
-      if (btb) btb.textContent = trekBookingsCount;
+      if (btr) btr.textContent = adminTreksData.length;
       renderAdminTreksCatalog();
       renderAdminVacations();
     }
@@ -4005,24 +3995,12 @@
     const totalAllBookings = totalVacBookings + trekBookings.length;
 
     const setTxt = (id, val) => { const n = document.getElementById(id); if (n) n.textContent = String(val); };
-    setTxt('badgeTrekBookings', trekBookings.length);
     setTxt('badgeBookings', totalAllBookings);
     setTxt('badgeBookingsAll', totalAllBookings);
     setTxt('badgeBookingsVac', totalVacBookings);
     setTxt('badgeBookingsTrek', trekBookings.length);
     setTxt('pillBookingsVacCount', `${totalVacBookings} Request${totalVacBookings === 1 ? '' : 's'}`);
     setTxt('pillBookingsTrekCount', `${trekBookings.length} Request${trekBookings.length === 1 ? '' : 's'}`);
-
-    const btr = document.getElementById('badgeTreks');
-    if (btr && Array.isArray(adminTreksData)) {
-      btr.textContent = trekBookings.length > 0 ? `${trekBookings.length} req · ${adminTreksData.length}` : adminTreksData.length;
-    }
-
-    const trekEl = document.getElementById('adminTrekBookingsContainer');
-    if (trekEl) {
-      trekEl.innerHTML = (trekBookings.length ? `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Customer Trek Booking Requests (${trekBookings.length})</h3>` : '') +
-        buildTrekBookingsHtml(trekBookings, opOpts, 'trekOp-');
-    }
 
     const bookingsVacEl = document.getElementById('adminBookingsVacContainer');
     if (bookingsVacEl) {
