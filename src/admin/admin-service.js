@@ -4,6 +4,7 @@
 // ============================================================================
 
 const { AccessControlError } = require('../auth/roles');
+const { resolvePlacePhoto } = require('../onboarding/place-photo-resolver');
 
 class AdminService {
   constructor(db) {
@@ -452,6 +453,12 @@ class AdminService {
 
     return cards.map(c => ({
       ...c,
+      image_url: resolvePlacePhoto({
+        title: c.title,
+        destination: c.destination,
+        currentImageUrl: c.image_url,
+        fallback: '/images/hero-himalaya.jpg'
+      }),
       serviceScope: c.service_scope || 'tour',
       category: c.category || 'Heritage',
       startDate: c.start_date || '',

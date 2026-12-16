@@ -6,6 +6,7 @@
 
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
+const { resolvePlacePhoto } = require('../onboarding/place-photo-resolver');
 
 const DEFAULT_TREKS = Object.freeze([
   {
@@ -21,7 +22,7 @@ const DEFAULT_TREKS = Object.freeze([
     discountBadge: '10% OFF',
     rating: 4.9,
     reviewsLabel: '1.6k+ trekkers',
-    image: '/images/hero-himalaya.jpg',
+    image: '/images/trek-hampta-pass.jpg',
     overview: 'Dramatic crossover from lush Kullu pine meadows into stark Lahaul desert valleys with Chandratal Lake excursion.',
     inclusions: ['Trek Leader & Guides', 'Alpine Tents & Sleeping Bags', 'All Nutritious Meals', 'Forest Permits'],
     highlights: [
@@ -43,7 +44,7 @@ const DEFAULT_TREKS = Object.freeze([
     discountBadge: '5% OFF',
     rating: 4.9,
     reviewsLabel: '2.4k+ trekkers',
-    image: '/images/circuit-kashmir.jpg',
+    image: '/images/trek-kedarkantha.jpg',
     overview: 'Classic winter & spring summit climb through Juda Ka Talab frozen lake and 360-degree Garhwal Himalayan views.',
     inclusions: ['Certified Mountaineers', 'Microspikes & Gaiters', 'Basecamp Stay + Tents', 'All Meals Included'],
     highlights: [
@@ -65,7 +66,7 @@ const DEFAULT_TREKS = Object.freeze([
     discountBadge: '8% OFF',
     rating: 4.8,
     reviewsLabel: '1.3k+ trekkers',
-    image: '/images/hero-himalaya.jpg',
+    image: '/images/trek-valley-of-flowers.jpg',
     overview: 'UNESCO World Heritage alpine valley carpeted with hundreds of rare Himalayan wildflowers and glacial streams.',
     inclusions: ['Ghangaria Guest House', 'Guided Valley Walks', 'Breakfast & Dinner', 'Haridwar Transfers'],
     highlights: [
@@ -87,7 +88,7 @@ const DEFAULT_TREKS = Object.freeze([
     discountBadge: 'BEGINNER',
     rating: 4.7,
     reviewsLabel: '3.0k+ trekkers',
-    image: '/images/hero-himalaya.jpg',
+    image: '/images/trek-triund-ridge.jpg',
     overview: 'Quick weekend ridge climb facing the dramatic Dhauladhar snow wall — ideal for first-time Himalayan trekkers.',
     inclusions: ['Local Trek Guide', 'Dome Tents & Bonfire', 'Dinner & Breakfast', 'Trekking Poles'],
     highlights: [
@@ -122,7 +123,17 @@ class TrekService {
     try {
       const seededFlag = this.db.queryOne("SELECT value FROM system_settings WHERE key = 'trek_catalog_seeded'");
       const existingCount = this.db.queryOne('SELECT COUNT(*) as c FROM trek_packages');
-      if (seededFlag || (existingCount && existingCount.c > 0)) return;
+      if (seededFlag || (existingCount && existingCount.c > 0)) {
+        // Upgrade legacy generic placeholder images for default seeded treks
+        const legacyPlaceholders = new Set(['/images/hero-himalaya.jpg', '/images/circuit-kashmir.jpg']);
+        const upd = this.db.db.prepare('UPDATE trek_packages SET image_url = ? WHERE id = ? AND image_url = ?');
+        DEFAULT_TREKS.forEach((t) => {
+          for (const oldImg of legacyPlaceholders) {
+            if (t.image !== oldImg) upd.run(t.image, t.id, oldImg);
+          }
+        });
+        return;
+      }
 
       const stmt = this.db.db.prepare(`
         INSERT OR IGNORE INTO trek_packages (
@@ -190,7 +201,12 @@ class TrekService {
       reviewsLabel: row.reviews_label || '1.2k+ trekkers',
       startDate: row.start_date || '',
       endDate: row.end_date || '',
-      image: row.image_url || '/images/hero-himalaya.jpg',
+      image: resolvePlacePhoto({
+        title: row.title,
+        destination: row.destination,
+        currentImageUrl: row.image_url,
+        fallback: '/images/hero-himalaya.jpg'
+      }),
       overview: row.overview || '',
       inclusions,
       highlights,

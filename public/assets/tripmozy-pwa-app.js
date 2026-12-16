@@ -329,7 +329,7 @@
       '        </div>',
       '      </a>',
       '      <a class="tma-hero-slide" href="/smart-tour-booking?destination=Ajodhya%20Hills">',
-      '        <img class="tma-hero-bg" src="/images/circuit-rajasthan.jpg" alt="Ajodhya Hills Offer">',
+      '        <img class="tma-hero-bg" src="/images/dest-ajodhya.jpg" alt="Ajodhya Hills Offer">',
       '        <div class="tma-hero-scrim"></div>',
       '        <div class="tma-hero-content">',
       '          <div><span class="tma-badge-off">SAVE 5% · &#8377;4,499</span><div class="tma-hero-h1">Ajodhya Hills</div><p class="tma-hero-sub">Weekend Heritage &amp; Nature Retreat</p></div>',
@@ -337,7 +337,7 @@
       '        </div>',
       '      </a>',
       '      <a class="tma-hero-slide" href="/smart-tour-booking?destination=Andaman">',
-      '        <img class="tma-hero-bg" src="/images/circuit-goa.jpg" alt="Andaman Tour Offer">',
+      '        <img class="tma-hero-bg" src="/images/vac-andaman.jpg" alt="Andaman Tour Offer">',
       '        <div class="tma-hero-scrim"></div>',
       '        <div class="tma-hero-content">',
       '          <div><span class="tma-badge-off">SAVE 7% · &#8377;18,500</span><div class="tma-hero-h1">Andaman Tour</div><p class="tma-hero-sub">Beaches &amp; Island Escapes</p></div>',
@@ -435,7 +435,7 @@
       '      </div>',
       '    </div>',
       '    <div class="tma-service-card" data-tma-tab="trekkings">',
-      '      <img class="tma-service-img" src="/images/hero-himalaya.jpg" alt="Trekkings">',
+      '      <img class="tma-service-img" src="/images/trek-hampta-pass.jpg" alt="Trekkings">',
       '      <div class="tma-service-body">',
       '        <div class="tma-service-title">Trekkings</div>',
       '        <div class="tma-service-desc">Guided Himalayan passes, snow peaks &amp; alpine ridge trails.</div>',
@@ -473,10 +473,10 @@
       '    <button type="button" class="tma-sec-link" data-tma-tab="popular-destinations">See all &rarr;</button>',
       '  </div>',
       '  <section class="tma-dest-grid">',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000"><img src="/images/hero-himalaya.jpg" alt="Kedarnath"><div class="tma-dest-card-body"><div class="tma-dest-name">Kedarnath</div><div class="tma-dest-tag">Himalayan shrines</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000"><img src="/images/dest-kedarnath.jpg" alt="Kedarnath"><div class="tma-dest-card-body"><div class="tma-dest-name">Kedarnath</div><div class="tma-dest-tag">Himalayan shrines</div></div></a>',
       '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Goa&nights=4&budget=38000"><img src="/images/circuit-goa.jpg" alt="Goa"><div class="tma-dest-card-body"><div class="tma-dest-name">Goa</div><div class="tma-dest-tag">Sun &amp; coastline</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000"><img src="/images/circuit-kashmir.jpg" alt="Darjeeling"><div class="tma-dest-card-body"><div class="tma-dest-name">Darjeeling</div><div class="tma-dest-tag">Tea estates &amp; hills</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000"><img src="/images/circuit-golden-triangle.jpg" alt="Kashmir"><div class="tma-dest-card-body"><div class="tma-dest-name">Kashmir</div><div class="tma-dest-tag">Lakes &amp; meadows</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000"><img src="/images/dest-darjeeling.jpg" alt="Darjeeling"><div class="tma-dest-card-body"><div class="tma-dest-name">Darjeeling</div><div class="tma-dest-tag">Tea estates &amp; hills</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000"><img src="/images/circuit-kashmir.jpg" alt="Kashmir"><div class="tma-dest-card-body"><div class="tma-dest-name">Kashmir</div><div class="tma-dest-tag">Lakes &amp; meadows</div></div></a>',
       '  </section>',
 
       // TRAVEL INSPIRATION
@@ -486,8 +486,8 @@
       '  </div>',
       '  <button type="button" class="tma-inspire-big" style="width:100%;border:none;padding:14px 16px;text-align:left;cursor:pointer;" data-tma-tab="popular-destinations"><img src="/images/circuit-kashmir.jpg" alt="Top 10 Places in India"><span>Top Places to Visit in India &rarr;</span></button>',
       '  <div class="tma-inspire-3">',
-      '    <a class="tma-mini-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000"><img src="/images/hero-himalaya.jpg" alt="Hill Stations"><div>Best Hill Stations</div></a>',
-      '    <a class="tma-mini-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000"><img src="/images/circuit-rajasthan.jpg" alt="Spiritual Tours"><div>Spiritual Tours</div></a>',
+      '    <a class="tma-mini-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000"><img src="/images/dest-darjeeling.jpg" alt="Hill Stations"><div>Best Hill Stations</div></a>',
+      '    <a class="tma-mini-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000"><img src="/images/dest-kedarnath.jpg" alt="Spiritual Tours"><div>Spiritual Tours</div></a>',
       '    <a class="tma-mini-card" href="/smart-tour-booking?destination=Goa&nights=4&budget=38000"><img src="/images/circuit-goa.jpg" alt="Beach Getaways"><div>Beach Getaways</div></a>',
       '  </div>',
       '</main>',
@@ -2580,14 +2580,14 @@
     // Render full Vacation Escape Catalog -> Detail -> Booking Form -> Confirmed Flow
     (function initSubpages() {
       var vacationPackages = [
-        { id: 'andaman-paradise', title: 'Andaman Paradise', destination: 'Andaman & Nicobar', category: 'Beach', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 18500, discountBadge: '5% OFF', rating: 4.8, reviewsLabel: '2.5k+ reviews', image: '/images/circuit-goa.jpg', inclusions: ['Flight Included', 'Hotel Stay', 'Meals Included', 'Transfers'], highlights: ['4 Nights / 5 Days', 'Visit Cellular Jail, Radhanagar Beach', 'Premium Beachfront Hotel Stay', 'Makruzz Cruise Ferry & Coral Transfers'] },
-        { id: 'himachal-adventure', title: 'Himachal Adventure', destination: 'Manali, Himachal Pradesh', category: 'Hill Station', durationLabel: '5 Nights / 6 Days', nights: 5, pricePerPersonINR: 14999, discountBadge: '10% OFF', rating: 4.7, reviewsLabel: '1.8k+ reviews', image: '/images/hero-himalaya.jpg', inclusions: ['Volvo / Cab', 'Hotel Stay', 'Meals Included', 'Transfers'], highlights: ['5 Nights / 6 Days', 'Solang Valley, Atal Tunnel & Sissu Snow Points', 'Riverside Boutique Mountain Cottage Stay'] },
+        { id: 'andaman-paradise', title: 'Andaman Paradise', destination: 'Andaman & Nicobar', category: 'Beach', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 18500, discountBadge: '5% OFF', rating: 4.8, reviewsLabel: '2.5k+ reviews', image: '/images/vac-andaman.jpg', inclusions: ['Flight Included', 'Hotel Stay', 'Meals Included', 'Transfers'], highlights: ['4 Nights / 5 Days', 'Visit Cellular Jail, Radhanagar Beach', 'Premium Beachfront Hotel Stay', 'Makruzz Cruise Ferry & Coral Transfers'] },
+        { id: 'himachal-adventure', title: 'Himachal Adventure', destination: 'Manali, Himachal Pradesh', category: 'Hill Station', durationLabel: '5 Nights / 6 Days', nights: 5, pricePerPersonINR: 14999, discountBadge: '10% OFF', rating: 4.7, reviewsLabel: '1.8k+ reviews', image: '/images/vac-manali.jpg', inclusions: ['Volvo / Cab', 'Hotel Stay', 'Meals Included', 'Transfers'], highlights: ['5 Nights / 6 Days', 'Solang Valley, Atal Tunnel & Sissu Snow Points', 'Riverside Boutique Mountain Cottage Stay'] },
         { id: 'kerala-backwaters', title: 'Kerala Backwaters & Munnar', destination: 'Alleppey & Munnar, Kerala', category: 'Beach', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 16500, discountBadge: '8% OFF', rating: 4.9, reviewsLabel: '2.1k+ reviews', image: '/images/circuit-kerala.jpg', inclusions: ['Private Cab', 'Houseboat Stay', 'Meals Included', 'Transfers'], highlights: ['4 Nights / 5 Days', 'Private AC Houseboat in Alleppey Backwaters', 'Munnar Tea Estates & Spice Plantation Tour'] },
         { id: 'kashmir-alpine', title: 'Kashmir Alpine Escape', destination: 'Srinagar & Gulmarg, J&K', category: 'Hill Station', durationLabel: '5 Nights / 6 Days', nights: 5, pricePerPersonINR: 22500, discountBadge: '5% OFF', rating: 4.9, reviewsLabel: '1.9k+ reviews', image: '/images/circuit-kashmir.jpg', inclusions: ['Flight Assist', 'Houseboat + Hotel', 'Meals Included', 'Transfers'], highlights: ['5 Nights / 6 Days', 'Dal Lake Shikara Ride & Gulmarg Gondola', 'Pahalgam Betaab Valley & Mughal Gardens'] },
         { id: 'goa-coastal', title: 'Goa Sun & Catamaran Retreat', destination: 'North & South Goa', category: 'Beach', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 15800, discountBadge: '10% OFF', rating: 4.8, reviewsLabel: '3.1k+ reviews', image: '/images/circuit-goa.jpg', inclusions: ['Resort Stay', 'Cruise Pass', 'Breakfast Included', 'Transfers'], highlights: ['4 Nights / 5 Days', 'Mandovi Sunset Cruise & Old Goa Heritage', 'Dudhsagar Falls Excursion & Beach Resort'] },
         { id: 'udaipur-heritage', title: 'Udaipur & Jaipur Royal Tour', destination: 'Udaipur & Jaipur, Rajasthan', category: 'Heritage', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 19500, discountBadge: '7% OFF', rating: 4.8, reviewsLabel: '1.4k+ reviews', image: '/images/circuit-rajasthan.jpg', inclusions: ['Chauffeur Cab', 'Heritage Haveli', 'Meals Included', 'Transfers'], highlights: ['4 Nights / 5 Days', 'Lake Pichola Sunset Boat & City Palace', 'Amber Fort & Authentic Rajasthani Dinner'] },
-        { id: 'coorg-ooty', title: 'Coorg & Ooty Mist Hills', destination: 'Coorg & Ooty, South India', category: 'Hill Station', durationLabel: '3 Nights / 4 Days', nights: 3, pricePerPersonINR: 12900, discountBadge: '5% OFF', rating: 4.7, reviewsLabel: '1.2k+ reviews', image: '/images/circuit-kerala.jpg', inclusions: ['Private AC Cab', 'Estate Villa', 'Breakfast Included', 'Transfers'], highlights: ['3 Nights / 4 Days', 'Abbey Falls, Dubare Camp & Botanical Gardens', 'Tranquil Coffee Plantation Stay'] },
-        { id: 'dubai-international', title: 'Dubai Skyline & Desert Retreat', destination: 'Dubai, UAE', category: 'International', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 34500, discountBadge: '12% OFF', rating: 4.9, reviewsLabel: '1.6k+ reviews', image: '/images/circuit-golden-triangle.jpg', inclusions: ['Flight Included', '4-Star Hotel', 'Breakfast & Safari', 'Airport Transfers'], highlights: ['4 Nights / 5 Days', 'Burj Khalifa 124th Floor & Dhow Cruise', 'Red Dunes Desert Safari with BBQ Dinner'] }
+        { id: 'coorg-ooty', title: 'Coorg & Ooty Mist Hills', destination: 'Coorg & Ooty, South India', category: 'Hill Station', durationLabel: '3 Nights / 4 Days', nights: 3, pricePerPersonINR: 12900, discountBadge: '5% OFF', rating: 4.7, reviewsLabel: '1.2k+ reviews', image: '/images/vac-coorg-ooty.jpg', inclusions: ['Private AC Cab', 'Estate Villa', 'Breakfast Included', 'Transfers'], highlights: ['3 Nights / 4 Days', 'Abbey Falls, Dubare Camp & Botanical Gardens', 'Tranquil Coffee Plantation Stay'] },
+        { id: 'dubai-international', title: 'Dubai Skyline & Desert Retreat', destination: 'Dubai, UAE', category: 'International', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 34500, discountBadge: '12% OFF', rating: 4.9, reviewsLabel: '1.6k+ reviews', image: '/images/vac-dubai.jpg', inclusions: ['Flight Included', '4-Star Hotel', 'Breakfast & Safari', 'Airport Transfers'], highlights: ['4 Nights / 5 Days', 'Burj Khalifa 124th Floor & Dhow Cruise', 'Red Dunes Desert Safari with BBQ Dinner'] }
       ];
 
       var selectedVacPkg = vacationPackages[0];
@@ -2607,7 +2607,7 @@
           discountBadge: '10% OFF',
           rating: 4.9,
           reviewsLabel: '1.6k+ trekkers',
-          image: '/images/hero-himalaya.jpg',
+          image: '/images/trek-hampta-pass.jpg',
           inclusions: ['Trek Leader & Guides', 'Alpine Tents & Sleeping Bags', 'All Nutritious Meals', 'Forest Permits'],
           highlights: ['4 Nights / 5 Days · Max Altitude 14,039 ft', 'Cross-over from green Kullu Valley to barren Lahaul', 'Optional drive to crescent-shaped Chandratal Lake']
         }
@@ -3035,18 +3035,18 @@
       }
 
       var allDests = [
-        { name: 'Kedarnath', cat: 'spiritual', tag: 'Spiritual · Uttarakhand', dur: '5 Days / 4 Nights', nights: 4, price: 22000, img: '/images/hero-himalaya.jpg', desc: 'Sacred Himalayan Jyotirlinga yatra with verified stays & chopper/trek guidance.' },
+        { name: 'Kedarnath', cat: 'spiritual', tag: 'Spiritual · Uttarakhand', dur: '5 Days / 4 Nights', nights: 4, price: 22000, img: '/images/dest-kedarnath.jpg', desc: 'Sacred Himalayan Jyotirlinga yatra with verified stays & chopper/trek guidance.' },
         { name: 'Goa', cat: 'beaches', tag: 'Beaches · West India', dur: '5 Days / 4 Nights', nights: 4, price: 38000, img: '/images/circuit-goa.jpg', desc: 'North & South Goa coastline, Dudhsagar falls, forts & beachside resorts.' },
-        { name: 'Darjeeling', cat: 'mountains', tag: 'Mountains · West Bengal', dur: '5 Days / 4 Nights', nights: 4, price: 26000, img: '/images/circuit-kashmir.jpg', desc: 'Tiger Hill sunrise, toy train, emerald tea gardens & Kalimpong ridge.' },
+        { name: 'Darjeeling', cat: 'mountains', tag: 'Mountains · West Bengal', dur: '5 Days / 4 Nights', nights: 4, price: 26000, img: '/images/dest-darjeeling.jpg', desc: 'Tiger Hill sunrise, toy train, emerald tea gardens & Kalimpong ridge.' },
         { name: 'Kashmir', cat: 'mountains', tag: 'Mountains · J&K', dur: '6 Days / 5 Nights', nights: 5, price: 45000, img: '/images/circuit-kashmir.jpg', desc: 'Srinagar Dal Lake houseboats, Gulmarg Gondola & Pahalgam snow valleys.' },
         { name: 'Jaipur & Rajasthan', cat: 'heritage', tag: 'Heritage · Rajasthan', dur: '6 Days / 5 Nights', nights: 5, price: 42000, img: '/images/circuit-rajasthan.jpg', desc: 'Royal forts, Jaipur Pink City, Udaipur lakes & Thar desert camp.' },
         { name: 'Kerala', cat: 'beaches', tag: 'Backwaters · South India', dur: '5 Days / 4 Nights', nights: 4, price: 36000, img: '/images/circuit-kerala.jpg', desc: 'Munnar tea estates, Thekkady wildlife & Alleppey private houseboat.' },
-        { name: 'Manali', cat: 'mountains', tag: 'Mountains · Himachal', dur: '5 Days / 4 Nights', nights: 4, price: 29500, img: '/images/hero-himalaya.jpg', desc: 'Solang Valley, Atal Tunnel, Rohtang snow points & Old Manali cafes.' },
-        { name: 'Leh & Ladakh', cat: 'mountains', tag: 'Mountains · Ladakh', dur: '7 Days / 6 Nights', nights: 6, price: 52000, img: '/images/hero-himalaya.jpg', desc: 'Pangong Lake, Nubra Valley dunes, Khardung La & ancient monasteries.' },
-        { name: 'Andaman', cat: 'beaches', tag: 'Beaches · Islands', dur: '6 Days / 5 Nights', nights: 5, price: 44000, img: '/images/circuit-goa.jpg', desc: 'Cellular Jail, Radhanagar Beach, Neil Island & coral reef water sports.' },
-        { name: 'Varanasi', cat: 'spiritual', tag: 'Spiritual · Uttar Pradesh', dur: '3 Days / 2 Nights', nights: 2, price: 16500, img: '/images/circuit-rajasthan.jpg', desc: 'Kashi Vishwanath corridor, sunrise Ganga boat ride & Sarnath heritage.' },
-        { name: 'Rishikesh', cat: 'spiritual', tag: 'Spiritual & Adventure', dur: '4 Days / 3 Nights', nights: 3, price: 18500, img: '/images/hero-himalaya.jpg', desc: 'Triveni Ghat Ganga Aarti, Lakshman Jhula, rafting & yoga retreats.' },
-        { name: 'Ajodhya Hills', cat: 'mountains', tag: 'Hills · Purulia', dur: '3 Days / 2 Nights', nights: 2, price: 9500, img: '/images/circuit-rajasthan.jpg', desc: 'Bamni Falls, Upper Dam, Chhau heritage & tranquil forest hilltops.' }
+        { name: 'Manali', cat: 'mountains', tag: 'Mountains · Himachal', dur: '5 Days / 4 Nights', nights: 4, price: 29500, img: '/images/vac-manali.jpg', desc: 'Solang Valley, Atal Tunnel, Rohtang snow points & Old Manali cafes.' },
+        { name: 'Leh & Ladakh', cat: 'mountains', tag: 'Mountains · Ladakh', dur: '7 Days / 6 Nights', nights: 6, price: 52000, img: '/images/dest-ladakh.jpg', desc: 'Pangong Lake, Nubra Valley dunes, Khardung La & ancient monasteries.' },
+        { name: 'Andaman', cat: 'beaches', tag: 'Beaches · Islands', dur: '6 Days / 5 Nights', nights: 5, price: 44000, img: '/images/vac-andaman.jpg', desc: 'Cellular Jail, Radhanagar Beach, Neil Island & coral reef water sports.' },
+        { name: 'Varanasi', cat: 'spiritual', tag: 'Spiritual · Uttar Pradesh', dur: '3 Days / 2 Nights', nights: 2, price: 16500, img: '/images/dest-varanasi.jpg', desc: 'Kashi Vishwanath corridor, sunrise Ganga boat ride & Sarnath heritage.' },
+        { name: 'Rishikesh', cat: 'spiritual', tag: 'Spiritual & Adventure', dur: '4 Days / 3 Nights', nights: 3, price: 18500, img: '/images/dest-rishikesh.jpg', desc: 'Triveni Ghat Ganga Aarti, Lakshman Jhula, rafting & yoga retreats.' },
+        { name: 'Ajodhya Hills', cat: 'mountains', tag: 'Hills · Purulia', dur: '3 Days / 2 Nights', nights: 2, price: 9500, img: '/images/dest-ajodhya.jpg', desc: 'Bamni Falls, Upper Dam, Chhau heritage & tranquil forest hilltops.' }
       ];
 
       var renderAllDests = function (cat) {
@@ -3295,8 +3295,8 @@
       var listEl = document.getElementById('tmaOffersList');
       if (!listEl) return;
       var fallbackOffers = [
-        { title: 'Ajodhya Hills', destination: 'Ajodhya Hills', badge: '5% OFF', offerPriceINR: 4499, originalPriceINR: 4999, imageUrl: '/images/circuit-rajasthan.jpg', ctaHref: '/smart-tour-booking?destination=Ajodhya%20Hills' },
-        { title: 'Andaman Tour', destination: 'Andaman', badge: 'SAVE 7%', offerPriceINR: 18500, originalPriceINR: 20000, imageUrl: '/images/circuit-goa.jpg', ctaHref: '/smart-tour-booking?destination=Andaman' },
+        { title: 'Ajodhya Hills', destination: 'Ajodhya Hills', badge: '5% OFF', offerPriceINR: 4499, originalPriceINR: 4999, imageUrl: '/images/dest-ajodhya.jpg', ctaHref: '/smart-tour-booking?destination=Ajodhya%20Hills' },
+        { title: 'Andaman Tour', destination: 'Andaman', badge: 'SAVE 7%', offerPriceINR: 18500, originalPriceINR: 20000, imageUrl: '/images/vac-andaman.jpg', ctaHref: '/smart-tour-booking?destination=Andaman' },
         { title: 'Kashmir & Gulmarg', destination: 'Kashmir', badge: 'SAVE 10%', offerPriceINR: 24900, originalPriceINR: 27800, imageUrl: '/images/circuit-kashmir.jpg', ctaHref: '/smart-tour-booking?destination=Kashmir' }
       ];
       function renderOffersList(items) {

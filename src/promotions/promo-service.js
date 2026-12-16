@@ -13,7 +13,7 @@ const DEFAULT_OFFERS = Object.freeze([
     badge: '5% OFF',
     offerPriceINR: 4499,
     originalPriceINR: 4999,
-    imageUrl: '/images/circuit-rajasthan.jpg',
+    imageUrl: '/images/dest-ajodhya.jpg',
     caption: 'Weekend hill escape with curated stays & sightseeing.',
     ctaHref: '/smart-tour-booking?destination=Ajodhya%20Hills'
   },
@@ -24,7 +24,7 @@ const DEFAULT_OFFERS = Object.freeze([
     badge: 'SAVE 7%',
     offerPriceINR: 18500,
     originalPriceINR: 20000,
-    imageUrl: '/images/circuit-goa.jpg',
+    imageUrl: '/images/vac-andaman.jpg',
     caption: 'Island beaches, ferry passes & beachfront stays.',
     ctaHref: '/smart-tour-booking?destination=Andaman'
   },
@@ -51,7 +51,20 @@ class PromoService {
     try {
       const seededFlag = this.db.queryOne("SELECT value FROM system_settings WHERE key = 'offers_catalog_seeded'");
       const existingCount = this.db.queryOne('SELECT COUNT(*) as c FROM app_offers');
-      if (seededFlag || (existingCount && existingCount.c > 0)) return;
+      if (seededFlag || (existingCount && existingCount.c > 0)) {
+        const legacyOfferMap = {
+          'offer-ajodhya-hills': '/images/circuit-rajasthan.jpg',
+          'offer-andaman-tour': '/images/circuit-goa.jpg'
+        };
+        const upd = this.db.db.prepare('UPDATE app_offers SET image_url = ? WHERE id = ? AND image_url = ?');
+        DEFAULT_OFFERS.forEach((o) => {
+          const oldImg = legacyOfferMap[o.id];
+          if (oldImg && o.imageUrl !== oldImg) {
+            upd.run(o.imageUrl, o.id, oldImg);
+          }
+        });
+        return;
+      }
 
       const stmt = this.db.db.prepare(`
         INSERT OR IGNORE INTO app_offers (

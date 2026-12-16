@@ -6,6 +6,7 @@
 
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
+const { resolvePlacePhoto } = require('../onboarding/place-photo-resolver');
 
 const VACATION_PACKAGES = Object.freeze([
   {
@@ -19,7 +20,7 @@ const VACATION_PACKAGES = Object.freeze([
     discountBadge: '5% OFF',
     rating: 4.8,
     reviewsLabel: '2.5k+ reviews',
-    image: '/images/circuit-goa.jpg',
+    image: '/images/vac-andaman.jpg',
     inclusions: ['Flight Included', 'Hotel Stay', 'Meals Included', 'Transfers'],
     highlights: [
       '4 Nights / 5 Days',
@@ -39,7 +40,7 @@ const VACATION_PACKAGES = Object.freeze([
     discountBadge: '10% OFF',
     rating: 4.7,
     reviewsLabel: '1.8k+ reviews',
-    image: '/images/hero-himalaya.jpg',
+    image: '/images/vac-manali.jpg',
     inclusions: ['Volvo / Cab', 'Hotel Stay', 'Meals Included', 'Transfers'],
     highlights: [
       '5 Nights / 6 Days',
@@ -134,7 +135,7 @@ const VACATION_PACKAGES = Object.freeze([
     discountBadge: '5% OFF',
     rating: 4.7,
     reviewsLabel: '1.2k+ reviews',
-    image: '/images/circuit-kerala.jpg',
+    image: '/images/vac-coorg-ooty.jpg',
     inclusions: ['Private AC Cab', 'Estate Villa', 'Breakfast Included', 'Transfers'],
     highlights: [
       '3 Nights / 4 Days',
@@ -153,7 +154,7 @@ const VACATION_PACKAGES = Object.freeze([
     discountBadge: '12% OFF',
     rating: 4.9,
     reviewsLabel: '1.6k+ reviews',
-    image: '/images/circuit-golden-triangle.jpg',
+    image: '/images/vac-dubai.jpg',
     inclusions: ['Flight Included', '4-Star Hotel', 'Breakfast & Safari', 'Airport Transfers'],
     highlights: [
       '4 Nights / 5 Days',
@@ -183,7 +184,23 @@ class VacationService {
     try {
       const seededFlag = this.db.queryOne("SELECT value FROM system_settings WHERE key = 'vacation_catalog_seeded'");
       const existingCount = this.db.queryOne('SELECT COUNT(*) as c FROM vacation_packages');
-      if (seededFlag || (existingCount && existingCount.c > 0)) return;
+      if (seededFlag || (existingCount && existingCount.c > 0)) {
+        // Upgrade legacy generic placeholder images for default seeded vacation packages
+        const legacyMap = {
+          'andaman-paradise': '/images/circuit-goa.jpg',
+          'himachal-adventure': '/images/hero-himalaya.jpg',
+          'coorg-ooty': '/images/circuit-kerala.jpg',
+          'dubai-international': '/images/circuit-golden-triangle.jpg'
+        };
+        const upd = this.db.db.prepare('UPDATE vacation_packages SET image_url = ? WHERE id = ? AND image_url = ?');
+        VACATION_PACKAGES.forEach((p) => {
+          const oldImg = legacyMap[p.id];
+          if (oldImg && p.image !== oldImg) {
+            upd.run(p.image, p.id, oldImg);
+          }
+        });
+        return;
+      }
 
       const stmt = this.db.db.prepare(`
         INSERT OR IGNORE INTO vacation_packages (
@@ -249,7 +266,12 @@ class VacationService {
       reviewsLabel: row.reviews_label || '1.2k+ reviews',
       startDate: row.start_date || '',
       endDate: row.end_date || '',
-      image: row.image_url || '/images/circuit-goa.jpg',
+      image: resolvePlacePhoto({
+        title: row.title,
+        destination: row.destination,
+        currentImageUrl: row.image_url,
+        fallback: '/images/circuit-goa.jpg'
+      }),
       overview: row.overview || '',
       inclusions,
       highlights,
