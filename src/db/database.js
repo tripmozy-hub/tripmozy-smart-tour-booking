@@ -147,6 +147,8 @@ class TripMozyDatabase {
         'ALTER TABLE featured_tour_cards ADD COLUMN original_price_inr INTEGER;',
         'ALTER TABLE featured_tour_cards ADD COLUMN selling_price_inr INTEGER;',
         'ALTER TABLE featured_tour_cards ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 1;',
+        'ALTER TABLE vacation_packages ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 1;',
+        'ALTER TABLE trek_packages ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 0;',
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_featured_tour_source_id ON featured_tour_cards(source_package_id) WHERE source_package_id IS NOT NULL;',
         `CREATE TABLE IF NOT EXISTS vacation_packages (
           id TEXT PRIMARY KEY,

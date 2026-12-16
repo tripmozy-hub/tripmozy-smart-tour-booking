@@ -4381,7 +4381,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     const adminCtx = verifyAdminAuth();
     if (!adminCtx) return;
     try {
-      sendJson(200, { success: true, packages: vacationService.getCatalog() });
+      sendJson(200, { success: true, packages: vacationService.getCatalog({ includeInactive: true }) });
     } catch (e) {
       sendJson(403, { error: e.message });
     }
@@ -4437,7 +4437,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     const adminCtx = verifyAdminAuth();
     if (!adminCtx) return;
     try {
-      sendJson(200, { success: true, treks: trekService.getUnifiedCatalog() });
+      sendJson(200, { success: true, treks: trekService.getUnifiedCatalog({ includeInactive: true }) });
     } catch (e) {
       sendJson(403, { error: e.message });
     }

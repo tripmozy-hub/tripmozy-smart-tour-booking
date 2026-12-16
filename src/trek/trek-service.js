@@ -195,17 +195,20 @@ class TrekService {
       overview: row.overview || '',
       inclusions,
       highlights,
+      isActive: row.is_active !== 0,
+      isFeatured: row.is_featured === 1,
       createdAt: row.created_at
     };
   }
 
-  getCatalog() {
+  getCatalog({ includeInactive = false } = {}) {
     try {
       this.ensureCatalogSeeded();
+      const whereSql = includeInactive ? '' : 'WHERE is_active = 1';
       const rows = this.db.query(`
         SELECT * FROM trek_packages
-        WHERE is_active = 1
-        ORDER BY display_order ASC, created_at DESC
+        ${whereSql}
+        ORDER BY COALESCE(is_featured, 0) DESC, display_order ASC, created_at DESC
       `);
       if (rows.length > 0) {
         return rows.map(r => this.formatTrek(r));
@@ -256,19 +259,22 @@ class TrekService {
       overview,
       inclusions: Array.isArray(inclusions) ? inclusions : [],
       highlights: Array.isArray(highlights) ? highlights : [],
+      isActive: row.is_active !== 0,
+      isFeatured: row.is_featured === 1,
       packageType: 'tour_trek',
       createdAt: row.created_at
     };
   }
 
-  getUnifiedCatalog() {
-    const trekRows = this.getCatalog().map(t => ({ ...t, packageType: 'trek' }));
+  getUnifiedCatalog({ includeInactive = false } = {}) {
+    const trekRows = this.getCatalog({ includeInactive }).map(t => ({ ...t, packageType: 'trek' }));
     const seenIds = new Set(trekRows.map(t => t.id));
     let importedTreks = [];
     try {
+      const whereSql = includeInactive ? '' : 'WHERE COALESCE(is_active, 1) = 1';
       const rows = this.db.query(`
         SELECT * FROM featured_tour_cards
-        WHERE COALESCE(is_active, 1) = 1
+        ${whereSql}
         ORDER BY COALESCE(is_featured, 1) DESC, display_order ASC,
                  CASE WHEN source_package_id IS NULL THEN 999999 ELSE source_package_id END ASC,
                  created_at DESC
@@ -403,20 +409,27 @@ class TrekService {
       if (arr.length > 0) highlightsJson = JSON.stringify(arr);
     }
 
+    const nextActive = (payload.isActive !== undefined || payload.is_active !== undefined)
+      ? ((payload.isActive ?? payload.is_active) ? 1 : 0)
+      : (existing.is_active === 0 ? 0 : 1);
+    const nextFeatured = (payload.isFeatured !== undefined || payload.is_featured !== undefined)
+      ? ((payload.isFeatured ?? payload.is_featured) ? 1 : 0)
+      : (existing.is_featured === 1 ? 1 : 0);
+
     this.db.execute(`
       UPDATE trek_packages
       SET title = ?, destination = ?, difficulty = ?, altitude_ft = ?,
           duration_label = ?, nights = ?, days = ?,
           price_per_person_inr = ?, discount_percent = ?, discount_badge = ?,
           start_date = ?, end_date = ?, image_url = ?, overview = ?,
-          inclusions_json = ?, highlights_json = ?, updated_at = datetime('now')
+          inclusions_json = ?, highlights_json = ?, is_active = ?, is_featured = ?, updated_at = datetime('now')
       WHERE id = ?
     `, [
       title, destination, difficulty, altitudeFt,
       durationLabel, nights, days,
       rateINR, discPct, discountBadge,
       startDate, endDate, imageUrl, overview,
-      inclusionsJson, highlightsJson, id
+      inclusionsJson, highlightsJson, nextActive, nextFeatured, id
     ]);
 
     this.db.logAudit({
@@ -425,7 +438,7 @@ class TrekService {
       action: 'trek.package_updated',
       entityType: 'trek_package',
       entityId: id,
-      afterState: { title, destination, difficulty, ratePerPersonINR: rateINR, discountPercent: discPct }
+      afterState: { title, destination, difficulty, ratePerPersonINR: rateINR, discountPercent: discPct, isActive: Boolean(nextActive), isFeatured: Boolean(nextFeatured) }
     });
 
     return this.formatTrek(this.db.queryOne('SELECT * FROM trek_packages WHERE id = ?', [id]));

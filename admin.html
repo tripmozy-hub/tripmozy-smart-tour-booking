@@ -4289,6 +4289,69 @@
     await loadAllAdminData();
   }
 
+  function getAdminCatalogEndpoint(sourceKind, id) {
+    const eid = encodeURIComponent(id);
+    if (sourceKind === 'vacation') return `/api/admin/vacation-packages/${eid}`;
+    if (sourceKind === 'trek') return `/api/admin/treks/${eid}`;
+    return `/api/admin/tours/${eid}`;
+  }
+
+  function renderCatalogCardActions({ id, title, sourceKind, isFeatured, isActive }) {
+    const safeId = esc(id);
+    const safeKind = esc(sourceKind);
+    const safeTitleJs = esc(title || id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto;padding-top:12px;">
+        <button type="button" onclick="editAdminCatalogItem('${safeKind}', '${safeId}')" style="padding:7px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:12px;cursor:pointer;">Edit</button>
+        <button type="button" onclick="toggleAdminCatalogFlag('${safeKind}', '${safeId}', 'isFeatured', ${!isFeatured})" style="padding:7px;border-radius:6px;border:1px solid #FDE68A;background:${isFeatured ? '#FEF3C7' : '#FFFBEB'};color:#92400E;font-weight:700;font-size:12px;cursor:pointer;">${isFeatured ? '★ Featured' : '☆ Feature'}</button>
+        <button type="button" onclick="toggleAdminCatalogFlag('${safeKind}', '${safeId}', 'isActive', ${!isActive})" style="padding:7px;border-radius:6px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-weight:700;font-size:12px;cursor:pointer;">${isActive ? 'Deactivate' : 'Activate'}</button>
+        <button type="button" onclick="deleteAdminCatalogItem('${safeKind}', '${safeId}', '${safeTitleJs}')" style="padding:7px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;font-size:12px;cursor:pointer;">Delete</button>
+      </div>`;
+  }
+
+  function editAdminCatalogItem(sourceKind, id) {
+    if (sourceKind === 'vacation') return openEditVacModal(id);
+    if (sourceKind === 'trek') return openEditTrekModal(id);
+    return openEditTourModal(id);
+  }
+
+  async function toggleAdminCatalogFlag(sourceKind, id, key, val) {
+    try {
+      const payload = {};
+      payload[key] = Boolean(val);
+      const res = await fetch(getAdminCatalogEndpoint(sourceKind, id), {
+        method: 'PUT',
+        headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || 'Could not update package status');
+        return;
+      }
+      await loadAllAdminData();
+    } catch (e) {
+      alert('Error: ' + e.message);
+    }
+  }
+
+  async function deleteAdminCatalogItem(sourceKind, id, title) {
+    if (!confirm(`Are you sure you want to permanently delete "${title || id}"?`)) return;
+    try {
+      const res = await fetch(getAdminCatalogEndpoint(sourceKind, id), {
+        method: 'DELETE',
+        headers: getAdminHeaders()
+      });
+      if (res.ok) await loadAllAdminData();
+      else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not delete package');
+      }
+    } catch (e) {
+      alert('Error: ' + e.message);
+    }
+  }
+
   function renderAdminTreksCatalog() {
     const el = document.getElementById('adminTreksCatalogGrid');
     if (!el) return;
@@ -4300,25 +4363,31 @@
       const origP = Number(t.baseRatePerPersonINR || t.pricePerPersonINR || 0);
       const sellP = Number(t.pricePerPersonINR || 0);
       const isTourTrek = t.packageType === 'tour_trek';
+      const isAct = t.isActive !== false && t.is_active !== 0;
+      const isFeat = Boolean(t.isFeatured || t.is_featured === 1);
       return `
-      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
+      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid ${isAct ? '#E2E8F0' : '#FCA5A5'};opacity:${isAct ? '1' : '0.78'};border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
         ${t.image ? `<img src="${safeUrl(t.image, '/images/hero-himalaya.jpg')}" alt="${esc(t.title)}" style="width:100%;height:150px;object-fit:cover;">` : ''}
         <div style="padding:14px;flex:1;display:flex;flex-direction:column;">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#2563EB;font-weight:700;">
-            <span>${esc(t.difficulty || 'Moderate')}${t.altitudeFt ? ' · ' + esc(t.altitudeFt) : ''} · ${esc(t.durationLabel || '')}</span>
-            <span>${esc(t.discountBadge || '')}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;gap:6px;flex-wrap:wrap;">
+            <span style="color:#2563EB;font-weight:700;">${esc(t.difficulty || 'Moderate')}${t.altitudeFt ? ' · ' + esc(t.altitudeFt) : ''} · ${esc(t.durationLabel || '')}</span>
+            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${isAct ? '#DCFCE7' : '#FEE2E2'};color:${isAct ? '#166534' : '#991B1B'};">${isAct ? 'Active · PWA' : 'Inactive'}</span>
           </div>
-          <div style="font-size:17px;font-weight:700;color:#0F172A;margin:4px 0;">${esc(t.title)}</div>
+          <div style="font-size:17px;font-weight:700;color:#0F172A;margin:4px 0;">${isFeat ? '★ ' : ''}${esc(t.title)}</div>
           <div style="font-size:12.5px;color:var(--text-muted);">${esc(t.destination)}</div>
           ${t.overview ? `<div style="font-size:12px;color:#64748B;margin-top:6px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(t.overview)}</div>` : ''}
           <div style="margin-top:8px;font-size:14.5px;color:#0F172A;">
             <strong>₹${sellP.toLocaleString('en-IN')}</strong> <span style="font-size:12px;color:#64748B;">/ person</span>
             ${origP > sellP ? `<small style="color:#64748B;text-decoration:line-through;margin-left:6px;">₹${origP.toLocaleString('en-IN')}</small>` : ''}
+            ${t.discountPercent > 0 ? `<span style="margin-left:6px;font-size:11px;font-weight:700;color:#C2410C;">${t.discountPercent}% OFF</span>` : ''}
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding-top:12px;">
-            <button type="button" onclick="${isTourTrek ? `openEditTourModal('${esc(t.id)}')` : `openEditTrekModal('${esc(t.id)}')`}" style="padding:8px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;cursor:pointer;">Edit Trek</button>
-            <button type="button" onclick="${isTourTrek ? `removeAdminTour('${esc(t.id)}', '${esc(t.title).replace(/'/g, "\\'")}')` : `removeAdminTrek('${esc(t.id)}')`}" style="padding:8px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;cursor:pointer;">Remove</button>
-          </div>
+          ${renderCatalogCardActions({
+            id: t.id,
+            title: t.title,
+            sourceKind: isTourTrek ? 'tour_trek' : 'trek',
+            isFeatured: isFeat,
+            isActive: isAct
+          })}
         </div>
       </div>`;
     }).join('');
@@ -5234,8 +5303,8 @@
         startDate: v.startDate || '',
         endDate: v.endDate || '',
         overview: v.overview || '',
-        isActive: true,
-        isFeatured: true
+        isActive: v.isActive !== false && v.is_active !== 0,
+        isFeatured: v.isFeatured !== undefined ? Boolean(v.isFeatured) : (v.is_featured !== 0)
       });
     });
     (adminToursData || []).forEach(t => {
@@ -5291,7 +5360,7 @@
             <span style="color:#2563EB;font-weight:700;">${esc(item.category)} · ${esc(item.durationLabel)}</span>
             <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${item.isActive ? '#DCFCE7' : '#FEE2E2'};color:${item.isActive ? '#166534' : '#991B1B'};">${item.isActive ? 'Active · PWA' : 'Inactive'}</span>
           </div>
-          <div style="font-size:16.5px;font-weight:700;color:#0F172A;margin:4px 0;">${item._source === 'tour' && item.isFeatured ? '★ ' : ''}${esc(item.title)}</div>
+          <div style="font-size:16.5px;font-weight:700;color:#0F172A;margin:4px 0;">${item.isFeatured ? '★ ' : ''}${esc(item.title)}</div>
           <div style="font-size:12.5px;color:var(--text-muted);">${esc(item.destination)} ${item.startDate ? `· ${esc(item.startDate)} to ${esc(item.endDate || '')}` : ''}</div>
           ${item.overview ? `<div style="font-size:12px;color:#64748B;margin-top:6px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(item.overview)}</div>` : ''}
           <div style="margin-top:8px;font-size:14.5px;color:#0F172A;">
@@ -5299,17 +5368,13 @@
             ${item.origPrice > item.sellPrice ? `<small style="color:#64748B;text-decoration:line-through;margin-left:6px;">₹${item.origPrice.toLocaleString('en-IN')}</small>` : ''}
             ${item.discountPercent > 0 ? `<span style="margin-left:6px;font-size:11px;font-weight:700;color:#C2410C;">${item.discountPercent}% OFF</span>` : ''}
           </div>
-          ${item._source === 'vacation' ? `
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding-top:12px;">
-            <button type="button" onclick="openEditVacModal('${esc(item.id)}')" style="padding:8px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:12px;cursor:pointer;">Edit</button>
-            <button type="button" onclick="removeAdminVacPkg('${esc(item.id)}')" style="padding:8px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;font-size:12px;cursor:pointer;">Remove</button>
-          </div>` : `
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto;padding-top:12px;">
-            <button type="button" onclick="openEditTourModal('${esc(item.id)}')" style="padding:7px;border-radius:6px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:12px;cursor:pointer;">Edit</button>
-            <button type="button" onclick="toggleAdminTourFlag('${esc(item.id)}', 'isFeatured', ${!item.isFeatured})" style="padding:7px;border-radius:6px;border:1px solid #FDE68A;background:${item.isFeatured ? '#FEF3C7' : '#FFFBEB'};color:#92400E;font-weight:700;font-size:12px;cursor:pointer;">${item.isFeatured ? '★ Featured' : '☆ Feature'}</button>
-            <button type="button" onclick="toggleAdminTourFlag('${esc(item.id)}', 'isActive', ${!item.isActive})" style="padding:7px;border-radius:6px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-weight:700;font-size:12px;cursor:pointer;">${item.isActive ? 'Deactivate' : 'Activate'}</button>
-            <button type="button" onclick="removeAdminTour('${esc(item.id)}', '${esc(item.title).replace(/'/g, "\\'")}')" style="padding:7px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-weight:700;font-size:12px;cursor:pointer;">Delete</button>
-          </div>`}
+          ${renderCatalogCardActions({
+            id: item.id,
+            title: item.title,
+            sourceKind: item._source,
+            isFeatured: item.isFeatured,
+            isActive: item.isActive
+          })}
         </div>
       </div>`).join('');
   }

@@ -269,7 +269,7 @@ test('HTTP endpoints: /api/tours search/filter/sort, /api/tours/:id, /tour-packa
     assert.equal(delRes.status, 200);
     assert.equal(delRes.body.removed, true);
 
-    // 7. Vacation Management Edit (Admin CRUD)
+    // 7. Vacation Management Edit + Feature/Active toggles (Admin CRUD)
     const vacAdd = await req('/api/admin/vacation-packages', { method: 'POST', headers: adminHeaders }, {
       title: 'Test Vac Escape',
       destination: 'Andaman',
@@ -281,13 +281,36 @@ test('HTTP endpoints: /api/tours search/filter/sort, /api/tours/:id, /tour-packa
     const vacEdit = await req(`/api/admin/vacation-packages/${encodeURIComponent(vacAdd.body.package.id)}`, { method: 'PUT', headers: adminHeaders }, {
       title: 'Test Vac Escape Updated',
       pricePerPersonINR: 22000,
-      discountPercent: 15
+      discountPercent: 15,
+      isFeatured: false,
+      isActive: false
     });
     assert.equal(vacEdit.status, 200);
     assert.equal(vacEdit.body.package.title, 'Test Vac Escape Updated');
     assert.equal(vacEdit.body.package.discountPercent, 15);
+    assert.equal(vacEdit.body.package.isFeatured, false);
+    assert.equal(vacEdit.body.package.isActive, false);
+    const adminVacList = await req('/api/admin/vacation-packages', { headers: adminHeaders });
+    assert.ok(adminVacList.body.packages.some(p => p.id === vacAdd.body.package.id && p.isActive === false), 'Admin still sees inactive vacation package');
+    const pubVacAfterOff = await req('/api/vacation-packages');
+    assert.ok(!pubVacAfterOff.body.packages.some(p => p.id === vacAdd.body.package.id), 'Deactivated vacation package hidden from PWA');
     const vacDel = await req(`/api/admin/vacation-packages/${encodeURIComponent(vacAdd.body.package.id)}`, { method: 'DELETE', headers: adminHeaders });
     assert.equal(vacDel.status, 200);
+
+    // 7b. Trek Feature/Active toggles
+    const trekFlagOff = await req('/api/admin/treks/trek-hampta-pass', { method: 'PUT', headers: adminHeaders }, {
+      isFeatured: true,
+      isActive: false
+    });
+    assert.equal(trekFlagOff.status, 200);
+    assert.equal(trekFlagOff.body.trek.isFeatured, true);
+    assert.equal(trekFlagOff.body.trek.isActive, false);
+    const pubTreksAfterOff = await req('/api/treks');
+    assert.ok(!pubTreksAfterOff.body.treks.some(t => t.id === 'trek-hampta-pass'), 'Deactivated trek hidden from public /api/treks');
+    const adminTreksAfterOff = await req('/api/admin/treks', { headers: adminHeaders });
+    assert.ok(adminTreksAfterOff.body.treks.some(t => t.id === 'trek-hampta-pass' && t.isActive === false), 'Admin still sees inactive trek');
+    const trekFlagOn = await req('/api/admin/treks/trek-hampta-pass', { method: 'PUT', headers: adminHeaders }, { isActive: true });
+    assert.equal(trekFlagOn.status, 200);
 
     // 8. Unified /api/vacation-packages excludes treks, includes non-trek tours, and books tour_pkg_01
     const unifiedVac = await req('/api/vacation-packages');

@@ -254,17 +254,20 @@ class VacationService {
       overview: row.overview || '',
       inclusions,
       highlights,
+      isActive: row.is_active !== 0,
+      isFeatured: row.is_featured === undefined ? true : row.is_featured === 1,
       createdAt: row.created_at
     };
   }
 
-  getCatalog() {
+  getCatalog({ includeInactive = false } = {}) {
     try {
       this.ensureCatalogSeeded();
+      const whereSql = includeInactive ? '' : 'WHERE is_active = 1';
       const rows = this.db.query(`
         SELECT * FROM vacation_packages
-        WHERE is_active = 1
-        ORDER BY display_order ASC, created_at DESC
+        ${whereSql}
+        ORDER BY COALESCE(is_featured, 1) DESC, display_order ASC, created_at DESC
       `);
       if (rows.length > 0) {
         return rows.map(r => this.formatPackage(r));
@@ -436,18 +439,24 @@ class VacationService {
     };
     const inclusions = toArr(payload.inclusions, existing.inclusions_json);
     const highlights = toArr(payload.highlights, existing.highlights_json);
+    const nextActive = (payload.isActive !== undefined || payload.is_active !== undefined)
+      ? ((payload.isActive ?? payload.is_active) ? 1 : 0)
+      : (existing.is_active === 0 ? 0 : 1);
+    const nextFeatured = (payload.isFeatured !== undefined || payload.is_featured !== undefined)
+      ? ((payload.isFeatured ?? payload.is_featured) ? 1 : 0)
+      : (existing.is_featured === 0 ? 0 : 1);
 
     this.db.execute(`
       UPDATE vacation_packages
       SET title = ?, destination = ?, category = ?, duration_label = ?, nights = ?, days = ?,
           price_per_person_inr = ?, discount_percent = ?, discount_badge = ?,
           start_date = ?, end_date = ?, image_url = ?, overview = ?,
-          inclusions_json = ?, highlights_json = ?, updated_at = datetime('now')
+          inclusions_json = ?, highlights_json = ?, is_active = ?, is_featured = ?, updated_at = datetime('now')
       WHERE id = ?
     `, [
       title, destination, category, durationLabel, nightsNum, daysNum,
       rate, discPct, discountBadge, startDate, endDate, imageUrl, overview,
-      JSON.stringify(inclusions), JSON.stringify(highlights), id
+      JSON.stringify(inclusions), JSON.stringify(highlights), nextActive, nextFeatured, id
     ]);
 
     this.db.logAudit({
@@ -456,7 +465,7 @@ class VacationService {
       action: 'vacation.package_updated',
       entityType: 'vacation_package',
       entityId: id,
-      afterState: { title, destination, ratePerPersonINR: rate, discountPercent: discPct }
+      afterState: { title, destination, ratePerPersonINR: rate, discountPercent: discPct, isActive: Boolean(nextActive), isFeatured: Boolean(nextFeatured) }
     });
 
     return this.formatPackage(this.db.queryOne('SELECT * FROM vacation_packages WHERE id = ?', [id]));
