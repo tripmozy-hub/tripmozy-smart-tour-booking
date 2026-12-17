@@ -983,25 +983,36 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
-  // Google Play TWA Digital Asset Links
+  // Google Play TWA Digital Asset Links (single source of truth from public/.well-known/assetlinks.json)
   if (pathname === '/.well-known/assetlinks.json' && method === 'GET') {
-    const fingerprints = ['96:0F:43:2B:88:49:3C:9A:F0:C6:88:E6:05:2C:90:4B:60:9C:31:B2:1A:70:BC:10:29:A1:D3:65:4A:7F:0F:BD'];
-    const extraFp = String(process.env.PLAY_APP_SIGNING_SHA256 || '').split(',').map(s => s.trim()).filter(Boolean);
-    for (const fp of extraFp) {
-      if (!fingerprints.includes(fp)) fingerprints.push(fp);
+    const assetLinksPath = path.join(__dirname, 'public', '.well-known', 'assetlinks.json');
+    let bodyJson = '';
+    try {
+      bodyJson = fs.readFileSync(assetLinksPath, 'utf8');
+    } catch (_) {
+      const fingerprints = [
+        '0C:3A:4D:16:8D:51:F4:AF:3B:66:CD:54:FB:3A:C6:53:35:25:D9:06:B6:BD:1B:31:B5:7B:C1:AC:A4:96:03:5E',
+        'F5:C2:D7:F3:2E:85:C1:BA:B4:9F:8D:07:1F:96:31:32:92:2D:2B:D2:7E:08:15:73:19:0A:0E:13:16:C0:02:4F',
+        '96:0F:43:2B:88:49:3C:9A:F0:C6:88:E6:05:2C:90:4B:60:9C:31:B2:1A:70:BC:10:29:A1:D3:65:4A:7F:0F:BD'
+      ];
+      const extraFp = String(process.env.PLAY_APP_SIGNING_SHA256 || '').split(',').map(s => s.trim()).filter(Boolean);
+      for (const fp of extraFp) {
+        if (!fingerprints.includes(fp)) fingerprints.push(fp);
+      }
+      bodyJson = JSON.stringify([{
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'com.tripmozy.androidapp',
+          sha256_cert_fingerprints: fingerprints
+        }
+      }], null, 2);
     }
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=300'
+      'Cache-Control': 'public, max-age=60'
     });
-    res.end(JSON.stringify([{
-      relation: ['delegate_permission/common.handle_all_urls'],
-      target: {
-        namespace: 'android_app',
-        package_name: 'com.tripmozy.app',
-        sha256_cert_fingerprints: fingerprints
-      }
-    }], null, 2));
+    res.end(bodyJson);
     return;
   }
 
