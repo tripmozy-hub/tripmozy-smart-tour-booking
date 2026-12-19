@@ -1277,6 +1277,12 @@
       border-radius: 999px !important;
     }
 
+    .feat-duration-pill {
+      left: 10px !important;
+      right: auto !important;
+      bottom: 8px !important;
+    }
+
     .feat-card-luxury .feat-body-luxury,
     .featured-grid-luxury > div > div {
       position: relative;
@@ -2724,7 +2730,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </div>
       <div style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.16em; color:var(--brass); margin-bottom:6px;">Executive Oversight</div>
-      <h2 style="font-family:var(--font-serif); font-size: 28px; font-weight: 600; color: #fff; margin-bottom: 6px;">TripMozy Sovereign Vault</h2>
+      <h2 style="font-family:var(--font-serif); font-size: 28px; font-weight: 600; color: #0F172A; margin-bottom: 6px;">TripMozy Sovereign Vault</h2>
       <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 24px;">Executive administrator credentials required for unmasked dossier and escrow supervision.</p>
       <form onsubmit="handleGateLogin(event)">
         <div class="form-group-lux" style="text-align: left;">
@@ -3154,7 +3160,7 @@
                   <div class="col-header">Circuit Specs</div>
                   <div class="data-row">
                     <span class="data-lbl">Destination:</span>
-                    <span class="data-val" style="color: #fff;">${esc(tour.destination || 'India Tour')}</span>
+                    <span class="data-val" style="color: #0F172A;">${esc(tour.destination || 'India Tour')}</span>
                   </div>
                   <div class="data-row">
                     <span class="data-lbl">Duration:</span>
@@ -3307,7 +3313,7 @@
         return `
           <tr>
             <td>
-              <div style="font-weight: 700; color: #fff;">${esc(bName)}</div>
+              <div style="font-weight: 700; color: #0F172A;">${esc(bName)}</div>
               <div style="font-size: 11px; font-family: monospace; color: var(--text-gold);">ID: ${esc(String(v.id).slice(0, 8))}</div>
             </td>
             <td>${esc(cPerson)}</td>
