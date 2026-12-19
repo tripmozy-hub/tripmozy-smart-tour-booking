@@ -1012,15 +1012,9 @@
         signupFieldsGroup.style.display = 'block';
         signupRoleBox.style.display = 'block';
 
-        const pwaOnly = (params.get('pwa') === '1'
-          || params.get('pwa-app') === '1'
-          || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
-          || window.navigator.standalone === true
-          || sessionStorage.getItem('tm_pwa_in_app') === '1'
-          || sessionStorage.getItem('tm_pwa_preview') === '1'
-          || sessionStorage.getItem('tm_pwa_shell_mode') === '1');
+        const isPwaOnly = isPwaOnlyRegistrationContext();
         const pwaNoteEl = document.getElementById('pwaSignupOnlyNote');
-        if (pwaOnly) {
+        if (isPwaOnly) {
           currentSignupRole = 'customer';
           if (rolePillPartner) rolePillPartner.style.display = 'none';
           if (rolePillCaptain) rolePillCaptain.style.display = 'none';
@@ -1047,15 +1041,18 @@
       }
     }
 
+    function isPwaOnlyRegistrationContext() {
+      const sp = new URLSearchParams(window.location.search);
+      return (
+        sp.get('pwa') === '1' ||
+        sp.get('pwa-app') === '1' ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true
+      );
+    }
+
     function selectSignupRole(role) {
-      const pwaOnly = (params.get('pwa') === '1'
-        || params.get('pwa-app') === '1'
-        || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
-        || window.navigator.standalone === true
-        || sessionStorage.getItem('tm_pwa_in_app') === '1'
-        || sessionStorage.getItem('tm_pwa_preview') === '1'
-        || sessionStorage.getItem('tm_pwa_shell_mode') === '1');
-      currentSignupRole = (pwaOnly && role !== 'customer') ? 'customer' : role;
+      currentSignupRole = (isPwaOnlyRegistrationContext() && role !== 'customer') ? 'customer' : role;
       updateSignupRoleUI();
     }
 
