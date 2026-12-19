@@ -534,10 +534,10 @@
       '    <button type="button" class="tma-sec-link" data-tma-tab="popular-destinations">See all &rarr;</button>',
       '  </div>',
       '  <section class="tma-dest-grid">',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000"><img src="/images/hero-himalaya.jpg" alt="Kedarnath"><div class="tma-dest-card-body"><div class="tma-dest-name">Kedarnath</div><div class="tma-dest-tag">Himalayan shrines</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000"><img src="/images/covers/kedarnath-temple.jpg" alt="Kedarnath"><div class="tma-dest-card-body"><div class="tma-dest-name">Kedarnath</div><div class="tma-dest-tag">Himalayan shrines</div></div></a>',
       '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Goa&nights=4&budget=38000"><img src="/images/circuit-goa.jpg" alt="Goa"><div class="tma-dest-card-body"><div class="tma-dest-name">Goa</div><div class="tma-dest-tag">Sun &amp; coastline</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000"><img src="/images/circuit-kashmir.jpg" alt="Darjeeling"><div class="tma-dest-card-body"><div class="tma-dest-name">Darjeeling</div><div class="tma-dest-tag">Tea estates &amp; hills</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000"><img src="/images/circuit-golden-triangle.jpg" alt="Kashmir"><div class="tma-dest-card-body"><div class="tma-dest-name">Kashmir</div><div class="tma-dest-tag">Lakes &amp; meadows</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000"><img src="/images/covers/darjeeling-hills.jpg" alt="Darjeeling"><div class="tma-dest-card-body"><div class="tma-dest-name">Darjeeling</div><div class="tma-dest-tag">Tea estates &amp; hills</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000"><img src="/images/covers/kashmir-alpine.jpg" alt="Kashmir"><div class="tma-dest-card-body"><div class="tma-dest-name">Kashmir</div><div class="tma-dest-tag">Lakes &amp; meadows</div></div></a>',
       '  </section>',
 
       // TRAVEL INSPIRATION
