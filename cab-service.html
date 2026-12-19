@@ -826,19 +826,62 @@
       transform: scale(0.98);
     }
     body.tm-dark-mode {
+      --surface-soft: rgba(15, 29, 54, 0.78);
+      --border: rgba(255, 255, 255, 0.16);
+      --muted: #CBD5E1;
       background: linear-gradient(180deg, rgba(6,17,36,0.92), rgba(10,25,52,0.95)), url('/images/app-bg.jpg') center/cover no-repeat fixed !important;
       color: #F8FAFC !important;
+    }
+    body.tm-dark-mode [style*="color:var(--navy)"],
+    body.tm-dark-mode [style*="color: var(--navy)"],
+    body.tm-dark-mode #viewRoute button#editRoutePickupBtn,
+    body.tm-dark-mode #viewRoute button#editRouteDestBtn {
+      color: #93C5FD !important;
     }
     body.tm-dark-mode .cab-card, body.tm-dark-mode .veh-card, body.tm-dark-mode .qa-tile,
     body.tm-dark-mode .how-step, body.tm-dark-mode .route-inputs-box, body.tm-dark-mode .metric-box,
     body.tm-dark-mode .mobile-nav, body.tm-dark-mode .map-panel {
-      background: #0F1D36 !important;
+      background: rgba(15, 29, 54, 0.84) !important;
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
       color: #F8FAFC !important;
-      border-color: rgba(255,255,255,0.14) !important;
+      border-color: rgba(255,255,255,0.16) !important;
     }
     body.tm-dark-mode .cab-input, body.tm-dark-mode .solid-input, body.tm-dark-mode .veh-name,
-    body.tm-dark-mode .view-title, body.tm-dark-mode .sec-mini-title, body.tm-dark-mode .how-step {
+    body.tm-dark-mode .view-title, body.tm-dark-mode .sec-mini-title, body.tm-dark-mode .how-step,
+    body.tm-dark-mode #viewRoute div, body.tm-dark-mode #viewRequested div,
+    body.tm-dark-mode #viewPaidConfirmed #paidSummaryCard,
+    body.tm-dark-mode #receiptBox {
       color: #F8FAFC !important;
+    }
+    body.tm-dark-mode #sumPickupAddr,
+    body.tm-dark-mode #sumDestAddr,
+    body.tm-dark-mode #viewRoute strong,
+    body.tm-dark-mode #viewRequested strong {
+      color: #F8FAFC !important;
+    }
+    body.tm-dark-mode #viewRoute button#editRoutePickupBtn,
+    body.tm-dark-mode #viewRoute button#editRouteDestBtn {
+      color: #93C5FD !important;
+    }
+    body.tm-dark-mode [style*="background:var(--surface-soft)"],
+    body.tm-dark-mode [style*="background:#F8FAFC"],
+    body.tm-dark-mode [style*="background: #F8FAFC"],
+    body.tm-dark-mode #receiptBox {
+      background: rgba(15, 29, 54, 0.84) !important;
+      border-color: rgba(255, 255, 255, 0.16) !important;
+      color: #F8FAFC !important;
+    }
+    body.tm-dark-mode [style*="background:#FFFBEB"],
+    body.tm-dark-mode [style*="background: #FFFBEB"],
+    body.tm-dark-mode .metric-box[style*="background:#FFFBEB"] {
+      background: rgba(120, 53, 15, 0.34) !important;
+      border-color: rgba(251, 191, 36, 0.45) !important;
+      color: #FDE68A !important;
+    }
+    body.tm-dark-mode [style*="background:#FFFBEB"] *,
+    body.tm-dark-mode [style*="background: #FFFBEB"] * {
+      color: #FDE68A !important;
     }
     body.tm-dark-mode .solid-input { background: #0B172E !important; border-color: rgba(255,255,255,0.18) !important; }
     body.tm-dark-mode .trip-mode-pills { background: #091428 !important; border-color: rgba(255,255,255,0.12) !important; }
