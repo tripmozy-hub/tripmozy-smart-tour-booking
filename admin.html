@@ -972,6 +972,346 @@
       .gate-box-lux { padding: 28px 20px; }
     }
   </style>
+  <style id="tm-ios-glass-3d">
+    /* ── iPhone Liquid Glass 3D Theme ───────────────────────────────── */
+    :root {
+      --glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(244, 248, 255, 0.48));
+      --glass-bg-strong: linear-gradient(145deg, rgba(255, 255, 255, 0.84), rgba(246, 249, 255, 0.62));
+      --glass-border: rgba(255, 255, 255, 0.85);
+      --glass-border-outer: rgba(148, 163, 184, 0.22);
+      --glass-shadow:
+        0 18px 40px rgba(15, 23, 42, 0.08),
+        0 4px 12px rgba(37, 99, 235, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        inset 0 -1px 0 rgba(148, 163, 184, 0.14);
+      --glass-shadow-hover:
+        0 26px 52px rgba(15, 23, 42, 0.13),
+        0 8px 22px rgba(37, 99, 235, 0.12),
+        inset 0 1.5px 0 rgba(255, 255, 255, 1),
+        inset 0 -1px 0 rgba(148, 163, 184, 0.18);
+      --ios-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body {
+      background: #EBF1FA !important;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -12%;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 46% 42% at 12% 14%, rgba(96, 165, 250, 0.36) 0%, transparent 66%),
+        radial-gradient(ellipse 42% 38% at 86% 12%, rgba(196, 181, 253, 0.34) 0%, transparent 64%),
+        radial-gradient(ellipse 44% 40% at 82% 84%, rgba(110, 231, 183, 0.28) 0%, transparent 64%),
+        radial-gradient(ellipse 48% 42% at 16% 86%, rgba(253, 212, 168, 0.32) 0%, transparent 64%),
+        linear-gradient(155deg, #EEF4FF 0%, #F4F1FC 52%, #EBF7F4 100%);
+      animation: tmGlassMeshDrift 24s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+
+    @keyframes tmGlassMeshDrift {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(-1.8%, 1.4%, 0) scale(1.04); }
+    }
+
+    /* Floating Frosted Header Bar */
+    header {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(248, 251, 255, 0.50)) !important;
+      backdrop-filter: blur(28px) saturate(190%) !important;
+      -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.86) !important;
+      box-shadow:
+        0 10px 30px rgba(15, 23, 42, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+    }
+
+    .live-status-pill {
+      background: linear-gradient(145deg, rgba(236, 253, 245, 0.88), rgba(209, 250, 229, 0.62)) !important;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.9) !important;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.14), inset 0 1px 0 #fff;
+      border-radius: 999px !important;
+    }
+
+    /* Floating iOS Frosted Sidebar Rail */
+    .tabs-wrapper {
+      background: var(--glass-bg) !important;
+      backdrop-filter: blur(30px) saturate(190%) !important;
+      -webkit-backdrop-filter: blur(30px) saturate(190%) !important;
+      border: 1px solid var(--glass-border) !important;
+      border-radius: 24px !important;
+      box-shadow: var(--glass-shadow) !important;
+      padding: 12px !important;
+    }
+
+    .nav-tab-luxury {
+      border-radius: 14px !important;
+      border: 1px solid transparent !important;
+      transition: transform 0.22s var(--ios-spring), background 0.22s ease, box-shadow 0.22s ease, color 0.18s ease !important;
+    }
+
+    .nav-tab-luxury:hover {
+      background: rgba(255, 255, 255, 0.68) !important;
+      border-color: rgba(255, 255, 255, 0.92) !important;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06), inset 0 1px 0 #fff !important;
+      transform: translateY(-1px) translateX(2px);
+    }
+
+    .nav-tab-luxury.active {
+      background: linear-gradient(145deg, rgba(59, 130, 246, 0.94), rgba(29, 78, 216, 0.92)) !important;
+      color: #FFFFFF !important;
+      border: 1px solid rgba(255, 255, 255, 0.45) !important;
+      box-shadow:
+        0 10px 24px rgba(37, 99, 235, 0.30),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.45) !important;
+      transform: translateX(2px);
+    }
+
+    .nav-tab-luxury.active .tab-counter {
+      background: rgba(255, 255, 255, 0.24) !important;
+      color: #FFFFFF !important;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+    }
+
+    /* 3D Liquid Glass Surfaces: KPIs, Cards, Panels, Tables */
+    .stat-card-luxury,
+    .feat-card-luxury,
+    .op-card-lux,
+    .table-container-luxury,
+    .controls-luxury,
+    .featured-grid-luxury > div,
+    .movements-stream > div,
+    .tab-pane > div[style*="background:#FFFFFF"],
+    .tab-pane > div[style*="background: #FFFFFF"],
+    .tab-pane section > div[style*="background:#FFFFFF"],
+    .tab-pane section > div[style*="background: #FFFFFF"] {
+      background: var(--glass-bg) !important;
+      backdrop-filter: blur(24px) saturate(185%) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
+      border: 1px solid var(--glass-border) !important;
+      outline: 1px solid var(--glass-border-outer);
+      border-radius: 22px !important;
+      box-shadow: var(--glass-shadow) !important;
+      transition: transform 0.26s var(--ios-spring), box-shadow 0.26s var(--ios-spring), background 0.22s ease !important;
+      position: relative;
+      transform-style: preserve-3d;
+    }
+
+    .controls-luxury {
+      padding: 16px 20px !important;
+    }
+
+    .stat-card-luxury,
+    .feat-card-luxury,
+    .op-card-lux,
+    .featured-grid-luxury > div {
+      overflow: hidden;
+      will-change: transform;
+    }
+
+    /* Cursor-tracking specular glass sheen on tilt cards */
+    .stat-card-luxury::after,
+    .feat-card-luxury::after,
+    .op-card-lux::after,
+    .featured-grid-luxury > div::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: var(--glare-op, 0);
+      background: radial-gradient(
+        circle 240px at var(--mx, 50%) var(--my, 20%),
+        rgba(255, 255, 255, 0.56) 0%,
+        rgba(255, 255, 255, 0.14) 38%,
+        transparent 72%
+      );
+      transition: opacity 0.25s ease;
+      z-index: 2;
+    }
+
+    .stat-card-luxury:hover,
+    .feat-card-luxury:hover,
+    .op-card-lux:hover,
+    .featured-grid-luxury > div:hover {
+      background: var(--glass-bg-strong) !important;
+      box-shadow: var(--glass-shadow-hover) !important;
+    }
+
+    /* 3D Extruded Glossy Buttons & Pills */
+    .btn-action-gold {
+      background: linear-gradient(155deg, #3B82F6 0%, #1D4ED8 100%) !important;
+      color: #FFFFFF !important;
+      border: 1px solid rgba(255, 255, 255, 0.42) !important;
+      border-radius: 999px !important;
+      box-shadow:
+        0 10px 22px rgba(37, 99, 235, 0.32),
+        0 2px 5px rgba(15, 23, 42, 0.10),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.48) !important;
+      transition: transform 0.2s var(--ios-spring), box-shadow 0.2s var(--ios-spring), filter 0.2s ease !important;
+    }
+
+    .btn-action-gold:hover {
+      transform: translateY(-2px) scale(1.015) !important;
+      box-shadow:
+        0 14px 28px rgba(37, 99, 235, 0.38),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.65) !important;
+      filter: brightness(1.04);
+    }
+
+    .btn-action-gold:active {
+      transform: translateY(0px) scale(0.975) !important;
+    }
+
+    .btn-header-luxury,
+    .btn-pill-action,
+    .filter-pill {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.78), rgba(241, 245, 255, 0.50)) !important;
+      backdrop-filter: blur(14px) saturate(170%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.90) !important;
+      color: #0F172A !important;
+      border-radius: 999px !important;
+      box-shadow:
+        0 5px 14px rgba(15, 23, 42, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+      transition: transform 0.18s var(--ios-spring), box-shadow 0.18s ease, background 0.18s ease !important;
+    }
+
+    .btn-header-luxury:hover,
+    .btn-pill-action:hover,
+    .filter-pill:hover {
+      background: rgba(255, 255, 255, 0.94) !important;
+      color: #1D4ED8 !important;
+      transform: translateY(-1.5px);
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.12), inset 0 1px 0 #fff !important;
+    }
+
+    .filter-pill.active {
+      background: linear-gradient(150deg, #2563EB, #1D4ED8) !important;
+      color: #FFFFFF !important;
+      border-color: rgba(255, 255, 255, 0.42) !important;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.45) !important;
+    }
+
+    .btn-pill-danger,
+    .btn-logout-luxury {
+      background: linear-gradient(155deg, rgba(254, 242, 242, 0.88), rgba(254, 226, 226, 0.62)) !important;
+      border: 1px solid rgba(254, 202, 202, 0.9) !important;
+      color: #DC2626 !important;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    }
+
+    /* Frosted Glass Inputs & Selects */
+    .form-input-lux,
+    .form-textarea-lux,
+    .search-box-luxury input {
+      background: rgba(255, 255, 255, 0.68) !important;
+      backdrop-filter: blur(12px) saturate(160%);
+      -webkit-backdrop-filter: blur(12px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.88) !important;
+      outline: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 13px !important;
+      box-shadow: inset 0 1.5px 4px rgba(15, 23, 42, 0.04), 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+    }
+
+    .form-input-lux:focus,
+    .form-textarea-lux:focus,
+    .search-box-luxury input:focus {
+      background: rgba(255, 255, 255, 0.92) !important;
+      border-color: rgba(59, 130, 246, 0.72) !important;
+      outline-color: rgba(59, 130, 246, 0.22);
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.14), inset 0 1px 2px rgba(255, 255, 255, 0.8) !important;
+    }
+
+    /* Frosted Floating Modals & Auth Gate */
+    .modal-overlay-lux {
+      background: rgba(15, 23, 42, 0.24) !important;
+      backdrop-filter: blur(18px) saturate(145%) !important;
+      -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
+    }
+
+    .modal-card-lux,
+    .modal-content-lux,
+    .gate-box-lux {
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.86), rgba(243, 247, 255, 0.70)) !important;
+      backdrop-filter: blur(36px) saturate(200%) !important;
+      -webkit-backdrop-filter: blur(36px) saturate(200%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.94) !important;
+      border-radius: 28px !important;
+      box-shadow:
+        0 30px 70px rgba(15, 23, 42, 0.20),
+        0 8px 24px rgba(37, 99, 235, 0.08),
+        inset 0 1.5px 0 rgba(255, 255, 255, 1) !important;
+    }
+
+    .modal-overlay-lux.active .modal-card-lux,
+    .modal-overlay-lux.active .modal-content-lux {
+      animation: tmGlassSheetPop 0.30s var(--ios-spring) both;
+    }
+
+    @keyframes tmGlassSheetPop {
+      0% { opacity: 0; transform: perspective(900px) translateY(18px) scale(0.95) rotateX(4deg); }
+      100% { opacity: 1; transform: perspective(900px) translateY(0) scale(1) rotateX(0deg); }
+    }
+
+    .modal-close-lux {
+      border-radius: 999px !important;
+      background: rgba(255, 255, 255, 0.75) !important;
+      border: 1px solid rgba(255, 255, 255, 0.95) !important;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08) !important;
+    }
+
+    /* Glass Image Badges & Overlays stay crystal clear */
+    .feat-badge-top,
+    .feat-duration-pill {
+      backdrop-filter: blur(12px) saturate(160%);
+      -webkit-backdrop-filter: blur(12px) saturate(160%);
+      border-radius: 999px !important;
+    }
+
+    .feat-card-luxury .feat-body-luxury,
+    .featured-grid-luxury > div > div {
+      position: relative;
+      z-index: 3;
+    }
+
+    /* Smooth thin Apple-style scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.28);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(37, 99, 235, 0.48);
+      background-clip: content-box;
+    }
+
+    /* Ensure legibility on legacy dark-mode leftover headings inside light glass */
+    #tabFeatured h3 { color: #0F172A !important; }
+    .gate-box-lux h2 { color: #0F172A !important; }
+    .feat-card-luxury p,
+    .feat-card-luxury ul { color: #334155 !important; }
+    .feat-card-luxury [style*="color: #94a3b8"] { color: #64748B !important; }
+    .feat-card-luxury [style*="color: #cbd5e1"] { color: #475569 !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      body::before { animation: none !important; }
+      .stat-card-luxury, .feat-card-luxury, .op-card-lux, .featured-grid-luxury > div {
+        transition: none !important;
+      }
+    }
+  </style>
 </head>
 <body class="gated">
 
@@ -1236,7 +1576,7 @@
     <div id="tabFeatured" class="tab-pane" style="display: none;">
       <div class="controls-luxury">
         <div>
-          <h3 style="font-family:var(--font-serif); font-size: 24px; font-weight: 600; color: #fff;">Featured Signature Circuits (India)</h3>
+          <h3 style="font-family:var(--font-serif); font-size: 24px; font-weight: 600; color: #0F172A;">Featured Signature Circuits (India)</h3>
           <p style="font-size: 12.5px; color: var(--text-muted);">Domestic showcase circuits synced with the editorial landing page. International destinations are managed in the <strong>International</strong> tab.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -6144,6 +6484,58 @@
     }
     await loadAllAdminData();
   }
+</script>
+<script id="tm-ios-glass-3d-js">
+  (function initAdminGlass3D() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const TILT_SEL = '.stat-card-luxury, .feat-card-luxury, .op-card-lux, .featured-grid-luxury > div';
+    const INTERACTIVE_SEL = 'button, a, input, select, textarea, label';
+    let activeCard = null;
+    let rafId = null;
+    let lastEvent = null;
+
+    function applyTilt() {
+      rafId = null;
+      if (!activeCard || !lastEvent) return;
+      const rect = activeCard.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const px = (lastEvent.clientX - rect.left) / rect.width;
+      const py = (lastEvent.clientY - rect.top) / rect.height;
+      const rx = (0.5 - py) * 6.5;
+      const ry = (px - 0.5) * 6.5;
+      activeCard.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+      activeCard.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+      activeCard.style.setProperty('--glare-op', '1');
+      activeCard.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateZ(8px) scale(1.012)`;
+    }
+
+    function resetCard(card) {
+      if (!card) return;
+      card.style.setProperty('--glare-op', '0');
+      card.style.transform = '';
+    }
+
+    document.addEventListener('pointermove', (ev) => {
+      if (ev.pointerType === 'touch') return;
+      const target = ev.target && ev.target.closest ? ev.target.closest(TILT_SEL) : null;
+      if (!target) {
+        if (activeCard) { resetCard(activeCard); activeCard = null; }
+        return;
+      }
+      if (activeCard && activeCard !== target) resetCard(activeCard);
+      activeCard = target;
+      if (ev.target && ev.target.closest && ev.target.closest(INTERACTIVE_SEL)) {
+        target.style.transform = 'perspective(1000px) translateZ(4px)';
+        return;
+      }
+      lastEvent = ev;
+      if (!rafId) rafId = window.requestAnimationFrame(applyTilt);
+    }, { passive: true });
+
+    document.addEventListener('pointerleave', () => {
+      if (activeCard) { resetCard(activeCard); activeCard = null; }
+    }, { passive: true });
+  })();
 </script>
 <script src="/assets/tripmozy-pwa.js" defer></script>
 </body>
