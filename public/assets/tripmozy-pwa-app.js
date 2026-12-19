@@ -283,7 +283,51 @@
       'body.tm-dark-mode .tma-nav-btn{color:#94A3B8 !important;}',
       'body.tm-dark-mode .tma-nav-btn.is-active{color:#FF7900 !important;}',
       'body.tm-dark-mode details{background:#0F1D36 !important;color:#E2E8F0 !important;border-color:rgba(255,255,255,0.12) !important;}',
-      'body.tm-dark-mode input,body.tm-dark-mode select,body.tm-dark-mode textarea{background:#0B172E !important;color:#F8FAFC !important;border-color:rgba(255,255,255,0.18) !important;}'
+      'body.tm-dark-mode input,body.tm-dark-mode select,body.tm-dark-mode textarea{background:#0B172E !important;color:#F8FAFC !important;border-color:rgba(255,255,255,0.18) !important;}',
+      // ── iPhone Liquid Glass 3D Theme Layer ──────────────────────────────
+      'body.tm-pwa-app-active{background:#E8EFF9 !important;}',
+      '#tmPwaAppShell{background:transparent !important;position:relative;overflow-x:clip;}',
+      '#tmPwaAppShell::before{content:"";position:fixed;inset:-10%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 52% 42% at 14% 12%,rgba(96,165,250,0.34) 0%,transparent 68%),radial-gradient(ellipse 46% 38% at 88% 18%,rgba(196,181,253,0.32) 0%,transparent 66%),radial-gradient(ellipse 48% 42% at 80% 82%,rgba(110,231,183,0.26) 0%,transparent 66%),radial-gradient(ellipse 52% 42% at 18% 86%,rgba(253,212,168,0.34) 0%,transparent 66%),linear-gradient(160deg,#ECF3FF 0%,#F5F0FC 52%,#EAF7F3 100%);animation:tmaGlassDrift 22s ease-in-out infinite alternate;will-change:transform;}',
+      '@keyframes tmaGlassDrift{0%{transform:translate3d(0,0,0) scale(1);}100%{transform:translate3d(-1.6%,1.5%,0) scale(1.04);}}',
+      '.tma-header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,rgba(255,255,255,0.72),rgba(246,249,255,0.48)) !important;backdrop-filter:blur(28px) saturate(195%) !important;-webkit-backdrop-filter:blur(28px) saturate(195%) !important;border-bottom:1px solid rgba(255,255,255,0.86) !important;box-shadow:0 10px 28px rgba(15,23,42,0.06),inset 0 1px 0 rgba(255,255,255,0.96) !important;}',
+      '.tma-pane{padding:16px 15px 30px !important;}',
+      '.tma-icon-btn{background:linear-gradient(150deg,rgba(255,255,255,0.82),rgba(241,245,255,0.52)) !important;backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);border:1px solid rgba(255,255,255,0.92) !important;box-shadow:0 6px 16px rgba(15,23,42,0.08),inset 0 1px 0 rgba(255,255,255,0.98) !important;transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),box-shadow 0.18s ease !important;}',
+      '.tma-icon-btn:active{transform:scale(0.92);}',
+      '.tma-avatar-btn{background:linear-gradient(145deg,rgba(20,23,28,0.90),rgba(38,44,58,0.82)) !important;backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);border:1px solid rgba(255,255,255,0.28) !important;box-shadow:0 8px 20px rgba(15,23,42,0.20),inset 0 1px 0 rgba(255,255,255,0.26) !important;}',
+      '.tma-hero{border-radius:26px !important;border:1px solid rgba(255,255,255,0.72) !important;box-shadow:0 22px 44px -10px rgba(15,23,42,0.22),0 6px 16px rgba(37,99,235,0.10),inset 0 1.5px 0 rgba(255,255,255,0.68) !important;}',
+      '.tma-hero-arrow{background:rgba(255,255,255,0.24) !important;backdrop-filter:blur(14px) saturate(180%) !important;-webkit-backdrop-filter:blur(14px) saturate(180%) !important;border:1px solid rgba(255,255,255,0.45) !important;box-shadow:0 4px 14px rgba(0,0,0,0.18),inset 0 1px 0 rgba(255,255,255,0.45) !important;}',
+      '.tma-quick-icon{border-radius:18px !important;background:linear-gradient(155deg,rgba(255,255,255,0.84),rgba(241,246,255,0.52)) !important;backdrop-filter:blur(22px) saturate(190%) !important;-webkit-backdrop-filter:blur(22px) saturate(190%) !important;border:1px solid rgba(255,255,255,0.92) !important;box-shadow:0 12px 24px -6px rgba(15,23,42,0.12),0 5px 0 rgba(255,255,255,0.45),inset 0 1.5px 0 rgba(255,255,255,0.98) !important;}',
+      '.tma-quick-icon.is-gold{background:linear-gradient(155deg,rgba(255,244,227,0.86),rgba(248,229,198,0.56)) !important;border-color:rgba(255,255,255,0.90) !important;}',
+      '.tma-service-card,.tma-dest-card,.tma-mini-card,.tma-planner-card,.tma-trip-card,.tma-offer-item,.tma-qa-tile,.tma-place-card,.tma-cap-card,.tma-vac-inc-item{background:linear-gradient(145deg,rgba(255,255,255,0.74),rgba(244,248,255,0.48)) !important;backdrop-filter:blur(24px) saturate(185%) !important;-webkit-backdrop-filter:blur(24px) saturate(185%) !important;border:1px solid rgba(255,255,255,0.88) !important;border-radius:22px !important;box-shadow:0 16px 34px -8px rgba(15,23,42,0.11),0 4px 12px rgba(37,99,235,0.05),inset 0 1.5px 0 rgba(255,255,255,0.96),inset 0 -1px 0 rgba(148,163,184,0.14) !important;position:relative;overflow:hidden;}',
+      '.tma-service-card::after,.tma-dest-card::after,.tma-place-card::after,.tma-offer-item::after,.tma-trip-card::after,.tma-qa-tile::after,.tma-planner-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;opacity:var(--glare-op,0.22);background:radial-gradient(circle 200px at var(--mx,50%) var(--my,18%),rgba(255,255,255,0.58) 0%,rgba(255,255,255,0.12) 40%,transparent 72%);transition:opacity 0.24s ease;}',
+      '.tma-service-body,.tma-place-body,.tma-dest-card-body{position:relative;z-index:3;}',
+      '.tma-sub-hotel-box{background:rgba(255,255,255,0.62) !important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.85) !important;border-radius:14px !important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.92);}',
+      '.tma-vac-nav,.tma-cap-hero,.tma-member-card{background:linear-gradient(145deg,rgba(11,34,57,0.86),rgba(22,56,96,0.74)) !important;backdrop-filter:blur(26px) saturate(185%) !important;-webkit-backdrop-filter:blur(26px) saturate(185%) !important;border:1px solid rgba(255,255,255,0.28) !important;border-radius:22px !important;box-shadow:0 18px 36px -8px rgba(11,34,57,0.32),inset 0 1.5px 0 rgba(255,255,255,0.36) !important;}',
+      '.tma-vac-search{background:linear-gradient(145deg,rgba(255,255,255,0.78),rgba(244,248,255,0.54)) !important;backdrop-filter:blur(20px) saturate(180%) !important;-webkit-backdrop-filter:blur(20px) saturate(180%) !important;border:1px solid rgba(255,255,255,0.92) !important;border-radius:999px !important;padding:11px 15px !important;box-shadow:0 8px 20px rgba(15,23,42,0.06),inset 0 1.5px 0 rgba(255,255,255,0.95) !important;}',
+      '.tma-filter-chip,.tma-back-pill{background:linear-gradient(155deg,rgba(255,255,255,0.78),rgba(241,245,255,0.48)) !important;backdrop-filter:blur(16px) saturate(180%) !important;-webkit-backdrop-filter:blur(16px) saturate(180%) !important;border:1px solid rgba(255,255,255,0.90) !important;color:#0F172A !important;box-shadow:0 5px 14px rgba(15,23,42,0.06),inset 0 1px 0 rgba(255,255,255,0.96) !important;transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),background 0.18s ease !important;}',
+      '.tma-filter-chip.is-active{background:linear-gradient(150deg,rgba(15,23,42,0.92),rgba(30,41,59,0.86)) !important;color:#FFFFFF !important;border-color:rgba(255,255,255,0.30) !important;box-shadow:0 8px 18px rgba(15,23,42,0.22),inset 0 1px 0 rgba(255,255,255,0.26) !important;}',
+      '.tma-pill-cta{background:linear-gradient(155deg,rgba(255,255,255,0.86),rgba(244,248,255,0.58)) !important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.9) !important;box-shadow:0 6px 14px rgba(15,23,42,0.08),inset 0 1px 0 rgba(255,255,255,0.95) !important;}',
+      '.tma-pill-cta.is-amber,.tma-vac-orange-btn{background:linear-gradient(150deg,#B57C3A 0%,#8E5B23 100%) !important;color:#FFFFFF !important;border:1px solid rgba(255,255,255,0.40) !important;box-shadow:0 8px 20px rgba(142,91,35,0.30),inset 0 1.5px 0 rgba(255,255,255,0.42) !important;}',
+      '.tma-pill-cta.is-blue,.tma-vac-navy-btn{background:linear-gradient(150deg,#1B3458 0%,#0B2239 100%) !important;color:#FFFFFF !important;border:1px solid rgba(255,255,255,0.30) !important;box-shadow:0 8px 20px rgba(11,34,57,0.26),inset 0 1.5px 0 rgba(255,255,255,0.30) !important;}',
+      '.tma-vac-badge-off{backdrop-filter:blur(12px) saturate(180%);-webkit-backdrop-filter:blur(12px) saturate(180%);border:1px solid rgba(255,255,255,0.42);box-shadow:0 6px 16px rgba(0,0,0,0.22),inset 0 1px 0 rgba(255,255,255,0.45) !important;}',
+      '.tma-vac-hero-wrap{border-radius:24px !important;border:1px solid rgba(255,255,255,0.75);box-shadow:0 18px 36px -8px rgba(11,34,57,0.24);}',
+      '.tma-vac-stepper{background:rgba(255,255,255,0.72) !important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.92) !important;box-shadow:0 6px 16px rgba(15,23,42,0.08),inset 0 1px 0 #fff;}',
+      // Floating iOS 26 Liquid Glass Bottom Tab Dock
+      '.tma-bottom-nav{bottom:calc(10px + env(safe-area-inset-bottom)) !important;width:calc(100% - 20px) !important;max-width:492px !important;border-radius:30px !important;background:linear-gradient(155deg,rgba(255,255,255,0.74),rgba(244,248,255,0.50)) !important;backdrop-filter:blur(32px) saturate(210%) !important;-webkit-backdrop-filter:blur(32px) saturate(210%) !important;border:1px solid rgba(255,255,255,0.90) !important;padding:7px 6px 7px !important;box-shadow:0 18px 40px rgba(15,23,42,0.16),0 4px 12px rgba(37,99,235,0.06),inset 0 1.5px 0 rgba(255,255,255,0.98) !important;}',
+      '.tma-nav-btn{border-radius:22px !important;padding:6px 2px !important;transition:background 0.2s ease,color 0.18s ease,transform 0.18s cubic-bezier(0.22,1,0.36,1) !important;}',
+      '.tma-nav-btn.is-active{background:linear-gradient(150deg,rgba(255,255,255,0.88),rgba(245,234,218,0.68)) !important;color:#8E5B23 !important;box-shadow:0 6px 14px rgba(15,23,42,0.08),inset 0 1px 0 rgba(255,255,255,0.98) !important;transform:translateY(-1px);}',
+      '.tma-reset-card{border-radius:26px !important;background:linear-gradient(150deg,rgba(255,255,255,0.88),rgba(243,247,255,0.72)) !important;backdrop-filter:blur(30px) saturate(195%);-webkit-backdrop-filter:blur(30px) saturate(195%);border:1px solid rgba(255,255,255,0.92) !important;box-shadow:0 28px 64px rgba(15,23,42,0.28),inset 0 1.5px 0 #fff;}',
+      // Dark Mode Liquid Glass overrides
+      'body.tm-dark-mode #tmPwaAppShell::before{background:radial-gradient(ellipse 52% 42% at 14% 12%,rgba(37,99,235,0.28) 0%,transparent 68%),radial-gradient(ellipse 46% 38% at 88% 18%,rgba(124,58,237,0.22) 0%,transparent 66%),radial-gradient(ellipse 48% 42% at 80% 82%,rgba(16,185,129,0.16) 0%,transparent 66%),linear-gradient(160deg,#050D1D 0%,#0B1830 55%,#071326 100%) !important;}',
+      'body.tm-dark-mode #tmPwaAppShell{background:transparent !important;}',
+      'body.tm-dark-mode .tma-header{background:linear-gradient(180deg,rgba(10,20,40,0.72),rgba(8,16,34,0.52)) !important;border-bottom-color:rgba(255,255,255,0.14) !important;box-shadow:0 10px 28px rgba(0,0,0,0.34),inset 0 1px 0 rgba(255,255,255,0.12) !important;}',
+      'body.tm-dark-mode .tma-quick-icon,body.tm-dark-mode .tma-service-card,body.tm-dark-mode .tma-dest-card,body.tm-dark-mode .tma-place-card,body.tm-dark-mode .tma-offer-item,body.tm-dark-mode .tma-trip-card,body.tm-dark-mode .tma-qa-tile,body.tm-dark-mode .tma-planner-card,body.tm-dark-mode .tma-icon-btn,body.tm-dark-mode .tma-vac-search,body.tm-dark-mode .tma-filter-chip,body.tm-dark-mode .tma-back-pill,body.tm-dark-mode .tma-vac-inc-item,body.tm-dark-mode .tma-cap-card{background:linear-gradient(145deg,rgba(19,35,64,0.72),rgba(11,22,44,0.52)) !important;border-color:rgba(255,255,255,0.16) !important;color:#F8FAFC !important;box-shadow:0 16px 32px -8px rgba(0,0,0,0.42),inset 0 1px 0 rgba(255,255,255,0.16) !important;}',
+      'body.tm-dark-mode .tma-place-title,body.tm-dark-mode .tma-place-price,body.tm-dark-mode .tma-dest-name,body.tm-dark-mode .tma-qa-tile{color:#F8FAFC !important;}',
+      'body.tm-dark-mode .tma-place-desc,body.tm-dark-mode .tma-place-dur,body.tm-dark-mode .tma-place-price span{color:#CBD5E1 !important;}',
+      'body.tm-dark-mode #tmaBottomNav{background:linear-gradient(155deg,rgba(14,26,50,0.78),rgba(9,18,36,0.58)) !important;border-color:rgba(255,255,255,0.18) !important;box-shadow:0 18px 40px rgba(0,0,0,0.48),inset 0 1px 0 rgba(255,255,255,0.18) !important;}',
+      'body.tm-dark-mode .tma-nav-btn.is-active{background:rgba(255,121,0,0.18) !important;color:#FF9A3C !important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.16) !important;}',
+      'body.tm-dark-mode .tma-service-card::after,body.tm-dark-mode .tma-dest-card::after,body.tm-dark-mode .tma-place-card::after,body.tm-dark-mode .tma-offer-item::after,body.tm-dark-mode .tma-trip-card::after,body.tm-dark-mode .tma-qa-tile::after,body.tm-dark-mode .tma-planner-card::after{background:radial-gradient(circle 200px at var(--mx,50%) var(--my,18%),rgba(255,255,255,0.18) 0%,transparent 70%) !important;}',
+      '@media (prefers-reduced-motion:reduce){#tmPwaAppShell::before{animation:none !important;}}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
   }
@@ -3687,6 +3731,8 @@
           var scale = Math.max(0.93, 1 - absN * 0.042);
           var tz = (1 - Math.min(1, absN)) * 12;
           var ty = norm > 0.35 ? (norm - 0.35) * 14 : 0;
+          card.style.setProperty('--my', (50 - norm * 32).toFixed(1) + '%');
+          card.style.setProperty('--glare-op', (0.12 + (1 - Math.min(1, absN)) * 0.24).toFixed(2));
           card.style.transform = 'perspective(1050px) translate3d(0,' + ty.toFixed(1) + 'px,' + tz.toFixed(1) + 'px) rotateX(' + rotX.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')';
         });
       }
@@ -3710,6 +3756,9 @@
         var px = ((ev.clientX - rect.left) / rect.width - 0.5) * 2;
         var py = ((ev.clientY - rect.top) / rect.height - 0.5) * 2;
         card.dataset.tmTilting = '1';
+        card.style.setProperty('--mx', (((ev.clientX - rect.left) / rect.width) * 100).toFixed(1) + '%');
+        card.style.setProperty('--my', (((ev.clientY - rect.top) / rect.height) * 100).toFixed(1) + '%');
+        card.style.setProperty('--glare-op', '0.72');
         card.style.transform = 'perspective(950px) translateZ(16px) rotateX(' + (-py * 5.5).toFixed(2) + 'deg) rotateY(' + (px * 5.5).toFixed(2) + 'deg) scale(1.015)';
       }, { passive: true });
 
@@ -3718,6 +3767,7 @@
           var card = ev.target && ev.target.closest ? ev.target.closest(tiltSel) : null;
           if (card) {
             delete card.dataset.tmTilting;
+            card.style.setProperty('--glare-op', '0.18');
             schedule3DScroll();
           }
         }, { passive: true });
