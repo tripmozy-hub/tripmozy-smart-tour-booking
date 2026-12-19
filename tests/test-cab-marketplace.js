@@ -264,3 +264,40 @@ test('Cab Driver Cancellation Limit auto-refreshes to 0 after every 24 hours', a
 
   try { fs.unlinkSync(tmpDb); } catch (_) {}
 });
+
+test('Instant cab booking waiting timer defaults to 5 minutes', async () => {
+  const { TripMozyDatabase } = require('../src/db/database');
+  const { CabService } = require('../src/cab/cab-service');
+  const { CabMarketplaceService } = require('../src/cab/cab-marketplace-service');
+  const tmpDb = path.join(os.tmpdir(), `tm-cab-timer-${Date.now()}.db`);
+  const db = new TripMozyDatabase(tmpDb);
+  const cab = new CabService(db);
+  const mkt = new CabMarketplaceService(db, cab);
+
+  assert.equal(mkt.getMarketplaceConfig().negotiationExpiryMinutes, 5);
+  const beforeMs = Date.now();
+  const created = await mkt.createMarketplaceRequest({
+    customerName: 'Timer Test Traveler',
+    customerPhone: '+919876543219',
+    customerEmail: 'timer@test.example',
+    pickupAddress: 'Howrah Station, Kolkata',
+    pickupLat: 22.5839,
+    pickupLng: 88.3426,
+    destinationAddress: 'Park Street, Kolkata',
+    destinationLat: 22.5535,
+    destinationLng: 88.3525,
+    vehicleType: 'Sedan',
+    preferredPriceINR: 500
+  });
+  const expMs = new Date(created.ride.expiresAt).getTime();
+  const diffMins = (expMs - beforeMs) / 60000;
+  assert.ok(diffMins >= 4.5 && diffMins <= 5.5, `Expected ~5 min expiry window, got ${diffMins.toFixed(2)} mins`);
+
+  // Even if admin sets cab_negotiation_expiry_minutes to 5 explicitly, it is not clamped up to 30
+  const { SecurityContext, ROLES } = require('../src/auth/roles');
+  const adminCtx = new SecurityContext({ role: ROLES.ADMIN, user: { id: 'adm_timer', email: 'tripmozy@gmail.com' } });
+  const updatedCfg = mkt.adminUpdateMarketplaceSettings({ cab_negotiation_expiry_minutes: 5 }, adminCtx);
+  assert.equal(updatedCfg.negotiationExpiryMinutes, 5);
+
+  try { fs.unlinkSync(tmpDb); } catch (_) {}
+});

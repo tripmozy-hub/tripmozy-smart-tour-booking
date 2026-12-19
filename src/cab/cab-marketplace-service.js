@@ -121,7 +121,7 @@ class CabMarketplaceService {
       depositPercent: Number(this.getSetting('cab_deposit_percent', 30)) || 30,
       serviceFeePercent: Math.max(0, Number(this.getSetting('cab_service_fee_percent', 0)) || 0),
       minLeadTimeMinutes: Math.max(0, Number(this.getSetting('cab_min_lead_time_minutes', 0)) || 0),
-      negotiationExpiryMinutes: Math.max(30, Number(this.getSetting('cab_negotiation_expiry_minutes', 120)) || 120),
+      negotiationExpiryMinutes: Math.max(5, Number(this.getSetting('cab_negotiation_expiry_minutes', 5)) || 5),
       cancellationPolicy: String(this.getSetting(
         'cab_cancellation_policy',
         'Free cancellation before pickup; 30% booking deposit is refundable on approved cancellations prior to 24 hours before pickup.'

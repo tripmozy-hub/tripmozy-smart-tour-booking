@@ -2081,7 +2081,11 @@
       function startRequestCountdown(expiresAtStr) {
         if (state.countdownTimer) clearInterval(state.countdownTimer);
         var el = document.getElementById('reqCountdown');
-        var targetMs = expiresAtStr ? new Date(expiresAtStr + (expiresAtStr.endsWith('Z') ? '' : 'Z')).getTime() : (Date.now() + 300000);
+        var rawExp = expiresAtStr ? String(expiresAtStr).trim() : '';
+        var normalizedExp = rawExp
+          ? (rawExp.replace(' ', 'T') + (/(Z|[+-]\d{2}:\d{2})$/i.test(rawExp) ? '' : 'Z'))
+          : '';
+        var targetMs = normalizedExp ? new Date(normalizedExp).getTime() : (Date.now() + 300000);
         if (isNaN(targetMs)) targetMs = Date.now() + 300000;
         var tick = function () {
           var rem = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));

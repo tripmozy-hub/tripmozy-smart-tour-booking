@@ -2044,7 +2044,7 @@
             <div><label style="font-size:11px;font-weight:700;">Deposit %</label><input type="number" id="mktDepositPct" class="form-input-lux" value="30" min="5" max="100"></div>
             <div><label style="font-size:11px;font-weight:700;">Service Fee %</label><input type="number" id="mktServiceFeePct" class="form-input-lux" value="0" min="0" max="30"></div>
             <div><label style="font-size:11px;font-weight:700;">Min Lead Time (mins)</label><input type="number" id="mktLeadMins" class="form-input-lux" value="0" min="0"></div>
-            <div><label style="font-size:11px;font-weight:700;">Negotiation Expiry (mins)</label><input type="number" id="mktExpMins" class="form-input-lux" value="30" min="5"></div>
+            <div><label style="font-size:11px;font-weight:700;">Negotiation Expiry (mins)</label><input type="number" id="mktExpMins" class="form-input-lux" value="5" min="5"></div>
           </div>
           <div style="margin-bottom:10px;"><label style="font-size:11px;font-weight:700;">Cancellation &amp; Refund Policy</label><input type="text" id="mktCancelPolicy" class="form-input-lux" value="Free cancellation before pickup; 30% booking deposit is refundable on approved cancellations prior to 24 hours before pickup."></div>
           <button type="button" class="btn-action-gold" onclick="saveAdminMarketplaceSettings()">Save Marketplace Settings</button>
@@ -6330,7 +6330,7 @@
       if (document.getElementById('mktDepositPct')) document.getElementById('mktDepositPct').value = d.config.depositPercent ?? 30;
       if (document.getElementById('mktServiceFeePct')) document.getElementById('mktServiceFeePct').value = d.config.serviceFeePercent ?? 0;
       if (document.getElementById('mktLeadMins')) document.getElementById('mktLeadMins').value = d.config.minLeadTimeMinutes ?? 0;
-      if (document.getElementById('mktExpMins')) document.getElementById('mktExpMins').value = d.config.negotiationExpiryMinutes ?? 30;
+      if (document.getElementById('mktExpMins')) document.getElementById('mktExpMins').value = d.config.negotiationExpiryMinutes ?? 5;
       if (document.getElementById('mktCancelPolicy')) document.getElementById('mktCancelPolicy').value = d.config.cancellationPolicy || '';
     }
 
@@ -6371,7 +6371,7 @@
         cab_deposit_percent: Number(document.getElementById('mktDepositPct').value || 30),
         cab_service_fee_percent: Number(document.getElementById('mktServiceFeePct').value || 0),
         cab_min_lead_time_minutes: Number(document.getElementById('mktLeadMins').value || 0),
-        cab_negotiation_expiry_minutes: Number(document.getElementById('mktExpMins').value || 30),
+        cab_negotiation_expiry_minutes: Number(document.getElementById('mktExpMins').value || 5),
         cab_cancellation_policy: document.getElementById('mktCancelPolicy').value.trim()
       })
     });
