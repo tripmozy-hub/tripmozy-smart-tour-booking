@@ -1945,6 +1945,11 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/api/international-packages' && method === 'GET') {
+    sendJson(200, { success: true, packages: vacationService.getInternationalCatalog() });
+    return;
+  }
+
   if (pathname === '/api/vacation-bookings' && method === 'POST') {
     readBody((err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON request body' });

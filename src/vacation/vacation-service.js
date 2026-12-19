@@ -6,7 +6,7 @@
 
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
-const { calculateDiscountPercent, resolvePackageImage, isTrekPackageRow } = require('../tours/tour-catalog-data');
+const { calculateDiscountPercent, resolvePackageImage, isTrekPackageRow, isInternationalPackageRow } = require('../tours/tour-catalog-data');
 
 const VACATION_PACKAGES = Object.freeze([
   {
@@ -317,9 +317,9 @@ class VacationService {
     };
   }
 
-  getUnifiedCatalog() {
+  getUnifiedCatalog({ includeInternational = false } = {}) {
     const vacRows = this.getCatalog()
-      .filter(v => !isTrekPackageRow(v))
+      .filter(v => !isTrekPackageRow(v) && (includeInternational || !isInternationalPackageRow(v)))
       .map(v => ({ ...v, packageType: 'vacation' }));
     const seenIds = new Set(vacRows.map(v => v.id));
     let tourRows = [];
@@ -333,6 +333,31 @@ class VacationService {
       `);
       for (const r of rows) {
         if (seenIds.has(r.id) || isTrekPackageRow(r)) continue;
+        if (!includeInternational && isInternationalPackageRow(r)) continue;
+        tourRows.push(this.formatTourAsVacationPackage(r));
+        seenIds.add(r.id);
+      }
+    } catch (_) {}
+    return [...vacRows, ...tourRows];
+  }
+
+  getInternationalCatalog({ includeInactive = false } = {}) {
+    const vacRows = this.getCatalog({ includeInactive })
+      .filter(v => !isTrekPackageRow(v) && isInternationalPackageRow(v))
+      .map(v => ({ ...v, packageType: 'vacation' }));
+    const seenIds = new Set(vacRows.map(v => v.id));
+    let tourRows = [];
+    try {
+      const whereSql = includeInactive ? '' : 'WHERE COALESCE(is_active, 1) = 1';
+      const rows = this.db.query(`
+        SELECT * FROM featured_tour_cards
+        ${whereSql}
+        ORDER BY COALESCE(is_featured, 1) DESC, display_order ASC,
+                 CASE WHEN source_package_id IS NULL THEN 999999 ELSE source_package_id END ASC,
+                 created_at DESC
+      `);
+      for (const r of rows) {
+        if (seenIds.has(r.id) || isTrekPackageRow(r) || !isInternationalPackageRow(r)) continue;
         tourRows.push(this.formatTourAsVacationPackage(r));
         seenIds.add(r.id);
       }
@@ -488,7 +513,7 @@ class VacationService {
   }
 
   getPackageByIdOrDestination(packageId, destination = '') {
-    const list = this.getUnifiedCatalog();
+    const list = this.getUnifiedCatalog({ includeInternational: true });
     if (packageId) {
       const match = list.find(p => p.id === packageId);
       if (match) return match;

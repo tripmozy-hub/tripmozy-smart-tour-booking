@@ -8,7 +8,8 @@ const {
   CANONICAL_TOUR_PACKAGES,
   calculateDiscountPercent,
   extractVerifiedItinerary,
-  extractVerifiedFacilities
+  extractVerifiedFacilities,
+  isInternationalPackageRow
 } = require('../src/tours/tour-catalog-data');
 const { importCanonicalTourPackages } = require('../scripts/import-tour-packages');
 
@@ -312,14 +313,31 @@ test('HTTP endpoints: /api/tours search/filter/sort, /api/tours/:id, /tour-packa
     const trekFlagOn = await req('/api/admin/treks/trek-hampta-pass', { method: 'PUT', headers: adminHeaders }, { isActive: true });
     assert.equal(trekFlagOn.status, 200);
 
-    // 8. Unified /api/vacation-packages excludes treks, includes non-trek tours, and books tour_pkg_01
+    // 8. Unified /api/vacation-packages excludes treks & international, includes domestic non-trek tours
     const unifiedVac = await req('/api/vacation-packages');
     assert.equal(unifiedVac.status, 200);
-    assert.ok(unifiedVac.body.packages.some(p => p.id === 'coorg-ooty'), 'Includes default vacation package');
-    assert.ok(unifiedVac.body.packages.some(p => p.id === 'tour_pkg_01'), 'Includes imported 67 catalog package in Vacation Escape');
+    assert.ok(unifiedVac.body.packages.some(p => p.id === 'coorg-ooty'), 'Includes default domestic vacation package');
+    assert.ok(unifiedVac.body.packages.some(p => p.id === 'tour_pkg_01'), 'Includes imported domestic catalog package in Vacation Escape');
     assert.ok(unifiedVac.body.packages.some(p => p.id === 'tour_pkg_03'), 'Keeps non-trek Sandakphu Tour Package in Vacation Escape');
     assert.ok(!unifiedVac.body.packages.some(p => p.id === 'tour_pkg_12'), 'Excludes Kedarkantha Trek from Vacation Escape');
     assert.ok(!unifiedVac.body.packages.some(p => p.id === 'tour_pkg_17'), 'Excludes Roopkund Trek from Vacation Escape');
+    assert.ok(!unifiedVac.body.packages.some(p => p.id === 'dubai-international'), 'Excludes Dubai vacation from domestic Vacation Escape');
+    assert.ok(!unifiedVac.body.packages.some(p => p.id === 'tour_pkg_31'), 'Excludes Dubai Tour from domestic Vacation Escape');
+    assert.ok(!unifiedVac.body.packages.some(p => p.id === 'tour_pkg_23'), 'Excludes Vietnam from domestic Vacation Escape');
+
+    // 8B. Dedicated /api/international-packages contains all 18 international packages (17 tour + dubai-international)
+    const intlRes = await req('/api/international-packages');
+    assert.equal(intlRes.status, 200);
+    assert.equal(intlRes.body.packages.length, 18, 'Expected 18 international packages');
+    assert.ok(intlRes.body.packages.some(p => p.id === 'dubai-international'), 'Includes Dubai vacation in International');
+    assert.ok(intlRes.body.packages.some(p => p.id === 'tour_pkg_02'), 'Includes Nepal Tour (2 Days) in International');
+    assert.ok(intlRes.body.packages.some(p => p.id === 'tour_pkg_23'), 'Includes Vietnam - Hanoi in International');
+    assert.ok(intlRes.body.packages.some(p => p.id === 'tour_pkg_31'), 'Includes Dubai Tour in International');
+    assert.ok(intlRes.body.packages.some(p => p.id === 'tour_pkg_33'), 'Includes Bali Tour in International');
+    assert.ok(!intlRes.body.packages.some(p => p.id === 'coorg-ooty'), 'Excludes domestic Coorg from International');
+    assert.ok(!intlRes.body.packages.some(p => p.id === 'tour_pkg_01'), 'Excludes domestic Purulia from International');
+    assert.ok(!intlRes.body.packages.some(p => p.id === 'tour_pkg_12'), 'Excludes trek from International');
+    assert.ok(intlRes.body.packages.every(p => isInternationalPackageRow(p)), 'Every item matches isInternationalPackageRow');
 
     // 9. /api/treks includes curated treks + all imported trek packages, and supports booking
     const treksRes = await req('/api/treks');
@@ -362,6 +380,20 @@ test('HTTP endpoints: /api/tours search/filter/sort, /api/tours/:id, /tour-packa
     });
     assert.equal(bookTrekFromCatalog.status, 201);
     assert.equal(bookTrekFromCatalog.body.booking.package_id, 'tour_pkg_12');
+
+    const bookIntlFromCatalog = await req('/api/vacation-bookings', { method: 'POST', headers: custHeaders }, {
+      packageId: 'tour_pkg_31',
+      passengerName: 'Unified Intl Traveler',
+      age: 32,
+      contactNumber: '+919888811113',
+      numPeople: 2,
+      pickupAddress: 'Kolkata',
+      destination: 'Dubai',
+      travelDate: futDate
+    });
+    assert.equal(bookIntlFromCatalog.status, 201);
+    assert.equal(bookIntlFromCatalog.body.booking.packageId, 'tour_pkg_31');
+    assert.equal(bookIntlFromCatalog.body.booking.category, 'International');
   } finally {
     await new Promise(resolve => srv.close(resolve));
     try { appHandler.db.close && appHandler.db.close(); } catch (_) {}

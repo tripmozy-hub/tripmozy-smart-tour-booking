@@ -1106,6 +1106,10 @@
           <span>Vacation Management</span>
           <span class="tab-counter" id="badgeVacations">0</span>
         </button>
+        <button class="nav-tab-luxury" data-admin-tab="international" onclick="switchAdminTab('international')">
+          <span>International</span>
+          <span class="tab-counter" id="badgeInternational">0</span>
+        </button>
         <button class="nav-tab-luxury" data-admin-tab="treks" onclick="switchAdminTab('treks')">
           <span>Trekkings</span>
           <span class="tab-counter" id="badgeTreks">0</span>
@@ -1232,12 +1236,15 @@
     <div id="tabFeatured" class="tab-pane" style="display: none;">
       <div class="controls-luxury">
         <div>
-          <h3 style="font-family:var(--font-serif); font-size: 24px; font-weight: 600; color: #fff;">Featured Signature Circuits</h3>
-          <p style="font-size: 12.5px; color: var(--text-muted);">Showcase circuits synced with the editorial landing page and commissioning studio.</p>
+          <h3 style="font-family:var(--font-serif); font-size: 24px; font-weight: 600; color: #fff;">Featured Signature Circuits (India)</h3>
+          <p style="font-size: 12.5px; color: var(--text-muted);">Domestic showcase circuits synced with the editorial landing page. International destinations are managed in the <strong>International</strong> tab.</p>
         </div>
-        <button class="btn-action-gold" onclick="openAddFeaturedModal()">
-          <span>+ Add Featured Card</span>
-        </button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-header-luxury" onclick="switchAdminTab('international')">International Tab &rarr;</button>
+          <button class="btn-action-gold" onclick="openAddFeaturedModal()">
+            <span>+ Add Featured Card</span>
+          </button>
+        </div>
       </div>
 
       <div class="featured-grid-luxury" id="featuredGridContainer"></div>
@@ -1294,16 +1301,17 @@
       <div id="adminTravelsMobileCards" class="operators-cards-mobile"></div>
     </div>
 
-    <!-- TAB 6: VACATION MANAGEMENT (Unified Vacation Escape + Tour Packages Catalog + Live Bookings) -->
+    <!-- TAB 6: VACATION MANAGEMENT (Domestic India Vacation Escape + Tour Packages Catalog + Live Bookings) -->
     <div id="tabVacations" class="tab-pane" style="display: none;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
-        <button type="button" class="filter-pill active" onclick="document.getElementById('adminVacEscapeSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Unified Vacation Catalog <span id="badgeTours" style="margin-left:4px;font-weight:800;">0</span></button>
+        <button type="button" class="filter-pill active" onclick="document.getElementById('adminVacEscapeSection')?.scrollIntoView({behavior:'smooth',block:'start'})">India Vacation Catalog <span id="badgeTours" style="margin-left:4px;font-weight:800;">0</span></button>
         <button type="button" class="filter-pill" onclick="document.getElementById('adminVacBookingsSection')?.scrollIntoView({behavior:'smooth',block:'start'})">Customer Bookings</button>
+        <button type="button" class="filter-pill" onclick="switchAdminTab('international')" style="background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE;">International Destinations &rarr;</button>
       </div>
 
       <div id="adminVacEscapeSection" style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
-        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Vacation Management — Unified Packages Catalog</h3>
-        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">All vacation &amp; tour packages here are synced directly to the PWA <strong>Vacation Escape</strong> section so travelers can browse and book any of them live.</p>
+        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">Vacation Management — India Packages Catalog</h3>
+        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">All domestic India vacation &amp; tour packages here are synced directly to the PWA <strong>Vacation Escape</strong> section. International packages live in the dedicated <strong>International</strong> tab.</p>
         <form id="adminAddVacPkgForm" onsubmit="submitAdminVacPkg(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
           <input type="text" id="vacPkgTitle" class="form-input-lux" placeholder="Package Title (e.g. Andaman Paradise) *" required>
           <input type="text" id="vacPkgDest" class="form-input-lux" placeholder="Destination (e.g. Andaman & Nicobar) *" required>
@@ -1311,7 +1319,6 @@
             <option value="Beach">Beach</option>
             <option value="Hill Station">Hill Station</option>
             <option value="Heritage">Heritage</option>
-            <option value="International">International</option>
             <option value="Adventure">Adventure</option>
             <option value="Pilgrimage">Pilgrimage</option>
             <option value="Tour Circuit">Tour Circuit</option>
@@ -1346,6 +1353,53 @@
       <div id="adminVacBookingsSection">
         <div id="adminVacationsContainer" class="movements-stream" style="margin-bottom:26px;"></div>
       </div>
+    </div>
+
+    <!-- TAB 14B: INTERNATIONAL DESTINATIONS MANAGER (All Abroad / International Packages) -->
+    <div id="tabInternational" class="tab-pane" style="display: none;">
+      <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin-bottom:18px;">
+        <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:6px;">International Destinations Catalog</h3>
+        <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">All international packages (Dubai, Nepal, Vietnam, Thailand, Bali, Singapore, Malaysia, Sri Lanka &amp; more) are grouped here and synced directly to the PWA <strong>International</strong> section.</p>
+        <form id="adminAddIntlPkgForm" onsubmit="submitAdminIntlPkg(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+          <input type="text" id="intlPkgTitle" class="form-input-lux" placeholder="Package Title (e.g. Bali Tropical Retreat) *" required>
+          <input type="text" id="intlPkgDest" class="form-input-lux" placeholder="Destination / Country (e.g. Bali, Indonesia) *" required>
+          <input type="number" id="intlPkgRate" class="form-input-lux" placeholder="Rate / Person (₹) *" min="100" required>
+          <input type="number" id="intlPkgDisc" class="form-input-lux" placeholder="Discount % (e.g. 10)" min="0" max="90" value="0">
+          <input type="number" id="intlPkgNights" class="form-input-lux" placeholder="Nights (e.g. 4)" min="1" max="30" value="4">
+          <input type="date" id="intlPkgStart" class="form-input-lux" title="Available Start Date">
+          <input type="date" id="intlPkgEnd" class="form-input-lux" title="Available End Date">
+          <input type="text" id="intlPkgPhotoUrl" class="form-input-lux" placeholder="Photo URL (https://... or /images/...)">
+          <input type="file" id="intlPkgPhotoFile" accept="image/jpeg,image/jpg,image/png,image/webp,image/*" class="form-input-lux" onchange="readAdminImageFile(this, 'intlPkgPhotoUrl')">
+          <input type="text" id="intlPkgInclusions" class="form-input-lux" placeholder="Verified Facilities / Inclusions (comma separated)">
+          <input type="text" id="intlPkgHighlights" class="form-input-lux" placeholder="Itinerary / Highlights (comma separated)">
+          <input type="text" id="intlPkgOverview" class="form-input-lux" style="grid-column:1 / -1;" placeholder="Package Overview / Description">
+          <button type="submit" class="btn-action-gold" style="grid-column:1 / -1;">+ Add International Package</button>
+        </form>
+      </div>
+      <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;flex:1;">
+          <input type="search" id="adminIntlSearch" class="form-input-lux" style="max-width:260px;" placeholder="Search international package or country..." oninput="renderAdminIntlCatalog()">
+          <select id="adminIntlCountryFilter" class="form-input-lux" style="max-width:190px;" onchange="renderAdminIntlCatalog()">
+            <option value="all">All Countries</option>
+            <option value="dubai">Dubai / UAE</option>
+            <option value="nepal">Nepal</option>
+            <option value="vietnam">Vietnam</option>
+            <option value="thailand">Thailand / Bangkok / Phuket</option>
+            <option value="bali">Bali / Indonesia</option>
+            <option value="singapore">Singapore</option>
+            <option value="malaysia">Malaysia</option>
+            <option value="sri lanka">Sri Lanka</option>
+          </select>
+          <select id="adminIntlStatusFilter" class="form-input-lux" style="max-width:180px;" onchange="renderAdminIntlCatalog()">
+            <option value="all">All Packages</option>
+            <option value="active">Active in PWA</option>
+            <option value="inactive">Inactive / Hidden</option>
+            <option value="featured">Featured ★ Only</option>
+          </select>
+        </div>
+        <span id="adminIntlCount" style="font-size:12px;font-weight:700;color:#1D4ED8;background:#EFF6FF;padding:6px 12px;border-radius:999px;">0 Packages</span>
+      </div>
+      <div id="adminIntlCatalogGrid" class="featured-grid-luxury"></div>
     </div>
 
     <!-- TAB 15: TREKKINGS MANAGER (Catalog Add / Update / Remove Treks) -->
@@ -1385,12 +1439,13 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
           <div>
             <h3 style="font-family:var(--font-serif);font-size:23px;color:#0F172A;margin-bottom:4px;">Bookings Requests</h3>
-            <p style="font-size:12.5px;color:var(--text-muted);margin:0;">Manage incoming customer booking requests across <strong>Vacation Escape</strong> and <strong>Trekkings</strong> in one place.</p>
+            <p style="font-size:12.5px;color:var(--text-muted);margin:0;">Manage incoming customer booking requests across <strong>Vacation Escape</strong>, <strong>Trekkings</strong>, and <strong>International Destinations</strong>.</p>
           </div>
           <div class="filter-pills-row" id="adminBookingsFilterBar">
             <button type="button" class="filter-pill active" onclick="setAdminBookingsFilter('all', this)">All (<span id="badgeBookingsAll">0</span>)</button>
             <button type="button" class="filter-pill" onclick="setAdminBookingsFilter('vacation', this)">1. Vacation Escape (<span id="badgeBookingsVac">0</span>)</button>
             <button type="button" class="filter-pill" onclick="setAdminBookingsFilter('trek', this)">2. Trekkings (<span id="badgeBookingsTrek">0</span>)</button>
+            <button type="button" class="filter-pill" onclick="setAdminBookingsFilter('international', this)">3. International (<span id="badgeBookingsIntl">0</span>)</button>
           </div>
         </div>
       </div>
@@ -1412,6 +1467,16 @@
             <span style="font-size:11.5px;font-weight:700;color:#C2410C;background:#FFF7ED;padding:4px 10px;border-radius:999px;" id="pillBookingsTrekCount">0 Requests</span>
           </div>
           <div id="adminBookingsTrekContainer" class="movements-stream"></div>
+        </div>
+      </section>
+
+      <section id="adminBookingsIntlSection" style="margin-bottom:24px;">
+        <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-left:4px solid #0284C7;border-radius:12px;padding:16px 18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+            <h4 style="font-family:var(--font-serif);font-size:20px;color:#0F172A;margin:0;">3. International Destinations Bookings</h4>
+            <span style="font-size:11.5px;font-weight:700;color:#0369A1;background:#F0F9FF;padding:4px 10px;border-radius:999px;" id="pillBookingsIntlCount">0 Requests</span>
+          </div>
+          <div id="adminBookingsIntlContainer" class="movements-stream"></div>
         </div>
       </section>
     </div>
@@ -2541,6 +2606,7 @@
       travels: 'tabTravels',
       bookings: 'tabBookings',
       vacations: 'tabVacations',
+      international: 'tabInternational',
       treks: 'tabTreks',
       offers: 'tabOffers',
       inbox: 'tabInbox',
@@ -2602,7 +2668,8 @@
         if (featRes.ok) {
           const featJson = await featRes.json();
           featuredData = featJson.featuredTours || featJson.tours || [];
-          document.getElementById('badgeFeatured').textContent = featuredData.length;
+          const domFeatured = featuredData.filter(f => !isAdminInternationalItem(f));
+          document.getElementById('badgeFeatured').textContent = domFeatured.length;
           renderFeatured();
     }
 
@@ -3077,16 +3144,17 @@
     // ==========================================
     function renderFeatured() {
       const container = document.getElementById('featuredGridContainer');
-      if (!featuredData.length) {
+      const domesticFeatured = (featuredData || []).filter(f => !isAdminInternationalItem(f));
+      if (!domesticFeatured.length) {
         container.innerHTML = `
           <div style="grid-column: 1/-1; text-align: center; padding: 48px 20px; background: var(--bg-card); border: 1px dashed var(--gold-border-subtle); border-radius: var(--radius); color: var(--text-muted);">
-            No featured tour cards published yet.
+            No domestic featured tour cards published yet.
           </div>
         `;
         return;
     }
 
-      container.innerHTML = featuredData.map(f => {
+      container.innerHTML = domesticFeatured.map(f => {
         let highlights = [];
         try {
           highlights = typeof f.highlights === 'string' ? JSON.parse(f.highlights) : (f.highlights || []);
@@ -3721,18 +3789,14 @@
       const vj = await vacR.json();
       adminVacationsData = vj.vacations || [];
       adminVacationBookingsData = vj.vacationBookings || [];
-      document.getElementById('badgeVacations').textContent = (adminVacationsData.length + adminVacationBookingsData.length + adminVacPackagesData.length);
       renderAdminVacations();
       renderAdminVacCatalog();
+      renderAdminIntlCatalog();
     }
     if (tourR.ok) {
       adminToursData = (await tourR.json()).tours || [];
-      const totalCatalog = (adminVacPackagesData || []).length + adminToursData.length;
-      const bt = document.getElementById('badgeTours');
-      if (bt) bt.textContent = totalCatalog;
-      const bv = document.getElementById('badgeVacations');
-      if (bv) bv.textContent = (adminVacationsData.length + adminVacationBookingsData.length + totalCatalog);
       renderAdminVacCatalog();
+      renderAdminIntlCatalog();
     }
     if (trekR.ok) {
       adminTreksData = (await trekR.json()).treks || [];
@@ -4144,11 +4208,26 @@
     if (res.ok) await loadAllAdminData();
   }
 
+  const ADMIN_INTL_REGEX = /\b(nepal|kathmandu|pokhara|vietnam|hanoi|phu\s*quoc|ho\s*chi\s*minh|da\s*nang|singapore|sri\s*lanka|colombo|kandy|malaysia|kuala\s*lumpur|langkawi|thailand|bangkok|pattaya|phuket|krabi|dubai|uae|abu\s*dhabi|bali|indonesia|maldives|mauritius|bhutan|paro|thimphu|europe|switzerland|paris|london|italy|rome|japan|tokyo|south\s*korea|seoul|kazakhstan|almaty|azerbaijan|baku|tbilisi|oman|muscat|turkey|istanbul|egypt|cairo|australia|new\s*zealand|international|overseas|abroad)\b/i;
+
+  function isAdminInternationalItem(row) {
+    if (!row) return false;
+    const cat = String(row.category || '').trim().toLowerCase();
+    if (cat === 'international' || cat.includes('international')) return true;
+    const hay = `${row.destination || ''} ${row.title || row.packageTitle || ''}`;
+    return ADMIN_INTL_REGEX.test(hay);
+  }
+
   function isTrekBookingRecord(v) {
     if (!v) return false;
     const ref = String(v.bookingReference || '').toUpperCase();
     const cat = String(v.category || '').toLowerCase();
     return ref.startsWith('TMTRK') || cat.startsWith('trekking') || cat === 'trek';
+  }
+
+  function isInternationalBookingRecord(v) {
+    if (!v || isTrekBookingRecord(v)) return false;
+    return isAdminInternationalItem(v);
   }
 
   function renderPackageBookingCard(v, opOpts, selectPrefix) {
@@ -4208,25 +4287,37 @@
     }
     const vacSec = document.getElementById('adminBookingsVacSection');
     const trekSec = document.getElementById('adminBookingsTrekSection');
+    const intlSec = document.getElementById('adminBookingsIntlSection');
     if (vacSec) vacSec.style.display = (mode === 'all' || mode === 'vacation') ? 'block' : 'none';
     if (trekSec) trekSec.style.display = (mode === 'all' || mode === 'trek') ? 'block' : 'none';
+    if (intlSec) intlSec.style.display = (mode === 'all' || mode === 'international') ? 'block' : 'none';
+  }
+
+  function buildIntlBookingsHtml(intlBookings, opOpts, selectPrefix) {
+    if (!intlBookings.length) {
+      return `<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">No international destination booking requests yet.</div>`;
+    }
+    return intlBookings.map(v => renderPackageBookingCard(v, opOpts, selectPrefix)).join('');
   }
 
   function renderAdminVacations() {
     const opOpts = operatorsData.map(op => `<option value="${esc(op.id)}">${esc(op.businessName)}</option>`).join('');
-    const vacBookings = (adminVacationBookingsData || []).filter(v => !isTrekBookingRecord(v));
     const trekBookings = (adminVacationBookingsData || []).filter(isTrekBookingRecord);
+    const intlBookings = (adminVacationBookingsData || []).filter(isInternationalBookingRecord);
+    const vacBookings = (adminVacationBookingsData || []).filter(v => !isTrekBookingRecord(v) && !isInternationalBookingRecord(v));
     const customVacs = adminVacationsData || [];
     const totalVacBookings = vacBookings.length + customVacs.length;
-    const totalAllBookings = totalVacBookings + trekBookings.length;
+    const totalAllBookings = totalVacBookings + trekBookings.length + intlBookings.length;
 
     const setTxt = (id, val) => { const n = document.getElementById(id); if (n) n.textContent = String(val); };
     setTxt('badgeBookings', totalAllBookings);
     setTxt('badgeBookingsAll', totalAllBookings);
     setTxt('badgeBookingsVac', totalVacBookings);
     setTxt('badgeBookingsTrek', trekBookings.length);
+    setTxt('badgeBookingsIntl', intlBookings.length);
     setTxt('pillBookingsVacCount', `${totalVacBookings} Request${totalVacBookings === 1 ? '' : 's'}`);
     setTxt('pillBookingsTrekCount', `${trekBookings.length} Request${trekBookings.length === 1 ? '' : 's'}`);
+    setTxt('pillBookingsIntlCount', `${intlBookings.length} Request${intlBookings.length === 1 ? '' : 's'}`);
 
     const bookingsVacEl = document.getElementById('adminBookingsVacContainer');
     if (bookingsVacEl) {
@@ -4236,15 +4327,19 @@
     if (bookingsTrekEl) {
       bookingsTrekEl.innerHTML = buildTrekBookingsHtml(trekBookings, opOpts, 'bookTrekOp-');
     }
+    const bookingsIntlEl = document.getElementById('adminBookingsIntlContainer');
+    if (bookingsIntlEl) {
+      bookingsIntlEl.innerHTML = buildIntlBookingsHtml(intlBookings, opOpts, 'bookIntlOp-');
+    }
 
     const el = document.getElementById('adminVacationsContainer');
     if (!el) return;
-    el.innerHTML = (totalVacBookings ? `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">Vacation Package Bookings (${vacBookings.length})</h3>` : '') +
+    el.innerHTML = (totalVacBookings ? `<h3 style="font-family:var(--font-serif);font-size:22px;color:#0F172A;margin-bottom:10px;">India Vacation Package Bookings (${vacBookings.length})</h3>` : '') +
       buildVacationBookingsHtml(vacBookings, customVacs, opOpts, 'vacOp-');
   }
 
   async function adminUpdateVacation(bookingId, status, selectPrefix = 'vacOp-') {
-    const sel = document.getElementById(`${selectPrefix}${bookingId}`) || document.getElementById(`bookVacOp-${bookingId}`) || document.getElementById(`bookTrekOp-${bookingId}`) || document.getElementById(`vacOp-${bookingId}`) || document.getElementById(`trekOp-${bookingId}`);
+    const sel = document.getElementById(`${selectPrefix}${bookingId}`) || document.getElementById(`bookVacOp-${bookingId}`) || document.getElementById(`bookTrekOp-${bookingId}`) || document.getElementById(`bookIntlOp-${bookingId}`) || document.getElementById(`vacOp-${bookingId}`) || document.getElementById(`trekOp-${bookingId}`);
     const assignedOperatorId = sel && sel.value ? sel.value : null;
     const res = await fetch(`/api/admin/vacations/${encodeURIComponent(bookingId)}/update`, {
       method: 'POST', headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
@@ -5575,12 +5670,7 @@
     }
   }
 
-  function renderAdminVacCatalog() {
-    const el = document.getElementById('adminVacCatalogList');
-    if (!el) return;
-    const q = (document.getElementById('adminTourSearch')?.value || '').trim().toLowerCase();
-    const st = document.getElementById('adminTourStatusFilter')?.value || 'all';
-
+  function buildUnifiedAdminPackageItems() {
     const isAdminTrekItem = (row) => {
       const c = String(row.category || '').trim().toLowerCase();
       if (c === 'trekking' || c === 'trek') return true;
@@ -5635,31 +5725,14 @@
         isFeatured: Boolean(t.isFeatured || t.is_featured === 1)
       });
     });
+    return unified;
+  }
 
-    let list = unified;
-    if (q) {
-      list = list.filter(item =>
-        String(item.title || '').toLowerCase().includes(q) ||
-        String(item.destination || '').toLowerCase().includes(q) ||
-        String(item.category || '').toLowerCase().includes(q)
-      );
-    }
-    if (st === 'active') list = list.filter(item => item.isActive);
-    else if (st === 'inactive') list = list.filter(item => !item.isActive);
-    else if (st === 'featured') list = list.filter(item => item.isFeatured);
-
-    const cntEl = document.getElementById('adminTourCount');
-    if (cntEl) cntEl.textContent = `${list.length} / ${unified.length} Packages`;
-
-    if (!list.length) {
-      el.innerHTML = '<div style="padding:24px;color:var(--text-muted);">No matching vacation packages found.</div>';
-      return;
-    }
-
-    el.innerHTML = list.map(item => `
+  function renderAdminPackageCardHtml(item, fallbackImg) {
+    return `
       <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid ${item.isActive ? '#E2E8F0' : '#FCA5A5'};opacity:${item.isActive ? '1' : '0.78'};border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
         <div style="position:relative;width:100%;height:140px;background:#F1F5F9;">
-          <img src="${safeUrl(item.image, '/images/circuit-goa.jpg')}" alt="${esc(item.title)}" onerror="this.onerror=null;this.src='/images/circuit-goa.jpg';" style="width:100%;height:140px;object-fit:cover;display:block;">
+          <img src="${safeUrl(item.image, fallbackImg)}" alt="${esc(item.title)}" onerror="this.onerror=null;this.src='${fallbackImg}';" style="width:100%;height:140px;object-fit:cover;display:block;">
           ${renderEditImageOverlayBtn(item._source, item.id)}
         </div>
         <div style="padding:14px;flex:1;display:flex;flex-direction:column;">
@@ -5683,7 +5756,112 @@
             isActive: item.isActive
           })}
         </div>
-      </div>`).join('');
+      </div>`;
+  }
+
+  function renderAdminVacCatalog() {
+    const el = document.getElementById('adminVacCatalogList');
+    if (!el) return;
+    const q = (document.getElementById('adminTourSearch')?.value || '').trim().toLowerCase();
+    const st = document.getElementById('adminTourStatusFilter')?.value || 'all';
+
+    const domestic = buildUnifiedAdminPackageItems().filter(item => !isAdminInternationalItem(item));
+    const domBookingsCount = (adminVacationsData || []).length +
+      (adminVacationBookingsData || []).filter(v => !isTrekBookingRecord(v) && !isInternationalBookingRecord(v)).length;
+    const bt = document.getElementById('badgeTours');
+    if (bt) bt.textContent = domestic.length;
+    const bv = document.getElementById('badgeVacations');
+    if (bv) bv.textContent = domestic.length + domBookingsCount;
+
+    let list = domestic;
+    if (q) {
+      list = list.filter(item =>
+        String(item.title || '').toLowerCase().includes(q) ||
+        String(item.destination || '').toLowerCase().includes(q) ||
+        String(item.category || '').toLowerCase().includes(q)
+      );
+    }
+    if (st === 'active') list = list.filter(item => item.isActive);
+    else if (st === 'inactive') list = list.filter(item => !item.isActive);
+    else if (st === 'featured') list = list.filter(item => item.isFeatured);
+
+    const cntEl = document.getElementById('adminTourCount');
+    if (cntEl) cntEl.textContent = `${list.length} / ${domestic.length} Packages`;
+
+    if (!list.length) {
+      el.innerHTML = '<div style="padding:24px;color:var(--text-muted);">No matching domestic vacation packages found.</div>';
+      return;
+    }
+
+    el.innerHTML = list.map(item => renderAdminPackageCardHtml(item, '/images/circuit-goa.jpg')).join('');
+  }
+
+  function renderAdminIntlCatalog() {
+    const el = document.getElementById('adminIntlCatalogGrid');
+    const intlAll = buildUnifiedAdminPackageItems().filter(isAdminInternationalItem);
+    const bi = document.getElementById('badgeInternational');
+    if (bi) bi.textContent = intlAll.length;
+    if (!el) return;
+
+    const q = (document.getElementById('adminIntlSearch')?.value || '').trim().toLowerCase();
+    const country = (document.getElementById('adminIntlCountryFilter')?.value || 'all').toLowerCase();
+    const st = document.getElementById('adminIntlStatusFilter')?.value || 'all';
+
+    let list = intlAll;
+    if (q) {
+      list = list.filter(item =>
+        String(item.title || '').toLowerCase().includes(q) ||
+        String(item.destination || '').toLowerCase().includes(q) ||
+        String(item.overview || '').toLowerCase().includes(q)
+      );
+    }
+    if (country !== 'all') {
+      list = list.filter(item => {
+        const hay = `${item.destination || ''} ${item.title || ''}`.toLowerCase();
+        if (country === 'thailand') return /thailand|bangkok|pattaya|phuket|krabi/.test(hay);
+        if (country === 'dubai') return /dubai|uae|abu dhabi/.test(hay);
+        if (country === 'bali') return /bali|indonesia/.test(hay);
+        return hay.includes(country);
+      });
+    }
+    if (st === 'active') list = list.filter(item => item.isActive);
+    else if (st === 'inactive') list = list.filter(item => !item.isActive);
+    else if (st === 'featured') list = list.filter(item => item.isFeatured);
+
+    const cntEl = document.getElementById('adminIntlCount');
+    if (cntEl) cntEl.textContent = `${list.length} / ${intlAll.length} Packages`;
+
+    if (!list.length) {
+      el.innerHTML = '<div style="padding:24px;color:var(--text-muted);">No matching international packages found.</div>';
+      return;
+    }
+
+    el.innerHTML = list.map(item => renderAdminPackageCardHtml(item, '/images/circuit-golden-triangle.jpg')).join('');
+  }
+
+  async function submitAdminIntlPkg(e) {
+    e.preventDefault();
+    const res = await fetch('/api/admin/vacation-packages', {
+      method: 'POST', headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        title: document.getElementById('intlPkgTitle').value.trim(),
+        destination: document.getElementById('intlPkgDest').value.trim(),
+        category: 'International',
+        pricePerPersonINR: document.getElementById('intlPkgRate').value,
+        discountPercent: document.getElementById('intlPkgDisc').value,
+        nights: document.getElementById('intlPkgNights').value,
+        startDate: document.getElementById('intlPkgStart').value,
+        endDate: document.getElementById('intlPkgEnd').value,
+        imageUrl: document.getElementById('intlPkgPhotoUrl').value.trim() || '/images/circuit-golden-triangle.jpg',
+        inclusions: document.getElementById('intlPkgInclusions').value,
+        highlights: document.getElementById('intlPkgHighlights').value,
+        overview: document.getElementById('intlPkgOverview')?.value.trim() || ''
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) { alert(d.error || 'Failed to add international package'); return; }
+    document.getElementById('adminAddIntlPkgForm').reset();
+    await loadAllAdminData();
   }
 
   async function submitAdminVacPkg(e) {

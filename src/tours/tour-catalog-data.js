@@ -749,6 +749,15 @@ function isTrekPackageRow(row = {}) {
   return /\btrek\b|\btrekkings?\b/.test(title);
 }
 
+const INTERNATIONAL_DEST_REGEX = /\b(nepal|kathmandu|pokhara|vietnam|hanoi|phu\s*quoc|ho\s*chi\s*minh|da\s*nang|singapore|sri\s*lanka|colombo|kandy|malaysia|kuala\s*lumpur|langkawi|thailand|bangkok|pattaya|phuket|krabi|dubai|uae|abu\s*dhabi|bali|indonesia|maldives|mauritius|bhutan|paro|thimphu|europe|switzerland|paris|london|italy|rome|japan|tokyo|south\s*korea|seoul|kazakhstan|almaty|azerbaijan|baku|tbilisi|oman|muscat|turkey|istanbul|egypt|cairo|australia|new\s*zealand|international|overseas|abroad)\b/i;
+
+function isInternationalPackageRow(row = {}) {
+  const cat = String(row.category || '').trim().toLowerCase();
+  if (cat === 'international' || cat.includes('international')) return true;
+  const hay = `${row.destination || ''} ${row.title || ''}`;
+  return INTERNATIONAL_DEST_REGEX.test(hay);
+}
+
 const CANONICAL_TOUR_PACKAGES = Object.freeze(RAW_TOUR_PACKAGES.map(toCanonicalTourPackage));
 
 module.exports = {
@@ -760,5 +769,6 @@ module.exports = {
   extractVerifiedFacilities,
   resolvePackageImage,
   isTrekPackageRow,
+  isInternationalPackageRow,
   toCanonicalTourPackage
 };

@@ -1626,7 +1626,7 @@
       <div class="rail-top">
         <div>
           <h2 class="rail-title">Explore All Tour Packages</h2>
-          <p class="rail-sub">Browse verified India &amp; International packages by destination, budget, and duration.</p>
+          <p class="rail-sub">Browse verified India packages and International destinations separately by budget and duration.</p>
         </div>
         <div class="rail-controls">
           <span id="pkgCountBadge" style="font-size:12px;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);padding:6px 12px;border-radius:999px;border:1px solid rgba(158,107,48,0.25);">Loading packages...</span>
@@ -1659,8 +1659,23 @@
         </select>
       </div>
 
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 12px;flex-wrap:wrap;">
+        <h3 style="font-family:var(--font-serif, 'Cormorant Garamond', Georgia, serif);font-size:24px;margin:0;color:var(--ink,#14171C);">India Tour Packages</h3>
+        <span id="indiaCountBadge" style="font-size:11.5px;font-weight:700;color:#1D4ED8;background:#EFF6FF;padding:4px 10px;border-radius:999px;">0 Packages</span>
+      </div>
       <div class="curated-grid" id="featuredCircuitsGrid">
         <!-- Dynamically loaded from /api/tours -->
+      </div>
+
+      <div id="international-destinations" style="margin-top:34px;padding-top:24px;border-top:1px solid var(--hairline, #E5E7EB);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;flex-wrap:wrap;">
+          <div>
+            <h3 style="font-family:var(--font-serif, 'Cormorant Garamond', Georgia, serif);font-size:26px;margin:0;color:var(--ink,#14171C);">International Destinations</h3>
+            <p style="font-size:13px;color:var(--ink-muted,#64748B);margin:2px 0 0;">Dubai, Nepal, Vietnam, Thailand, Bali, Singapore, Malaysia &amp; Sri Lanka.</p>
+          </div>
+          <span id="intlCountBadge" style="font-size:11.5px;font-weight:700;color:#0369A1;background:#F0F9FF;padding:4px 10px;border-radius:999px;">0 Packages</span>
+        </div>
+        <div class="curated-grid" id="internationalCircuitsGrid"></div>
       </div>
     </div>
   </section>
@@ -2131,22 +2146,16 @@
       return list;
     }
 
-    function renderFeaturedCircuits() {
-      const container = document.getElementById('featuredCircuitsGrid');
-      if (!container) return;
+    const INTL_TOUR_REGEX = /\b(nepal|kathmandu|pokhara|vietnam|hanoi|phu\s*quoc|ho\s*chi\s*minh|da\s*nang|singapore|sri\s*lanka|colombo|kandy|malaysia|kuala\s*lumpur|langkawi|thailand|bangkok|pattaya|phuket|krabi|dubai|uae|abu\s*dhabi|bali|indonesia|maldives|mauritius|bhutan|paro|thimphu|europe|switzerland|paris|london|italy|rome|japan|tokyo|south\s*korea|seoul|kazakhstan|almaty|azerbaijan|baku|tbilisi|oman|muscat|turkey|istanbul|egypt|cairo|australia|new\s*zealand|international|overseas|abroad)\b/i;
 
-      const filtered = getFilteredSortedTours();
-      const countBadge = document.getElementById('pkgCountBadge');
-      if (countBadge) {
-        countBadge.textContent = `Showing ${filtered.length} of ${(loadedFeaturedTours || []).length} Packages`;
-      }
+    function isInternationalTour(t) {
+      if (!t) return false;
+      const cat = String(t.category || '').toLowerCase();
+      if (cat.includes('international')) return true;
+      return INTL_TOUR_REGEX.test(`${t.destination || ''} ${t.title || ''}`);
+    }
 
-      if (!filtered.length) {
-        container.innerHTML = '<div style="grid-column:1/-1;background:#fff;border:1px dashed var(--hairline-strong);border-radius:8px;padding:32px;text-align:center;color:var(--ink-muted);">No tour packages matched your search or filters. Try clearing filters above.</div>';
-        return;
-      }
-
-      container.innerHTML = filtered.map(({ t, rawIdx: idx }) => {
+    function buildTourCardHtml({ t, rawIdx: idx }) {
         const origPrice = Number(t.originalPriceINR || t.starting_price_inr || 0);
         const sellingPrice = Number(t.sellingPriceINR || t.priceINR || t.discountedRateINR || origPrice);
         const discPct = origPrice > sellingPrice && origPrice > 0 ? Math.round(((origPrice - sellingPrice) / origPrice) * 100) : 0;
@@ -2194,7 +2203,38 @@
             </div>
           </div>
         `;
-      }).join('');
+    }
+
+    function renderFeaturedCircuits() {
+      const container = document.getElementById('featuredCircuitsGrid');
+      const intlContainer = document.getElementById('internationalCircuitsGrid');
+      if (!container) return;
+
+      const filtered = getFilteredSortedTours();
+      const domesticList = filtered.filter(x => !isInternationalTour(x.t));
+      const intlList = filtered.filter(x => isInternationalTour(x.t));
+
+      const countBadge = document.getElementById('pkgCountBadge');
+      if (countBadge) {
+        countBadge.textContent = `Showing ${filtered.length} of ${(loadedFeaturedTours || []).length} Packages`;
+      }
+      const indiaBadge = document.getElementById('indiaCountBadge');
+      if (indiaBadge) indiaBadge.textContent = `${domesticList.length} Package${domesticList.length === 1 ? '' : 's'}`;
+      const intlBadge = document.getElementById('intlCountBadge');
+      if (intlBadge) intlBadge.textContent = `${intlList.length} Package${intlList.length === 1 ? '' : 's'}`;
+
+      if (!domesticList.length) {
+        container.innerHTML = '<div style="grid-column:1/-1;background:#fff;border:1px dashed var(--hairline-strong);border-radius:8px;padding:24px;text-align:center;color:var(--ink-muted);">No India tour packages matched your current filters.</div>';
+      } else {
+        container.innerHTML = domesticList.map(buildTourCardHtml).join('');
+      }
+      if (intlContainer) {
+        if (!intlList.length) {
+          intlContainer.innerHTML = '<div style="grid-column:1/-1;background:#fff;border:1px dashed var(--hairline-strong);border-radius:8px;padding:24px;text-align:center;color:var(--ink-muted);">No international packages matched your current filters.</div>';
+        } else {
+          intlContainer.innerHTML = intlList.map(buildTourCardHtml).join('');
+        }
+      }
     }
 
     function openTourDetailModal(idx) {

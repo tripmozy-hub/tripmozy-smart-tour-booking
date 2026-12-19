@@ -139,7 +139,7 @@
       '.tma-hero-dots{position:absolute;left:0;right:0;bottom:9px;z-index:3;display:flex;justify-content:center;gap:5px;}',
       '.tma-hero-dot{width:6px;height:6px;border-radius:999px;border:none;padding:0;background:rgba(255,255,255,0.42);cursor:pointer;transition:width .2s ease,background .2s ease;}',
       '.tma-hero-dot.is-active{width:18px;background:#FFFFFF;}',
-      '.tma-quick-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 6px;margin-bottom:20px;}',
+      '.tma-quick-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin-bottom:20px;}',
       '.tma-quick-item{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:none;padding:2px;cursor:pointer;text-decoration:none;color:#14171C;}',
       '.tma-quick-icon{width:48px;height:48px;border-radius:14px;background:#FFFFFF;border:1px solid rgba(20,23,28,0.06);box-shadow:0 4px 12px rgba(20,23,28,0.05);display:grid;place-items:center;color:#9E6B30;overflow:hidden;position:relative;transition:transform 0.18s ease,border-color 0.18s ease,box-shadow 0.18s ease;}',
       '.tma-quick-item:hover .tma-quick-icon{transform:translateY(-2px);border-color:#FF7900;box-shadow:0 8px 18px rgba(255,121,0,0.16);}',
@@ -380,6 +380,14 @@
       '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg></span>',
       '      <span class="tma-quick-label">Trekkings</span>',
       '    </button>',
+      '    <button type="button" class="tma-quick-item" data-tma-tab="international" data-qa-anim="fly-up">',
+      '      <span class="tma-quick-icon" style="color:#0369A1;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>',
+      '      <span class="tma-quick-label">International</span>',
+      '    </button>',
+      '    <a class="tma-quick-item" href="/travel-booking?pwa=1" data-qa-anim="drive-forward">',
+      '      <span class="tma-quick-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span>',
+      '      <span class="tma-quick-label">Travel<br>Booking</span>',
+      '    </a>',
       '    <button type="button" class="tma-quick-item" id="tmaAiQuickBtn" data-qa-anim="vibrate">',
       '      <span class="tma-quick-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3"/><circle cx="12" cy="2" r="1"/><rect x="6" y="5" width="12" height="8" rx="3"/><circle cx="9.5" cy="9" r="1"/><circle cx="14.5" cy="9" r="1"/><rect x="7" y="14" width="10" height="7" rx="2"/><path d="M7 16l-3-2"/><path d="M17 16l3-3"/><path d="M10 21v1M14 21v1"/></svg></span>',
       '      <span class="tma-quick-label">AI Trip<br>Planner</span>',
@@ -442,6 +450,14 @@
       '        <button type="button" class="tma-service-link" style="background:none;border:none;padding:0;cursor:pointer;text-align:left;" data-tma-tab="trekkings">Explore treks &rarr;</button>',
       '      </div>',
       '    </div>',
+      '    <div class="tma-service-card is-featured" data-tma-tab="international">',
+      '      <img class="tma-service-img" src="/images/circuit-golden-triangle.jpg" alt="International Destinations">',
+      '      <div class="tma-service-body">',
+      '        <div class="tma-service-title">International Destinations</div>',
+      '        <div class="tma-service-desc">Dubai, Bali, Vietnam, Thailand, Nepal, Singapore, Malaysia &amp; Sri Lanka curated retreats.</div>',
+      '        <button type="button" class="tma-service-link" style="background:none;border:none;padding:0;cursor:pointer;text-align:left;" data-tma-tab="international">Explore international &rarr;</button>',
+      '      </div>',
+      '    </div>',
       '    <div class="tma-service-card is-featured" id="tmaAiCardWrap">',
       '      <div class="tma-service-body" style="flex-direction:row;align-items:center;justify-content:space-between;gap:12px;">',
       '        <div>',
@@ -455,10 +471,17 @@
 
       // POPULAR VACATION PACKAGES PREVIEW
       '  <div class="tma-sec-head">',
-      '    <div><div class="tma-sec-title">Popular Vacation Packages</div><div class="tma-sec-sub">Handpicked getaway retreats across India &amp; Dubai</div></div>',
+      '    <div><div class="tma-sec-title">Popular Vacation Packages</div><div class="tma-sec-sub">Handpicked getaway retreats across India</div></div>',
       '    <button type="button" class="tma-sec-link" data-tma-tab="vacation-escape">View All &rarr;</button>',
       '  </div>',
       '  <div id="tmaHomeVacPreview"></div>',
+
+      // INTERNATIONAL DESTINATIONS PREVIEW
+      '  <div class="tma-sec-head">',
+      '    <div><div class="tma-sec-title">International Destinations</div><div class="tma-sec-sub">Dubai, Bali, Vietnam, Thailand, Nepal &amp; more</div></div>',
+      '    <button type="button" class="tma-sec-link" data-tma-tab="international">View All &rarr;</button>',
+      '  </div>',
+      '  <div id="tmaHomeIntlPreview"></div>',
 
       // POPULAR TREKKINGS PREVIEW
       '  <div class="tma-sec-head">',
@@ -469,7 +492,7 @@
 
       // POPULAR TOUR PACKAGES PREVIEW
       '  <div class="tma-sec-head">',
-      '    <div><div class="tma-sec-title">Tour Packages</div><div class="tma-sec-sub">India &amp; International curated packages</div></div>',
+      '    <div><div class="tma-sec-title">Tour Packages</div><div class="tma-sec-sub">Curated India tour packages</div></div>',
       '    <a class="tma-sec-link" href="/smart-tour-booking?pwa=1#featured-circuits">Browse All &rarr;</a>',
       '  </div>',
       '  <div id="tmaHomeToursPreview" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;"></div>',
@@ -795,7 +818,7 @@
       '  </div>',
       '  <div class="tma-vac-search">',
       '    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6E727B" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
-      '    <input type="text" id="tmaVacSearch" placeholder="Search destinations (Andaman, Manali, Goa, Dubai)...">',
+      '    <input type="text" id="tmaVacSearch" placeholder="Search India destinations (Andaman, Manali, Goa, Kashmir)...">',
       '  </div>',
       '  <div class="tma-filter-row" id="tmaVacFilters">',
       '    <button type="button" class="tma-filter-chip is-active" data-vac-cat="All">All</button>',
@@ -804,9 +827,37 @@
       '    <button type="button" class="tma-filter-chip" data-vac-cat="Heritage">Heritage</button>',
       '    <button type="button" class="tma-filter-chip" data-vac-cat="Adventure">Adventure</button>',
       '    <button type="button" class="tma-filter-chip" data-vac-cat="Pilgrimage">Pilgrimage</button>',
-      '    <button type="button" class="tma-filter-chip" data-vac-cat="International">International</button>',
       '  </div>',
       '  <div id="tmaVacationList"></div>',
+      '</main>',
+
+      // TAB 7D: INTERNATIONAL DESTINATIONS CATALOG
+      '<main class="tma-pane" data-tma-pane="international">',
+      '  <div class="tma-vac-nav">',
+      '    <div style="display:flex;align-items:center;gap:10px;">',
+      '      <button type="button" class="tma-back-pill" data-tma-tab="home" style="padding:5px 11px;">&larr;</button>',
+      '      <div>',
+      '        <div style="font-size:19px;font-weight:800;">International Destinations</div>',
+      '        <div style="font-size:11.5px;color:rgba(255,255,255,0.82);">Dubai, Bali, Vietnam, Thailand, Nepal, Singapore &amp; more</div>',
+      '      </div>',
+      '    </div>',
+      '  </div>',
+      '  <div class="tma-vac-search">',
+      '    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6E727B" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+      '    <input type="text" id="tmaIntlSearch" placeholder="Search international trips (Dubai, Bali, Vietnam, Nepal)...">',
+      '  </div>',
+      '  <div class="tma-filter-row" id="tmaIntlFilters">',
+      '    <button type="button" class="tma-filter-chip is-active" data-intl-country="All">All</button>',
+      '    <button type="button" class="tma-filter-chip" data-intl-country="Dubai">Dubai</button>',
+      '    <button type="button" class="tma-filter-chip" data-intl-country="Nepal">Nepal</button>',
+      '    <button type="button" class="tma-filter-chip" data-intl-country="Vietnam">Vietnam</button>',
+      '    <button type="button" class="tma-filter-chip" data-intl-country="Thailand">Thailand</button>',
+      '    <button type="button" class="tma-filter-chip" data-intl-country="Bali">Bali</button>',
+      '    <button type="button" class="tma-filter-chip" data-intl-country="Singapore">Singapore</button>',
+      '    <button type="button" class="tma-filter-chip" data-intl-country="Malaysia">Malaysia</button>',
+      '    <button type="button" class="tma-filter-chip" data-intl-country="Sri Lanka">Sri Lanka</button>',
+      '  </div>',
+      '  <div id="tmaIntlList"></div>',
       '</main>',
 
       // TAB 7E: TREKKINGS CATALOG
@@ -2603,6 +2654,8 @@
         setTab('more');
       } else if (h === '#vacation-escape' || qTab === 'vacation-escape') {
         setTab('vacation-escape');
+      } else if (h === '#international' || qTab === 'international') {
+        setTab('international');
       }
     }
     syncHashTabFromLocation();
@@ -2654,9 +2707,19 @@
         { id: 'kashmir-alpine', title: 'Kashmir Alpine Escape', destination: 'Srinagar & Gulmarg, J&K', category: 'Hill Station', durationLabel: '5 Nights / 6 Days', nights: 5, pricePerPersonINR: 22500, discountBadge: '5% OFF', rating: 4.9, reviewsLabel: '1.9k+ reviews', image: '/images/circuit-kashmir.jpg', inclusions: ['Flight Assist', 'Houseboat + Hotel', 'Meals Included', 'Transfers'], highlights: ['5 Nights / 6 Days', 'Dal Lake Shikara Ride & Gulmarg Gondola', 'Pahalgam Betaab Valley & Mughal Gardens'] },
         { id: 'goa-coastal', title: 'Goa Sun & Catamaran Retreat', destination: 'North & South Goa', category: 'Beach', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 15800, discountBadge: '10% OFF', rating: 4.8, reviewsLabel: '3.1k+ reviews', image: '/images/circuit-goa.jpg', inclusions: ['Resort Stay', 'Cruise Pass', 'Breakfast Included', 'Transfers'], highlights: ['4 Nights / 5 Days', 'Mandovi Sunset Cruise & Old Goa Heritage', 'Dudhsagar Falls Excursion & Beach Resort'] },
         { id: 'udaipur-heritage', title: 'Udaipur & Jaipur Royal Tour', destination: 'Udaipur & Jaipur, Rajasthan', category: 'Heritage', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 19500, discountBadge: '7% OFF', rating: 4.8, reviewsLabel: '1.4k+ reviews', image: '/images/circuit-rajasthan.jpg', inclusions: ['Chauffeur Cab', 'Heritage Haveli', 'Meals Included', 'Transfers'], highlights: ['4 Nights / 5 Days', 'Lake Pichola Sunset Boat & City Palace', 'Amber Fort & Authentic Rajasthani Dinner'] },
-        { id: 'coorg-ooty', title: 'Coorg & Ooty Mist Hills', destination: 'Coorg & Ooty, South India', category: 'Hill Station', durationLabel: '3 Nights / 4 Days', nights: 3, pricePerPersonINR: 12900, discountBadge: '5% OFF', rating: 4.7, reviewsLabel: '1.2k+ reviews', image: '/images/circuit-kerala.jpg', inclusions: ['Private AC Cab', 'Estate Villa', 'Breakfast Included', 'Transfers'], highlights: ['3 Nights / 4 Days', 'Abbey Falls, Dubare Camp & Botanical Gardens', 'Tranquil Coffee Plantation Stay'] },
+        { id: 'coorg-ooty', title: 'Coorg & Ooty Mist Hills', destination: 'Coorg & Ooty, South India', category: 'Hill Station', durationLabel: '3 Nights / 4 Days', nights: 3, pricePerPersonINR: 12900, discountBadge: '5% OFF', rating: 4.7, reviewsLabel: '1.2k+ reviews', image: '/images/circuit-kerala.jpg', inclusions: ['Private AC Cab', 'Estate Villa', 'Breakfast Included', 'Transfers'], highlights: ['3 Nights / 4 Days', 'Abbey Falls, Dubare Camp & Botanical Gardens', 'Tranquil Coffee Plantation Stay'] }
+      ];
+      var internationalPackages = [
         { id: 'dubai-international', title: 'Dubai Skyline & Desert Retreat', destination: 'Dubai, UAE', category: 'International', durationLabel: '4 Nights / 5 Days', nights: 4, pricePerPersonINR: 34500, discountBadge: '12% OFF', rating: 4.9, reviewsLabel: '1.6k+ reviews', image: '/images/circuit-golden-triangle.jpg', inclusions: ['Flight Included', '4-Star Hotel', 'Breakfast & Safari', 'Airport Transfers'], highlights: ['4 Nights / 5 Days', 'Burj Khalifa 124th Floor & Dhow Cruise', 'Red Dunes Desert Safari with BBQ Dinner'] }
       ];
+      var activeIntlCountry = 'All';
+      var INTL_PWA_REGEX = /\b(nepal|kathmandu|pokhara|vietnam|hanoi|phu\s*quoc|ho\s*chi\s*minh|da\s*nang|singapore|sri\s*lanka|colombo|kandy|malaysia|kuala\s*lumpur|langkawi|thailand|bangkok|pattaya|phuket|krabi|dubai|uae|abu\s*dhabi|bali|indonesia|maldives|mauritius|bhutan|paro|thimphu|europe|switzerland|paris|london|italy|rome|japan|tokyo|south\s*korea|seoul|kazakhstan|almaty|azerbaijan|baku|tbilisi|oman|muscat|turkey|istanbul|egypt|cairo|australia|new\s*zealand|international|overseas|abroad)\b/i;
+      function isInternationalPkg(row) {
+        if (!row) return false;
+        var c = String(row.category || '').toLowerCase();
+        if (c.indexOf('international') !== -1) return true;
+        return INTL_PWA_REGEX.test(String(row.destination || '') + ' ' + String(row.title || ''));
+      }
 
       var selectedVacPkg = vacationPackages[0];
       var selectedPkgMode = 'vacation';
@@ -2698,8 +2761,8 @@
         selectedPkgMode = mode || 'vacation';
         var backBtn = document.getElementById('tmaVacDetBackBtn');
         if (backBtn) {
-          backBtn.setAttribute('data-tma-tab', selectedPkgMode === 'trek' ? 'trekkings' : 'vacation-escape');
-          backBtn.innerHTML = selectedPkgMode === 'trek' ? '&larr; Treks' : '&larr; Packages';
+          backBtn.setAttribute('data-tma-tab', selectedPkgMode === 'trek' ? 'trekkings' : (selectedPkgMode === 'international' ? 'international' : 'vacation-escape'));
+          backBtn.innerHTML = selectedPkgMode === 'trek' ? '&larr; Treks' : (selectedPkgMode === 'international' ? '&larr; International' : '&larr; Packages');
         }
         var bookBtn = document.getElementById('tmaVacBookPkgBtn');
         if (bookBtn) {
@@ -2763,6 +2826,11 @@
         openPackageDetail(found, 'vacation');
       }
 
+      function openInternationalDetail(pkgId) {
+        var found = internationalPackages.find(function (p) { return p.id === pkgId; }) || internationalPackages[0];
+        openPackageDetail(found, 'international');
+      }
+
       function openTrekDetail(trekId) {
         var found = trekPackages.find(function (t) { return t.id === trekId; }) || trekPackages[0];
         openPackageDetail(found, 'trek');
@@ -2817,7 +2885,8 @@
         var vacEl = document.getElementById('tmaVacationList');
         if (!vacEl) return;
         var q = (document.getElementById('tmaVacSearch')?.value || '').trim().toLowerCase();
-        var filtered = vacationPackages.filter(function (v) {
+        var domesticVacs = vacationPackages.filter(function (v) { return !isInternationalPkg(v); });
+        var filtered = domesticVacs.filter(function (v) {
           if (!matchesVacationCategory(v.category, activeVacCat)) return false;
           if (!q) return true;
           return (v.title + ' ' + v.destination + ' ' + v.category + ' ' + (v.overview || '')).toLowerCase().indexOf(q) !== -1;
@@ -2860,7 +2929,7 @@
 
         var homePreviewEl = document.getElementById('tmaHomeVacPreview');
         if (homePreviewEl) {
-          homePreviewEl.innerHTML = vacationPackages.slice(0, 2).map(function (v) {
+          homePreviewEl.innerHTML = domesticVacs.slice(0, 2).map(function (v) {
             return [
               '<article class="tma-place-card" data-home-vac-id="' + esc(v.id) + '" style="position:relative;">',
               '  <div style="position:relative;">',
@@ -2881,6 +2950,89 @@
           homePreviewEl.querySelectorAll('[data-home-vac-id]').forEach(function (card) {
             card.addEventListener('click', function () {
               openVacationDetail(card.getAttribute('data-home-vac-id'));
+            });
+          });
+        }
+      }
+
+      function renderInternationalCatalog() {
+        var intlEl = document.getElementById('tmaIntlList');
+        if (intlEl) {
+          var q = (document.getElementById('tmaIntlSearch')?.value || '').trim().toLowerCase();
+          var filtered = internationalPackages.filter(function (v) {
+            if (activeIntlCountry !== 'All') {
+              var hay = (String(v.destination || '') + ' ' + String(v.title || '')).toLowerCase();
+              var key = activeIntlCountry.toLowerCase();
+              if (key === 'thailand') {
+                if (!/thailand|bangkok|pattaya|phuket|krabi/.test(hay)) return false;
+              } else if (key === 'dubai') {
+                if (!/dubai|uae|abu dhabi/.test(hay)) return false;
+              } else if (key === 'bali') {
+                if (!/bali|indonesia/.test(hay)) return false;
+              } else if (hay.indexOf(key) === -1) {
+                return false;
+              }
+            }
+            if (!q) return true;
+            return (v.title + ' ' + v.destination + ' ' + v.category + ' ' + (v.overview || '')).toLowerCase().indexOf(q) !== -1;
+          });
+          if (!filtered.length) {
+            intlEl.innerHTML = '<div style="background:#fff;border-radius:14px;padding:24px;text-align:center;color:#6E727B;">No matching international packages found. Try clearing your search.</div>';
+          } else {
+            intlEl.innerHTML = filtered.map(function (v) {
+              var badgeHtml = v.discountBadge ? ('<span class="tma-vac-badge-off">' + esc(v.discountBadge) + '</span>') : '';
+              var origPrice = Number(v.baseRatePerPersonINR || 0);
+              var sellPrice = Number(v.pricePerPersonINR || 0);
+              var origHtml = origPrice > sellPrice ? ('<small style="font-size:11px;color:#6E727B;text-decoration:line-through;margin-right:4px;">&#8377;' + origPrice.toLocaleString('en-IN') + '</small>') : '';
+              return [
+                '<article class="tma-place-card" data-intl-pkg-id="' + esc(v.id) + '" style="position:relative;">',
+                '  <div style="position:relative;">',
+                '    <img class="tma-place-img" src="' + esc(v.image || '/images/circuit-golden-triangle.jpg') + '" alt="' + esc(v.title) + '" loading="lazy">',
+                badgeHtml,
+                '  </div>',
+                '  <div class="tma-place-body">',
+                '    <div class="tma-place-meta"><span class="tma-place-tag">International</span><span class="tma-place-dur">' + esc(v.durationLabel) + '</span></div>',
+                '    <div class="tma-place-title">' + esc(v.title) + '</div>',
+                '    <div class="tma-place-desc">' + esc(v.destination) + ' · &#9733; ' + esc(String(v.rating || '4.8')) + ' (' + esc(v.reviewsLabel || 'Verified') + ')</div>',
+                '    <div class="tma-place-foot">',
+                '      <div class="tma-place-price">' + origHtml + '&#8377;' + sellPrice.toLocaleString('en-IN') + '<span>/person</span></div>',
+                '      <button type="button" class="tma-pill-cta is-amber">Book / View &rarr;</button>',
+                '    </div>',
+                '  </div>',
+                '</article>'
+              ].join('');
+            }).join('');
+            intlEl.querySelectorAll('[data-intl-pkg-id]').forEach(function (card) {
+              card.addEventListener('click', function () {
+                openInternationalDetail(card.getAttribute('data-intl-pkg-id'));
+              });
+            });
+          }
+        }
+
+        var homeIntlEl = document.getElementById('tmaHomeIntlPreview');
+        if (homeIntlEl) {
+          homeIntlEl.innerHTML = internationalPackages.slice(0, 2).map(function (v) {
+            return [
+              '<article class="tma-place-card" data-home-intl-id="' + esc(v.id) + '" style="position:relative;">',
+              '  <div style="position:relative;">',
+              '    <img class="tma-place-img" src="' + esc(v.image || '/images/circuit-golden-triangle.jpg') + '" alt="' + esc(v.title) + '">',
+              '    <span class="tma-vac-badge-off">' + esc(v.discountBadge || 'INTL') + '</span>',
+              '  </div>',
+              '  <div class="tma-place-body">',
+              '    <div class="tma-place-title">' + esc(v.title) + '</div>',
+              '    <div class="tma-place-desc">' + esc(v.destination) + ' · &#9733; ' + esc(String(v.rating || '4.9')) + ' (' + esc(v.reviewsLabel || 'Verified') + ')</div>',
+              '    <div class="tma-place-foot">',
+              '      <div class="tma-place-price">&#8377;' + Number(v.pricePerPersonINR || 0).toLocaleString('en-IN') + '<span>/person</span></div>',
+              '      <span class="tma-pill-cta is-amber">View Package &rarr;</span>',
+              '    </div>',
+              '  </div>',
+              '</article>'
+            ].join('');
+          }).join('');
+          homeIntlEl.querySelectorAll('[data-home-intl-id]').forEach(function (card) {
+            card.addEventListener('click', function () {
+              openInternationalDetail(card.getAttribute('data-home-intl-id'));
             });
           });
         }
@@ -2960,7 +3112,31 @@
 
       // Wire Vacation Catalog controls
       renderVacationCatalog();
+      renderInternationalCatalog();
       renderTrekCatalog();
+      fetch('/api/international-packages')
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && Array.isArray(d.packages) && d.packages.length) {
+            internationalPackages = d.packages;
+            renderInternationalCatalog();
+          }
+        }).catch(function () {});
+
+      var intlSearchEl = document.getElementById('tmaIntlSearch');
+      if (intlSearchEl) intlSearchEl.addEventListener('input', renderInternationalCatalog);
+
+      var intlFilterRow = document.getElementById('tmaIntlFilters');
+      if (intlFilterRow) {
+        intlFilterRow.querySelectorAll('[data-intl-country]').forEach(function (chip) {
+          chip.addEventListener('click', function () {
+            intlFilterRow.querySelectorAll('[data-intl-country]').forEach(function (c) { c.classList.remove('is-active'); });
+            chip.classList.add('is-active');
+            activeIntlCountry = chip.getAttribute('data-intl-country') || 'All';
+            renderInternationalCatalog();
+          });
+        });
+      }
       fetch('/api/treks')
         .then(function (r) { return r && r.ok ? r.json() : null; })
         .then(function (d) {
@@ -3042,7 +3218,7 @@
           if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
 
           var bookingEndpoint = selectedPkgMode === 'trek' ? '/api/trek-bookings' : '/api/vacation-bookings';
-          if (window.TripMozyAnalytics) window.TripMozyAnalytics.track('booking_submitted', { pagePath: '/pwa/' + (selectedPkgMode === 'trek' ? 'trekkings' : 'vacation-booking') });
+          if (window.TripMozyAnalytics) window.TripMozyAnalytics.track('booking_submitted', { pagePath: '/pwa/' + (selectedPkgMode === 'trek' ? 'trekkings' : (selectedPkgMode === 'international' ? 'international' : 'vacation-booking')) });
           fetch(bookingEndpoint, {
             method: 'POST',
             headers: hdrs,
@@ -3069,7 +3245,7 @@
                 return;
               }
               var b = res.d.booking;
-              if (window.TripMozyAnalytics) window.TripMozyAnalytics.track('booking_confirmed', { pagePath: '/pwa/' + (selectedPkgMode === 'trek' ? 'trekkings' : 'vacation-confirmed') });
+              if (window.TripMozyAnalytics) window.TripMozyAnalytics.track('booking_confirmed', { pagePath: '/pwa/' + (selectedPkgMode === 'trek' ? 'trekkings' : (selectedPkgMode === 'international' ? 'international' : 'vacation-confirmed')) });
               var refEl = document.getElementById('tmaVacConfRef');
               if (refEl) refEl.textContent = b.bookingReference;
               var detEl = document.getElementById('tmaVacConfDetails');
@@ -3572,7 +3748,11 @@
       fetch('/api/tours?featuredOnly=1')
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
-          var list = (data && (data.tours || data.featuredTours)) || [];
+          var list = ((data && (data.tours || data.featuredTours)) || []).filter(function (t) {
+            var c = String(t.category || '').toLowerCase();
+            if (c.indexOf('international') !== -1) return false;
+            return !/\b(nepal|vietnam|hanoi|phu\s*quoc|singapore|sri\s*lanka|malaysia|thailand|bangkok|pattaya|phuket|krabi|dubai|uae|bali|indonesia|maldives|mauritius|bhutan)\b/i.test(String(t.destination || '') + ' ' + String(t.title || ''));
+          });
           if (!list.length) return;
           wrap.innerHTML = list.slice(0, 6).map(function (t) {
             var orig = Number(t.originalPriceINR || t.starting_price_inr || 0);
