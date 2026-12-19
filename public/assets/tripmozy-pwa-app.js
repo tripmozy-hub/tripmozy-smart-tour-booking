@@ -217,6 +217,10 @@
       '.tma-trip-status{font-size:11px;font-weight:700;color:#1B5E44;text-transform:capitalize;}',
       '.tma-offer-item{background:#FFFFFF;border-radius:14px;border:1px solid rgba(20,23,28,0.06);padding:10px;display:flex;gap:12px;align-items:center;margin-bottom:10px;box-shadow:0 4px 14px rgba(20,23,28,0.05);}',
       '.tma-offer-item img{width:92px;height:82px;border-radius:10px;object-fit:cover;flex-shrink:0;}',
+      '.tma-offer-title{font-size:15px;font-weight:700;color:#14171C;}',
+      '.tma-offer-caption{font-size:11.5px;color:#5A5F68;margin:2px 0 4px;}',
+      '.tma-offer-unit{font-size:11px;color:#6E727B;}',
+      '.tma-offer-empty{background:#fff;border-radius:14px;padding:24px;text-align:center;color:#6E727B;}',
       '.tma-offer-price{font-size:15px;font-weight:700;color:#1B5E44;}',
       '.tma-offer-strike{font-size:11.5px;color:#8E929B;text-decoration:line-through;margin-left:6px;}',
       '.tma-member-card{border-radius:14px;background:linear-gradient(135deg,#14171C 0%,#252932 100%);color:#F7F5F0;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;box-shadow:0 10px 24px rgba(20,23,28,0.14);}',
@@ -332,8 +336,11 @@
       'body.tm-dark-mode #tmPwaAppShell{background:transparent !important;}',
       'body.tm-dark-mode .tma-header{background:linear-gradient(180deg,rgba(10,20,40,0.72),rgba(8,16,34,0.52)) !important;border-bottom-color:rgba(255,255,255,0.14) !important;box-shadow:0 10px 28px rgba(0,0,0,0.34),inset 0 1px 0 rgba(255,255,255,0.12) !important;}',
       'body.tm-dark-mode .tma-quick-icon,body.tm-dark-mode .tma-service-card,body.tm-dark-mode .tma-dest-card,body.tm-dark-mode .tma-place-card,body.tm-dark-mode .tma-offer-item,body.tm-dark-mode .tma-trip-card,body.tm-dark-mode .tma-qa-tile,body.tm-dark-mode .tma-planner-card,body.tm-dark-mode .tma-icon-btn,body.tm-dark-mode .tma-vac-search,body.tm-dark-mode .tma-filter-chip,body.tm-dark-mode .tma-back-pill,body.tm-dark-mode .tma-vac-inc-item,body.tm-dark-mode .tma-cap-card{background:linear-gradient(145deg,rgba(19,35,64,0.72),rgba(11,22,44,0.52)) !important;border-color:rgba(255,255,255,0.16) !important;color:#F8FAFC !important;box-shadow:0 16px 32px -8px rgba(0,0,0,0.42),inset 0 1px 0 rgba(255,255,255,0.16) !important;}',
-      'body.tm-dark-mode .tma-place-title,body.tm-dark-mode .tma-place-price,body.tm-dark-mode .tma-dest-name,body.tm-dark-mode .tma-qa-tile{color:#F8FAFC !important;}',
-      'body.tm-dark-mode .tma-place-desc,body.tm-dark-mode .tma-place-dur,body.tm-dark-mode .tma-place-price span{color:#CBD5E1 !important;}',
+      'body.tm-dark-mode .tma-place-title,body.tm-dark-mode .tma-place-price,body.tm-dark-mode .tma-dest-name,body.tm-dark-mode .tma-qa-tile,body.tm-dark-mode .tma-offer-title{color:#F8FAFC !important;}',
+      'body.tm-dark-mode .tma-place-desc,body.tm-dark-mode .tma-place-dur,body.tm-dark-mode .tma-place-price span,body.tm-dark-mode .tma-offer-caption,body.tm-dark-mode .tma-offer-unit,body.tm-dark-mode .tma-offer-strike{color:#CBD5E1 !important;}',
+      'body.tm-dark-mode .tma-offer-price{color:#34D399 !important;}',
+      'body.tm-dark-mode .tma-offer-item .tma-service-link{color:#FBBF24 !important;}',
+      'body.tm-dark-mode .tma-offer-empty{background:rgba(15,29,54,0.82) !important;color:#CBD5E1 !important;}',
       'body.tm-dark-mode #tmaBottomNav{background:linear-gradient(155deg,rgba(14,26,50,0.78),rgba(9,18,36,0.58)) !important;border-color:rgba(255,255,255,0.18) !important;box-shadow:0 18px 40px rgba(0,0,0,0.48),inset 0 1px 0 rgba(255,255,255,0.18) !important;}',
       'body.tm-dark-mode .tma-nav-btn.is-active{background:rgba(255,121,0,0.18) !important;color:#FF9A3C !important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.16) !important;}',
       'body.tm-dark-mode .tma-service-card::after,body.tm-dark-mode .tma-dest-card::after,body.tm-dark-mode .tma-place-card::after,body.tm-dark-mode .tma-offer-item::after,body.tm-dark-mode .tma-trip-card::after,body.tm-dark-mode .tma-qa-tile::after,body.tm-dark-mode .tma-planner-card::after{background:radial-gradient(circle 200px at var(--mx,50%) var(--my,18%),rgba(255,255,255,0.18) 0%,transparent 70%) !important;}',
@@ -3639,7 +3646,7 @@
       ];
       function renderOffersList(items) {
         if (!items || !items.length) {
-          listEl.innerHTML = '<div style="background:#fff;border-radius:14px;padding:24px;text-align:center;color:#6E727B;">No active offers at the moment. Check back soon!</div>';
+          listEl.innerHTML = '<div class="tma-offer-empty">No active offers at the moment. Check back soon!</div>';
           return;
         }
         listEl.innerHTML = items.map(function (o) {
@@ -3652,9 +3659,9 @@
             '  <img src="' + esc(o.imageUrl || '/images/circuit-rajasthan.jpg') + '" alt="' + esc(o.title) + '">',
             '  <div style="flex:1;min-width:0;">',
             (o.badge ? '    <span class="tma-badge-off">' + esc(o.badge) + '</span>' : ''),
-            '    <div style="font-size:15px;font-weight:700;color:#14171C;">' + esc(o.title) + '</div>',
-            (o.caption ? '    <div style="font-size:11.5px;color:#5A5F68;margin:2px 0 4px;">' + esc(o.caption) + '</div>' : ''),
-            '    <div><span class="tma-offer-price">&#8377;' + Number(o.offerPriceINR || 0).toLocaleString('en-IN') + '</span> <span style="font-size:11px;color:#6E727B;">/ person</span>' + origHtml + '</div>',
+            '    <div class="tma-offer-title">' + esc(o.title) + '</div>',
+            (o.caption ? '    <div class="tma-offer-caption">' + esc(o.caption) + '</div>' : ''),
+            '    <div><span class="tma-offer-price">&#8377;' + Number(o.offerPriceINR || 0).toLocaleString('en-IN') + '</span> <span class="tma-offer-unit">/ person</span>' + origHtml + '</div>',
             '    <a class="tma-service-link" href="' + esc(href) + '">Book Now &rarr;</a>',
             '  </div>',
             '</div>'
