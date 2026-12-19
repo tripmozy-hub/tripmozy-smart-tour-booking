@@ -1797,8 +1797,9 @@
       </div>
       <form id="editOfferForm" onsubmit="submitEditOffer(event)">
         <input type="hidden" id="editOfferId">
-        <div style="margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
-          <img id="editOfferPreviewImg" src="/images/circuit-rajasthan.jpg" alt="Offer Preview" style="width:100%;height:140px;object-fit:cover;display:block;">
+        <div style="position:relative;margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
+          <img id="editOfferPreviewImg" src="/images/circuit-rajasthan.jpg" alt="Offer Preview" onerror="this.onerror=null;this.src='/images/circuit-rajasthan.jpg';" style="width:100%;height:140px;object-fit:cover;display:block;">
+          <button type="button" onclick="document.getElementById('editOfferPhotoFile').click()" style="position:absolute;right:10px;bottom:10px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.6);background:rgba(6,29,85,0.88);color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.28);">&#128247; Edit Image</button>
         </div>
         <div class="form-row-lux">
           <div class="form-group-lux">
@@ -1861,8 +1862,9 @@
       </div>
       <form id="editPopupForm" onsubmit="submitEditPopup(event)">
         <input type="hidden" id="editPopId">
-        <div style="margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
-          <img id="editPopPreviewImg" src="/images/hero-jaipur-palace.jpg" alt="Popup Preview" style="width:100%;height:140px;object-fit:cover;display:block;">
+        <div style="position:relative;margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
+          <img id="editPopPreviewImg" src="/images/hero-jaipur-palace.jpg" alt="Popup Preview" onerror="this.onerror=null;this.src='/images/hero-jaipur-palace.jpg';" style="width:100%;height:140px;object-fit:cover;display:block;">
+          <button type="button" onclick="document.getElementById('editPopPhotoFile').click()" style="position:absolute;right:10px;bottom:10px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.6);background:rgba(6,29,85,0.88);color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.28);">&#128247; Edit Image</button>
         </div>
         <div class="form-row-lux">
           <div class="form-group-lux">
@@ -1918,8 +1920,9 @@
       </div>
       <form id="editTrekForm" onsubmit="submitEditTrek(event)">
         <input type="hidden" id="editTrekId">
-        <div style="margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
-          <img id="editTrekPreviewImg" src="/images/hero-himalaya.jpg" alt="Trek Preview" style="width:100%;height:150px;object-fit:cover;display:block;">
+        <div style="position:relative;margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
+          <img id="editTrekPreviewImg" src="/images/hero-himalaya.jpg" alt="Trek Preview" onerror="this.onerror=null;this.src='/images/hero-himalaya.jpg';" style="width:100%;height:150px;object-fit:cover;display:block;">
+          <button type="button" onclick="document.getElementById('editTrekPhotoFile').click()" style="position:absolute;right:10px;bottom:10px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.6);background:rgba(6,29,85,0.88);color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.28);">&#128247; Edit Image</button>
         </div>
         <div class="form-row-lux">
           <div class="form-group-lux">
@@ -2017,8 +2020,9 @@
       </div>
       <form id="editVacForm" onsubmit="submitEditVacPkg(event)">
         <input type="hidden" id="editVacId">
-        <div style="margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
-          <img id="editVacPreviewImg" src="/images/circuit-goa.jpg" alt="Vacation Preview" style="width:100%;height:150px;object-fit:cover;display:block;">
+        <div style="position:relative;margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
+          <img id="editVacPreviewImg" src="/images/circuit-goa.jpg" alt="Vacation Preview" onerror="this.onerror=null;this.src='/images/circuit-goa.jpg';" style="width:100%;height:150px;object-fit:cover;display:block;">
+          <button type="button" onclick="document.getElementById('editVacPhotoFile').click()" style="position:absolute;right:10px;bottom:10px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.6);background:rgba(6,29,85,0.88);color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.28);">&#128247; Edit Image</button>
         </div>
         <div class="form-row-lux">
           <div class="form-group-lux">
@@ -2104,6 +2108,37 @@
     </div>
   </div>
 
+  <!-- MODAL: QUICK EDIT IMAGE (WORKS FOR EVERY CARD) -->
+  <div class="modal-overlay-lux" id="quickEditImageModal">
+    <div class="modal-card-lux" style="max-width:480px;">
+      <div class="modal-header-lux">
+        <div class="modal-title-lux">Edit Card Image</div>
+        <button type="button" class="modal-close-lux" onclick="closeModal('quickEditImageModal')">&times;</button>
+      </div>
+      <form id="quickEditImageForm" onsubmit="submitQuickEditImage(event)">
+        <input type="hidden" id="qimgSourceKind">
+        <input type="hidden" id="qimgItemId">
+        <div id="qimgItemTitle" style="font-size:13.5px;font-weight:700;color:#0F172A;margin-bottom:10px;"></div>
+        <div style="position:relative;margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
+          <img id="qimgPreview" src="/images/circuit-rajasthan.jpg" alt="Image Preview" onerror="this.onerror=null;this.src='/images/circuit-rajasthan.jpg';" style="width:100%;height:190px;object-fit:cover;display:block;">
+          <button type="button" onclick="document.getElementById('qimgFile').click()" style="position:absolute;right:10px;bottom:10px;padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.65);background:rgba(6,29,85,0.9);color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);">&#128247; Choose Photo</button>
+        </div>
+        <div class="form-group-lux">
+          <label class="form-label-lux">Upload Image File (JPG, PNG, WebP)</label>
+          <input type="file" id="qimgFile" accept="image/jpeg,image/jpg,image/png,image/webp,image/*" class="form-input-lux" onchange="readAdminImageFile(this, 'qimgUrlInput', 'qimgPreview')">
+        </div>
+        <div class="form-group-lux">
+          <label class="form-label-lux">Or Paste Image URL</label>
+          <input type="text" id="qimgUrlInput" class="form-input-lux" placeholder="https://... or /images/..." oninput="const img=document.getElementById('qimgPreview'); if(img && this.value.trim()) img.src=this.value.trim();">
+        </div>
+        <div class="modal-footer-lux">
+          <button type="button" class="btn-header-luxury" onclick="closeModal('quickEditImageModal')">Cancel</button>
+          <button type="submit" class="btn-action-gold" id="btnSaveQuickImage">Save Image</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL: EDIT EXISTING TOUR PACKAGE -->
   <div class="modal-overlay-lux" id="editTourModal">
     <div class="modal-card-lux" style="max-width:620px;">
@@ -2113,8 +2148,9 @@
       </div>
       <form id="editTourForm" onsubmit="submitEditTour(event)">
         <input type="hidden" id="editTourId">
-        <div style="margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
-          <img id="editTourPreviewImg" src="/images/circuit-rajasthan.jpg" alt="Tour Preview" style="width:100%;height:150px;object-fit:cover;display:block;">
+        <div style="position:relative;margin-bottom:12px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0;background:#F1F5F9;">
+          <img id="editTourPreviewImg" src="/images/circuit-rajasthan.jpg" alt="Tour Preview" onerror="this.onerror=null;this.src='/images/circuit-rajasthan.jpg';" style="width:100%;height:150px;object-fit:cover;display:block;">
+          <button type="button" onclick="document.getElementById('editTourPhotoFile').click()" style="position:absolute;right:10px;bottom:10px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.6);background:rgba(6,29,85,0.88);color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.28);">&#128247; Edit Image</button>
         </div>
         <div class="form-row-lux">
           <div class="form-group-lux">
@@ -3059,9 +3095,10 @@
         return `
           <div class="feat-card-luxury">
             <div class="feat-hero-wrap">
-              <img src="${safeUrl(f.image_url, '/images/hero-jaipur-palace.jpg')}" class="feat-hero-img" alt="${esc(f.title)}" onerror="this.src='/images/hero-jaipur-palace.jpg'">
+              <img src="${safeUrl(f.image_url, '/images/hero-jaipur-palace.jpg')}" class="feat-hero-img" alt="${esc(f.title)}" onerror="this.onerror=null;this.src='/images/hero-jaipur-palace.jpg'">
               ${f.badge ? `<div class="feat-badge-top">${esc(f.badge)}</div>` : ''}
               <div class="feat-duration-pill">${esc(f.duration || '6 Days / 5 Nights')}</div>
+              ${renderEditImageOverlayBtn('tour', f.id)}
             </div>
             <div class="feat-body-luxury">
               <div>
@@ -3086,7 +3123,6 @@
                     Remove
                   </button>
                 </div>
-                </button>
               </div>
             </div>
           </div>
@@ -4380,7 +4416,9 @@
     document.getElementById('editTourEnd').value = tour.endDate || tour.end_date || '';
     const imgUrl = tour.image_url || '/images/circuit-rajasthan.jpg';
     document.getElementById('editTourPhotoUrl').value = imgUrl;
-    document.getElementById('editTourPreviewImg').src = safeUrl(imgUrl, '/images/circuit-rajasthan.jpg');
+    const tourPrev = document.getElementById('editTourPreviewImg');
+    tourPrev.onerror = () => { tourPrev.onerror = null; tourPrev.src = '/images/circuit-rajasthan.jpg'; };
+    tourPrev.src = safeUrl(imgUrl, '/images/circuit-rajasthan.jpg');
     document.getElementById('editTourBadge').value = tour.badge || '';
     document.getElementById('editTourOverview').value = tour.description || tour.overview || '';
     const hl = Array.isArray(tour.highlights) ? tour.highlights : [];
@@ -4483,7 +4521,68 @@
     const eid = encodeURIComponent(id);
     if (sourceKind === 'vacation') return `/api/admin/vacation-packages/${eid}`;
     if (sourceKind === 'trek') return `/api/admin/treks/${eid}`;
+    if (sourceKind === 'offer') return `/api/admin/offers/${eid}`;
+    if (sourceKind === 'popup') return `/api/admin/app-popups/${eid}`;
     return `/api/admin/tours/${eid}`;
+  }
+
+  function renderEditImageOverlayBtn(sourceKind, id) {
+    const safeKind = esc(sourceKind);
+    const safeId = esc(id);
+    return `<button type="button" onclick="event.stopPropagation();openQuickEditImageModal('${safeKind}','${safeId}')" title="Update card image" style="position:absolute;right:8px;bottom:8px;padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.65);background:rgba(6,29,85,0.88);color:#FFFFFF;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,0.28);z-index:3;">&#128247; Edit Image</button>`;
+  }
+
+  function findAdminCatalogItem(sourceKind, id) {
+    if (sourceKind === 'vacation') return (adminVacPackagesData || []).find(x => x.id === id);
+    if (sourceKind === 'trek') return (adminTreksData || []).find(x => x.id === id);
+    if (sourceKind === 'offer') return (adminOffersData || []).find(x => x.id === id);
+    if (sourceKind === 'popup') return (adminPopupsData || []).find(x => x.id === id);
+    if (sourceKind === 'tour_trek') return (adminTreksData || []).find(x => x.id === id) || (adminToursData || []).find(x => x.id === id);
+    return (adminToursData || []).find(x => x.id === id) || (featuredData || []).find(x => x.id === id);
+  }
+
+  function openQuickEditImageModal(sourceKind, id) {
+    const item = findAdminCatalogItem(sourceKind, id);
+    if (!item) { alert('Item not found'); return; }
+    const fallback = (sourceKind === 'trek' || sourceKind === 'tour_trek')
+      ? '/images/hero-himalaya.jpg'
+      : (sourceKind === 'vacation' ? '/images/circuit-goa.jpg' : (sourceKind === 'popup' ? '/images/hero-jaipur-palace.jpg' : '/images/circuit-rajasthan.jpg'));
+    const curImg = item.image_url || item.imageUrl || item.image || fallback;
+    document.getElementById('qimgSourceKind').value = sourceKind;
+    document.getElementById('qimgItemId').value = id;
+    document.getElementById('qimgItemTitle').textContent = item.title || item.destination || id;
+    document.getElementById('qimgUrlInput').value = curImg;
+    const prev = document.getElementById('qimgPreview');
+    prev.onerror = () => { prev.onerror = null; prev.src = fallback; };
+    prev.src = safeUrl(curImg, fallback);
+    const fEl = document.getElementById('qimgFile');
+    if (fEl) fEl.value = '';
+    document.getElementById('quickEditImageModal').classList.add('active');
+  }
+
+  async function submitQuickEditImage(e) {
+    e.preventDefault();
+    const sourceKind = document.getElementById('qimgSourceKind').value;
+    const id = document.getElementById('qimgItemId').value;
+    const imageUrl = document.getElementById('qimgUrlInput').value.trim();
+    if (!imageUrl) { alert('Please upload a photo or paste a valid image URL.'); return; }
+    const btn = document.getElementById('btnSaveQuickImage');
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      const res = await fetch(getAdminCatalogEndpoint(sourceKind, id), {
+        method: 'PUT',
+        headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ imageUrl })
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { alert(d.error || 'Could not update image'); return; }
+      closeModal('quickEditImageModal');
+      await loadAllAdminData();
+    } catch (err) {
+      alert('Error: ' + err.message);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Save Image';
+    }
   }
 
   function renderCatalogCardActions({ id, title, sourceKind, isFeatured, isActive }) {
@@ -4557,7 +4656,10 @@
       const isFeat = Boolean(t.isFeatured || t.is_featured === 1);
       return `
       <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid ${isAct ? '#E2E8F0' : '#FCA5A5'};opacity:${isAct ? '1' : '0.78'};border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
-        ${t.image ? `<img src="${safeUrl(t.image, '/images/hero-himalaya.jpg')}" alt="${esc(t.title)}" style="width:100%;height:150px;object-fit:cover;">` : ''}
+        <div style="position:relative;width:100%;height:150px;background:#F1F5F9;">
+          <img src="${safeUrl(t.image, '/images/hero-himalaya.jpg')}" alt="${esc(t.title)}" onerror="this.onerror=null;this.src='/images/hero-himalaya.jpg';" style="width:100%;height:150px;object-fit:cover;display:block;">
+          ${renderEditImageOverlayBtn(isTourTrek ? 'tour_trek' : 'trek', t.id)}
+        </div>
         <div style="padding:14px;flex:1;display:flex;flex-direction:column;">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;gap:6px;flex-wrap:wrap;">
             <span style="color:#2563EB;font-weight:700;">${esc(t.difficulty || 'Moderate')}${t.altitudeFt ? ' · ' + esc(t.altitudeFt) : ''} · ${esc(t.durationLabel || '')}</span>
@@ -4625,7 +4727,9 @@
     document.getElementById('editTrekEnd').value = trek.endDate || '';
     const imgUrl = trek.image || '/images/hero-himalaya.jpg';
     document.getElementById('editTrekPhotoUrl').value = imgUrl;
-    document.getElementById('editTrekPreviewImg').src = safeUrl(imgUrl, '/images/hero-himalaya.jpg');
+    const trekPrev = document.getElementById('editTrekPreviewImg');
+    trekPrev.onerror = () => { trekPrev.onerror = null; trekPrev.src = '/images/hero-himalaya.jpg'; };
+    trekPrev.src = safeUrl(imgUrl, '/images/hero-himalaya.jpg');
     document.getElementById('editTrekOverview').value = trek.overview || '';
     document.getElementById('editTrekHighlights').value = Array.isArray(trek.highlights) ? trek.highlights.join(', ') : '';
     document.getElementById('editTrekInclusions').value = Array.isArray(trek.inclusions) ? trek.inclusions.join(', ') : '';
@@ -4684,7 +4788,10 @@
     }
     el.innerHTML = adminOffersData.map(o => `
       <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
-        ${o.imageUrl ? `<img src="${safeUrl(o.imageUrl)}" alt="${esc(o.title)}" style="width:100%;height:140px;object-fit:cover;">` : ''}
+        <div style="position:relative;width:100%;height:140px;background:#F1F5F9;">
+          <img src="${safeUrl(o.imageUrl, '/images/circuit-rajasthan.jpg')}" alt="${esc(o.title)}" onerror="this.onerror=null;this.src='/images/circuit-rajasthan.jpg';" style="width:100%;height:140px;object-fit:cover;display:block;">
+          ${renderEditImageOverlayBtn('offer', o.id)}
+        </div>
         <div style="padding:14px;flex:1;display:flex;flex-direction:column;">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#2563EB;font-weight:700;">
             <span>${esc(o.destination)}</span>
@@ -4737,7 +4844,9 @@
     document.getElementById('editOfferCtaHref').value = o.ctaHref || '';
     const imgUrl = o.imageUrl || '/images/circuit-rajasthan.jpg';
     document.getElementById('editOfferPhotoUrl').value = imgUrl;
-    document.getElementById('editOfferPreviewImg').src = safeUrl(imgUrl, '/images/circuit-rajasthan.jpg');
+    const offerPrev = document.getElementById('editOfferPreviewImg');
+    offerPrev.onerror = () => { offerPrev.onerror = null; offerPrev.src = '/images/circuit-rajasthan.jpg'; };
+    offerPrev.src = safeUrl(imgUrl, '/images/circuit-rajasthan.jpg');
     document.getElementById('editOfferCaption').value = o.caption || '';
     const fEl = document.getElementById('editOfferPhotoFile');
     if (fEl) fEl.value = '';
@@ -4787,7 +4896,10 @@
     }
     el.innerHTML = adminPopupsData.map(p => `
       <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid ${p.isActive ? 'rgba(52,211,153,0.45)' : 'rgba(255,255,255,0.1)'};border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
-        ${p.imageUrl ? `<img src="${safeUrl(p.imageUrl)}" alt="${esc(p.title)}" style="width:100%;height:140px;object-fit:cover;">` : ''}
+        <div style="position:relative;width:100%;height:140px;background:#F1F5F9;">
+          <img src="${safeUrl(p.imageUrl, '/images/hero-jaipur-palace.jpg')}" alt="${esc(p.title)}" onerror="this.onerror=null;this.src='/images/hero-jaipur-palace.jpg';" style="width:100%;height:140px;object-fit:cover;display:block;">
+          ${renderEditImageOverlayBtn('popup', p.id)}
+        </div>
         <div style="padding:14px;flex:1;display:flex;flex-direction:column;">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;">
             <span style="color:${p.isActive ? '#34d399' : '#9ca3af'};">${p.isActive ? '● LIVE ON APP OPEN' : '○ PAUSED'}</span>
@@ -4836,7 +4948,9 @@
     document.getElementById('editPopCtaHref').value = p.ctaHref || '/smart-tour-booking?pwa=1';
     const imgUrl = p.imageUrl || '/images/hero-jaipur-palace.jpg';
     document.getElementById('editPopPhotoUrl').value = imgUrl;
-    document.getElementById('editPopPreviewImg').src = safeUrl(imgUrl, '/images/hero-jaipur-palace.jpg');
+    const popPrev = document.getElementById('editPopPreviewImg');
+    popPrev.onerror = () => { popPrev.onerror = null; popPrev.src = '/images/hero-jaipur-palace.jpg'; };
+    popPrev.src = safeUrl(imgUrl, '/images/hero-jaipur-palace.jpg');
     document.getElementById('editPopSubtitle').value = p.subtitle || '';
     document.getElementById('editPopActive').checked = Boolean(p.isActive);
     const fEl = document.getElementById('editPopPhotoFile');
@@ -5544,7 +5658,10 @@
 
     el.innerHTML = list.map(item => `
       <div style="background:#FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.05);border:1px solid ${item.isActive ? '#E2E8F0' : '#FCA5A5'};opacity:${item.isActive ? '1' : '0.78'};border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
-        <img src="${safeUrl(item.image, '/images/circuit-goa.jpg')}" alt="${esc(item.title)}" style="width:100%;height:140px;object-fit:cover;">
+        <div style="position:relative;width:100%;height:140px;background:#F1F5F9;">
+          <img src="${safeUrl(item.image, '/images/circuit-goa.jpg')}" alt="${esc(item.title)}" onerror="this.onerror=null;this.src='/images/circuit-goa.jpg';" style="width:100%;height:140px;object-fit:cover;display:block;">
+          ${renderEditImageOverlayBtn(item._source, item.id)}
+        </div>
         <div style="padding:14px;flex:1;display:flex;flex-direction:column;">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;gap:6px;flex-wrap:wrap;">
             <span style="color:#2563EB;font-weight:700;">${esc(item.category)} · ${esc(item.durationLabel)}</span>
@@ -5608,7 +5725,9 @@
     document.getElementById('editVacEnd').value = pkg.endDate || '';
     const imgUrl = pkg.image || '/images/circuit-goa.jpg';
     document.getElementById('editVacPhotoUrl').value = imgUrl;
-    document.getElementById('editVacPreviewImg').src = safeUrl(imgUrl, '/images/circuit-goa.jpg');
+    const vacPrev = document.getElementById('editVacPreviewImg');
+    vacPrev.onerror = () => { vacPrev.onerror = null; vacPrev.src = '/images/circuit-goa.jpg'; };
+    vacPrev.src = safeUrl(imgUrl, '/images/circuit-goa.jpg');
     document.getElementById('editVacOverview').value = pkg.overview || '';
     document.getElementById('editVacInclusions').value = (Array.isArray(pkg.inclusions) ? pkg.inclusions : []).join(', ');
     document.getElementById('editVacHighlights').value = (Array.isArray(pkg.highlights) ? pkg.highlights : []).join(', ');
