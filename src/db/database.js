@@ -13,7 +13,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const { DDL_STATEMENTS } = require('./schema');
 const { getAdminBootstrapPassword, getAdminBootstrapPasswordHash, hashPasswordScrypt } = require('../security/secrets');
-const { CANONICAL_TOUR_PACKAGES } = require('../tours/tour-catalog-data');
+const { CANONICAL_TOUR_PACKAGES, PACKAGE_COVER_MAP } = require('../tours/tour-catalog-data');
 
 class TripMozyDatabase {
   constructor(dbPath = ':memory:') {
@@ -731,6 +731,30 @@ class TripMozyDatabase {
           );
         }
         this.db.prepare("INSERT OR REPLACE INTO system_settings (key, value, description) VALUES ('tour_catalog_67_seeded_v1', '1', 'Canonical 67 tour packages seeded idempotently')").run();
+      }
+
+      // Idempotent upgrade: assign unique card-name cover photos to placeholder/recycled rows (preserves custom uploads)
+      const coversApplied = this.db.prepare("SELECT value FROM system_settings WHERE key = 'package_covers_named_v1'").get();
+      if (!coversApplied) {
+        const isGenericCover = (url) => {
+          const s = String(url || '').trim();
+          if (!s) return true;
+          if (/^data:image\//i.test(s) || s.startsWith('/images/covers/')) return false;
+          return /images\.unsplash\.com|^\/images\/(circuit-|hero-)/i.test(s);
+        };
+        for (const table of ['featured_tour_cards', 'vacation_packages', 'trek_packages']) {
+          try {
+            const rows = this.db.prepare(`SELECT id, image_url FROM ${table}`).all();
+            const upd = this.db.prepare(`UPDATE ${table} SET image_url = ? WHERE id = ?`);
+            for (const row of rows) {
+              const target = PACKAGE_COVER_MAP[row.id];
+              if (target && isGenericCover(row.image_url)) {
+                upd.run(target, row.id);
+              }
+            }
+          } catch (_) {}
+        }
+        this.db.prepare("INSERT OR REPLACE INTO system_settings (key, value, description) VALUES ('package_covers_named_v1', '1', 'Card-specific destination cover photos applied idempotently')").run();
       }
 
       const defaults = [

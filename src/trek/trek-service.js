@@ -6,7 +6,7 @@
 
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
-const { calculateDiscountPercent, resolvePackageImage, isTrekPackageRow } = require('../tours/tour-catalog-data');
+const { calculateDiscountPercent, resolvePackageImage, isTrekPackageRow, PACKAGE_COVER_MAP } = require('../tours/tour-catalog-data');
 
 const DEFAULT_TREKS = Object.freeze([
   {
@@ -150,7 +150,7 @@ class TrekService {
           t.discountBadge,
           t.rating,
           t.reviewsLabel,
-          t.image,
+          PACKAGE_COVER_MAP[t.id] || t.image,
           t.overview,
           JSON.stringify(t.inclusions || []),
           JSON.stringify(t.highlights || []),
@@ -255,7 +255,9 @@ class TrekService {
       reviewsLabel: 'Verified Trek',
       startDate: row.start_date || '',
       endDate: row.end_date || '',
-      image: resolvePackageImage(row.image_url, row.destination, row.title),
+      image: (row.image_url && String(row.image_url).trim())
+        ? String(row.image_url).trim()
+        : resolvePackageImage(row.destination, row.title, row.id),
       overview,
       inclusions: Array.isArray(inclusions) ? inclusions : [],
       highlights: Array.isArray(highlights) ? highlights : [],

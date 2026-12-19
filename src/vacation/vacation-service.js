@@ -6,7 +6,7 @@
 
 const crypto = require('node:crypto');
 const { AccessControlError } = require('../auth/roles');
-const { calculateDiscountPercent, resolvePackageImage, isTrekPackageRow, isInternationalPackageRow } = require('../tours/tour-catalog-data');
+const { calculateDiscountPercent, resolvePackageImage, isTrekPackageRow, isInternationalPackageRow, PACKAGE_COVER_MAP } = require('../tours/tour-catalog-data');
 
 const VACATION_PACKAGES = Object.freeze([
   {
@@ -210,7 +210,7 @@ class VacationService {
           p.discountBadge,
           p.rating,
           p.reviewsLabel,
-          p.image,
+          PACKAGE_COVER_MAP[p.id] || p.image,
           `${p.title} across ${p.destination}`,
           JSON.stringify(p.inclusions || []),
           JSON.stringify(p.highlights || []),
@@ -306,7 +306,9 @@ class VacationService {
       reviewsLabel: 'Verified Package',
       startDate: row.start_date || '',
       endDate: row.end_date || '',
-      image: resolvePackageImage(row.image_url, row.destination, row.title),
+      image: (row.image_url && String(row.image_url).trim())
+        ? String(row.image_url).trim()
+        : resolvePackageImage(row.destination, row.title, row.id),
       overview: row.overview || '',
       inclusions: Array.isArray(inclusions) ? inclusions : [],
       highlights: Array.isArray(highlights) ? highlights : [],

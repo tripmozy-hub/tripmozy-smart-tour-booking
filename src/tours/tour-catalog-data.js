@@ -3,6 +3,8 @@
 // Source of truth for idempotent seeding & verified package normalization
 // ============================================================================
 
+const PACKAGE_COVER_MAP = Object.freeze(require('./package-cover-map.json'));
+
 const RAW_TOUR_PACKAGES = Object.freeze([
   {
     id: 1,
@@ -674,7 +676,10 @@ function extractVerifiedFacilities(description) {
   return found;
 }
 
-function resolvePackageImage(location, title) {
+function resolvePackageImage(location, title, id = '') {
+  if (id && PACKAGE_COVER_MAP[id]) {
+    return PACKAGE_COVER_MAP[id];
+  }
   const hay = `${location || ''} ${title || ''}`.toLowerCase();
   if (hay.includes('kashmir') || hay.includes('leh') || hay.includes('ladakh') || hay.includes('vaishno') || hay.includes('pahalgam')) {
     return '/images/circuit-kashmir.jpg';
@@ -716,7 +721,7 @@ function toCanonicalTourPackage(raw) {
   const itinerary = extractVerifiedItinerary(description);
   const verifiedFacilities = extractVerifiedFacilities(description);
   const category = inferCategory(raw.location, raw.title);
-  const imageUrl = resolvePackageImage(raw.location, raw.title);
+  const imageUrl = resolvePackageImage(raw.location, raw.title, stableId);
 
   return {
     id: stableId,
@@ -763,6 +768,7 @@ const CANONICAL_TOUR_PACKAGES = Object.freeze(RAW_TOUR_PACKAGES.map(toCanonicalT
 module.exports = {
   RAW_TOUR_PACKAGES,
   CANONICAL_TOUR_PACKAGES,
+  PACKAGE_COVER_MAP,
   parseDurationDays,
   calculateDiscountPercent,
   extractVerifiedItinerary,
