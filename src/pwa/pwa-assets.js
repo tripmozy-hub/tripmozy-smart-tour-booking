@@ -197,7 +197,15 @@ const PRECACHE_ASSETS = [
   '/assets/tripmozy-pwa.js',
   '/assets/tripmozy-pwa-app.js',
   '/assets/pwa-welcome.gif',
-  '/assets/tripmozy-tour-guide.js'
+  '/assets/tripmozy-tour-guide.js',
+  '/images/hero-himalaya.jpg',
+  '/images/hero-jaipur-palace.jpg',
+  '/images/service-cab.jpg',
+  '/images/circuit-goa.jpg',
+  '/images/circuit-rajasthan.jpg',
+  '/images/covers/kedarnath-temple.jpg',
+  '/images/covers/darjeeling-hills.jpg',
+  '/images/covers/kashmir-alpine.jpg'
 ];
 
 const INLINE_OFFLINE_HTML = \`<!DOCTYPE html>
@@ -265,6 +273,23 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
     );
+  } else if (event.data && event.data.type === 'PREFETCH_URLS' && Array.isArray(event.data.urls)) {
+    event.waitUntil(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        await Promise.allSettled(
+          event.data.urls.slice(0, 8).map(async (u) => {
+            try {
+              const existing = await cache.match(u);
+              if (existing) return;
+              const res = await fetch(u, { credentials: 'same-origin' });
+              if (res && res.ok && !res.redirected && res.type === 'basic') {
+                await cache.put(u, res.clone());
+              }
+            } catch (_) {}
+          })
+        );
+      })
+    );
   }
 });
 
@@ -316,18 +341,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shared client scripts & manifest: Always revalidate network-first with cache fallback
+  // Shared client scripts & manifest: Stale-while-revalidate for instant APK-like launch + background freshness
   if (url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest') {
     event.respondWith(
-      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
-        .then((res) => {
-          if (res && res.ok && !res.redirected && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req, { ignoreSearch: true }))
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(req);
+        const networkFetch = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
+          .then((res) => {
+            if (res && res.ok && !res.redirected && res.type === 'basic') {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => null);
+        if (cached) {
+          return cached;
+        }
+        const netRes = await networkFetch;
+        return netRes || (await cache.match(req, { ignoreSearch: true })) || Response.error();
+      })
     );
     return;
   }

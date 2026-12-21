@@ -344,6 +344,10 @@
       'body.tm-dark-mode #tmaBottomNav{background:linear-gradient(155deg,rgba(14,26,50,0.78),rgba(9,18,36,0.58)) !important;border-color:rgba(255,255,255,0.18) !important;box-shadow:0 18px 40px rgba(0,0,0,0.48),inset 0 1px 0 rgba(255,255,255,0.18) !important;}',
       'body.tm-dark-mode .tma-nav-btn.is-active{background:rgba(255,121,0,0.18) !important;color:#FF9A3C !important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.16) !important;}',
       'body.tm-dark-mode .tma-service-card::after,body.tm-dark-mode .tma-dest-card::after,body.tm-dark-mode .tma-place-card::after,body.tm-dark-mode .tma-offer-item::after,body.tm-dark-mode .tma-trip-card::after,body.tm-dark-mode .tma-qa-tile::after,body.tm-dark-mode .tma-planner-card::after{background:radial-gradient(circle 200px at var(--mx,50%) var(--my,18%),rgba(255,255,255,0.18) 0%,transparent 70%) !important;}',
+      // Pure Native APK Touch, Overscroll & Tap-Press Polish
+      'html,body.tm-pwa-app-active{overscroll-behavior-y:contain;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}',
+      'body.tm-pwa-app-active button,body.tm-pwa-app-active a,body.tm-pwa-app-active .tma-header,body.tm-pwa-app-active .tma-bottom-nav,body.tm-pwa-app-active .tma-service-card,body.tm-pwa-app-active .tma-dest-card,body.tm-pwa-app-active .tma-place-card,body.tm-pwa-app-active .tma-offer-item,body.tm-pwa-app-active .tma-trip-card,body.tm-pwa-app-active .tma-mini-card,body.tm-pwa-app-active .tma-inspire-big,body.tm-pwa-app-active .tma-quick-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}',
+      'body.tm-pwa-app-active .tma-nav-btn:active,body.tm-pwa-app-active .tma-quick-item:active,body.tm-pwa-app-active .tma-pill-cta:active,body.tm-pwa-app-active .tma-service-card:active,body.tm-pwa-app-active .tma-dest-card:active,body.tm-pwa-app-active .tma-place-card:active,body.tm-pwa-app-active .tma-mini-card:active{transform:scale(0.97) !important;transition:transform 0.08s ease !important;}',
       '@media (prefers-reduced-motion:reduce){#tmPwaAppShell::before{animation:none !important;}}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
@@ -3865,6 +3869,34 @@
         .catch(function () {
           if (!hasCachedCustomerAuth() && !hasCachedCaptainAuth()) setGuestState(true);
         });
+    } catch (_) {}
+
+    // Native APK feel: subtle tap haptic + idle background prefetching of key routes
+    try {
+      shell.addEventListener('click', function (ev) {
+        var tap = ev.target && ev.target.closest('.tma-nav-btn, .tma-quick-item, .tma-pill-cta, .tma-back-pill');
+        if (tap && navigator.vibrate) { try { navigator.vibrate(8); } catch (_) {} }
+      }, { passive: true });
+
+      var runPrefetch = function () {
+        var routes = ['/smart-tour-booking?pwa=1', '/cab-service?pwa=1', '/booking?pwa=1'];
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'PREFETCH_URLS', urls: routes });
+        }
+        routes.forEach(function (u) {
+          if (!document.querySelector('link[rel="prefetch"][href="' + u + '"]')) {
+            var lnk = document.createElement('link');
+            lnk.rel = 'prefetch';
+            lnk.href = u;
+            document.head.appendChild(lnk);
+          }
+        });
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(runPrefetch, { timeout: 2200 });
+      } else {
+        setTimeout(runPrefetch, 1200);
+      }
     } catch (_) {}
   }
 
