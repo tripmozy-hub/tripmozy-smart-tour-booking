@@ -911,7 +911,7 @@ class CabService {
         throw new ConflictError('Ride already accepted');
       }
       if ((existing.is_scheduled || existing.pickup_date || existing.scheduled_at) && existing.payment_status !== 'paid') {
-        throw new Error('Pre-booked cabs require 30% traveler confirmation payment before confirmation. Respond via Cab Marketplace offers instead.');
+        throw new Error('Pre-booked cabs require 20% traveler confirmation payment before confirmation. Respond via Cab Marketplace offers instead.');
       }
 
       let timeline = [];

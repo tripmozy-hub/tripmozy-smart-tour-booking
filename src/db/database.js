@@ -765,11 +765,11 @@ class TripMozyDatabase {
         ['policy.default_commission_bps', '1500', 'Default platform commission rate (1500 = 15.00%)'],
         ['driver_cancellation_limit', '3', 'Maximum allowed ride cancellations per driver before admin review & reset'],
         ['cab_rate_per_km_inr', '20', 'Cab Service flat fare rate in INR per road kilometer'],
-        ['cab_deposit_percent', '30', 'Percentage of agreed cab fare payable online to confirm booking'],
+        ['cab_deposit_percent', '20', 'Percentage of agreed cab fare payable online to confirm booking'],
         ['cab_service_fee_percent', '0', 'Optional platform service fee percentage on cab marketplace bookings'],
         ['cab_min_lead_time_minutes', '0', 'Minimum advance notice in minutes for scheduled cab bookings (0 allows immediate)'],
         ['cab_negotiation_expiry_minutes', '5', 'Minutes before a cab marketplace request or offer expires'],
-        ['cab_cancellation_policy', 'Free cancellation before pickup; 30% booking deposit is refundable on approved cancellations prior to 24 hours before pickup.', 'Cab marketplace cancellation & refund policy text']
+        ['cab_cancellation_policy', 'Free cancellation before pickup; 20% booking deposit is refundable on approved cancellations prior to 24 hours before pickup.', 'Cab marketplace cancellation & refund policy text']
       ];
 
       const insert = this.db.prepare(`
@@ -780,6 +780,12 @@ class TripMozyDatabase {
       for (const [k, v, d] of defaults) {
         insert.run(k, JSON.stringify(v), d);
       }
+      try {
+        this.db.prepare(`UPDATE system_settings SET value = '"20"' WHERE key = 'cab_deposit_percent' AND value IN ('30', '"30"')`).run();
+        this.db.prepare(`UPDATE system_settings SET value = ? WHERE key = 'cab_cancellation_policy' AND value LIKE '%30% booking deposit%'`).run(
+          JSON.stringify('Free cancellation before pickup; 20% booking deposit is refundable on approved cancellations prior to 24 hours before pickup.')
+        );
+      } catch (_) {}
     } catch (e) {
       console.warn('[TripMozy DB] Seed warning:', e.message);
     }

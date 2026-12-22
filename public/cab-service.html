@@ -954,7 +954,7 @@
             <div class="cab-hero-copy">
               <span class="cab-hero-kicker">TripMozy Cab Marketplace</span>
               <h1 class="cab-hero-h1">Pre-Book Your Cab</h1>
-              <p class="cab-hero-sub">Bargain with verified vendors · Pay 30% to confirm</p>
+              <p class="cab-hero-sub">Bargain with verified vendors · Pay 20% to confirm</p>
               <div class="cab-hero-rate" id="heroRateBadge" onclick="document.getElementById('pickupInput').focus();" style="cursor:pointer;">Tap to Book &rarr;</div>
             </div>
             <img class="cab-hero-img" src="/images/service-cab.jpg" alt="TripMozy Cab">
@@ -987,7 +987,7 @@
           <div class="how-strip" aria-label="How TripMozy Cab Works">
             <div class="how-step"><span>1</span>Set Route</div>
             <div class="how-step"><span>2</span>Bargain Fare</div>
-            <div class="how-step"><span>3</span>Pay 30%</div>
+            <div class="how-step"><span>3</span>Pay 20%</div>
           </div>
 
           <div class="qa-grid">
@@ -1137,7 +1137,7 @@
           <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:11px;margin-bottom:10px;">
             <label for="preferredPriceInput" style="display:block;font-size:11.5px;font-weight:800;color:#92400E;text-transform:uppercase;margin-bottom:4px;">Your Preferred Bargaining Price (₹ INR)</label>
             <input type="number" id="preferredPriceInput" class="solid-input" min="100" placeholder="Enter your preferred fare for cab vendors">
-            <div style="font-size:11px;color:#92400E;margin-top:4px;">Cab vendors can accept your price or send a counteroffer. You pay only 30% online after final agreement.</div>
+            <div style="font-size:11px;color:#92400E;margin-top:4px;">Cab vendors can accept your price or send a counteroffer. When accepted, pay 20% online so the cab can come surely.</div>
           </div>
 
           <div class="solid-input-wrap" style="margin-bottom:10px;">
@@ -1382,7 +1382,7 @@
 
           <details class="faq-item" open>
             <summary>Pricing &amp; Road Distance Calculation</summary>
-            <p id="infoPricingCopy">Fares are calculated using real road distance (OSRM / Geoapify routing) with two-way bargaining between you and verified cab vendors. Pay only 30% online to confirm.</p>
+            <p id="infoPricingCopy">Fares are calculated using real road distance (OSRM / Geoapify routing) with two-way bargaining between you and verified cab vendors. Pay only 20% online after vendor acceptance to confirm.</p>
           </details>
           <details class="faq-item">
             <summary>Safety &amp; Verified Chauffeurs</summary>
@@ -2195,20 +2195,20 @@
         if (mktStatus === 'PRICE_AGREED' || mktStatus === 'PAYMENT_PENDING' || mktStatus === 'PAYMENT_FAILED') {
           offersWrap.innerHTML = '';
           var agreed = Number(ride.agreedFareINR || ride.estimatedFareINR || 0);
-          var dep = Number(ride.depositAmountINR || Math.round(agreed * 0.3));
+          var dep = Number(ride.depositAmountINR || Math.round(agreed * 0.2));
           var rem = Number(ride.remainingBalanceINR || (agreed - dep));
           payWrap.style.display = 'block';
           payWrap.innerHTML = [
             '<div style="background:#FFFBEB;border:1.5px solid #F59E0B;border-radius:14px;padding:14px;font-size:13px;">',
-            '  <div style="font-weight:800;color:#0B2239;font-size:15px;margin-bottom:4px;">' + (isPreBooked ? 'Pre-Booked Cab — Pay 30% Booking Confirmation' : 'Fare Agreed — Complete 30% Payment') + '</div>',
-            '  <div style="font-size:11.5px;color:#92400E;margin-bottom:8px;">Pay the 30% TripMozy confirmation amount below to ' + (isPreBooked ? 'confirm your pre-booked cab &amp; unlock Cab Captain details.' : 'unlock Cab Vendor &amp; Captain contact details.') + '</div>',
+            '  <div style="font-weight:800;color:#0B2239;font-size:15px;margin-bottom:4px;">' + (isPreBooked ? 'Cab Accepted — Pay 20% Booking Confirmation' : 'Cab Request Accepted — Pay 20% to Confirm') + '</div>',
+            '  <div style="font-size:11.5px;color:#92400E;margin-bottom:8px;">Pay 20% of the amount below so your cab can come surely &amp; unlock Cab Captain contact details.</div>',
             '  <div style="display:grid;gap:4px;margin-bottom:10px;">',
             '    <div style="display:flex;justify-content:space-between;"><span>Final Agreed Fare</span><strong>₹' + agreed.toLocaleString('en-IN') + '</strong></div>',
-            '    <div style="display:flex;justify-content:space-between;color:#047857;"><span>30% Booking Confirmation Payment (Now)</span><strong>₹' + dep.toLocaleString('en-IN') + '</strong></div>',
-            '    <div style="display:flex;justify-content:space-between;color:#64748B;"><span>Remaining 70% Balance (Payable to driver at trip)</span><strong>₹' + rem.toLocaleString('en-IN') + '</strong></div>',
+            '    <div style="display:flex;justify-content:space-between;color:#047857;"><span>20% Booking Confirmation Payment (Now)</span><strong>₹' + dep.toLocaleString('en-IN') + '</strong></div>',
+            '    <div style="display:flex;justify-content:space-between;color:#64748B;"><span>Remaining 80% Balance (Payable to driver at trip)</span><strong>₹' + rem.toLocaleString('en-IN') + '</strong></div>',
             '  </div>',
             (mktStatus === 'PAYMENT_FAILED' ? '<div style="color:#B91C1C;font-weight:700;margin-bottom:8px;">Previous payment attempt failed. Please retry below to confirm your cab.</div>' : ''),
-            '  <button type="button" class="btn-amber" id="pay30DepositBtn" style="margin-top:0;">Pay 30% Confirmation Amount (₹' + dep.toLocaleString('en-IN') + ') &rarr;</button>',
+            '  <button type="button" class="btn-amber" id="pay30DepositBtn" style="margin-top:0;">Pay 20% Confirmation Amount (₹' + dep.toLocaleString('en-IN') + ') &rarr;</button>',
             '</div>'
           ].join('');
 
@@ -2248,13 +2248,13 @@
                   amount: ord.amountPaise,
                   currency: 'INR',
                   name: 'TripMozy Cab Marketplace',
-                  description: '30% Booking Confirmation - ' + ride.rideReference,
+                  description: '20% Booking Confirmation - ' + ride.rideReference,
                   order_id: ord.orderId,
                   handler: async function (resp) {
                     try { await verifyPay(resp.razorpay_payment_id, resp.razorpay_signature); } catch (err) { showAlert(err.message, true); }
                   },
                   modal: {
-                    ondismiss: function () { pBtn.disabled = false; pBtn.textContent = 'Pay 30% Confirmation Amount (₹' + dep.toLocaleString('en-IN') + ') →'; }
+                    ondismiss: function () { pBtn.disabled = false; pBtn.textContent = 'Pay 20% Confirmation Amount (₹' + dep.toLocaleString('en-IN') + ') →'; }
                   }
                 });
                 rzp.open();
@@ -2264,7 +2264,7 @@
             } catch (err) {
               showAlert(err.message, true);
               pBtn.disabled = false;
-              pBtn.textContent = 'Retry 30% Confirmation Payment →';
+              pBtn.textContent = 'Retry 20% Confirmation Payment →';
             }
           });
           return;
@@ -2282,7 +2282,7 @@
             return '<div style="font-size:11px;color:#475569;">' + esc(h.actor_role) + ' (' + esc(h.action_type) + '): <strong>₹' + Number(h.amount_inr || 0).toLocaleString('en-IN') + '</strong></div>';
           }).join('');
           var canAccept = o.lastActor === 'vendor' && (o.status === 'pending' || o.status === 'countered');
-          var dep30 = Math.round(Number(o.offeredPriceINR || 0) * 0.30);
+          var dep20 = Math.round(Number(o.offeredPriceINR || 0) * 0.20);
           return [
             '<div style="background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:12px;font-size:12.5px;">',
             '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">',
@@ -2290,11 +2290,11 @@
             '    <strong style="font-size:16px;color:#047857;">₹' + Number(o.offeredPriceINR).toLocaleString('en-IN') + '</strong>',
             '  </div>',
             '  <div style="color:var(--muted);font-size:11.5px;margin-bottom:4px;">' + esc(o.vehicleSummary) + ' · &#9733; ' + esc(String(o.rating || 4.8)) + (o.etaMinutes ? (' · ETA ' + o.etaMinutes + ' min') : '') + ' · Status: <strong>' + esc(o.status) + '</strong></div>',
-            '  <div style="font-size:11px;color:#92400E;margin-bottom:6px;">Captain name &amp; phone unlock after 30% booking payment (₹' + dep30.toLocaleString('en-IN') + ').</div>',
+            '  <div style="font-size:11px;color:#92400E;margin-bottom:6px;">Captain name &amp; phone unlock after 20% booking payment (₹' + dep20.toLocaleString('en-IN') + ').</div>',
             (histHtml ? '<div style="background:#F8FAFC;padding:6px 8px;border-radius:8px;margin-bottom:8px;">' + histHtml + '</div>' : ''),
             (o.status === 'pending' || o.status === 'countered' ? [
               '  <div style="display:flex;gap:6px;flex-wrap:wrap;">',
-              (canAccept ? '<button type="button" class="btn-amber" style="padding:7px 10px;font-size:12px;margin-top:0;width:auto;" data-trv-accept="' + esc(o.id) + '">&#10003; Accept &amp; Pay 30% (₹' + dep30.toLocaleString('en-IN') + ')</button>' : ''),
+              (canAccept ? '<button type="button" class="btn-amber" style="padding:7px 10px;font-size:12px;margin-top:0;width:auto;" data-trv-accept="' + esc(o.id) + '">&#10003; Accept &amp; Pay 20% (₹' + dep20.toLocaleString('en-IN') + ')</button>' : ''),
               '    <button type="button" class="btn-outline" style="padding:7px 10px;font-size:12px;width:auto;" data-trv-counter="' + esc(o.id) + '" data-cur="' + Number(o.offeredPriceINR) + '">Counteroffer</button>',
               '    <button type="button" class="btn-danger-outline" style="padding:7px 10px;font-size:12px;width:auto;" data-trv-reject="' + esc(o.id) + '">Reject</button>',
               '  </div>'
@@ -2392,7 +2392,7 @@
             '<div><strong>Destination:</strong> ' + esc(ride.destinationAddress) + '</div>',
             '<div><strong>Distance:</strong> ' + esc(String(ride.distanceKm)) + ' km</div>',
             '<div><strong>Driver:</strong> ' + esc(ride.driverName || 'Verified Driver') + ' (' + esc(ride.vehicleInfo || 'Cab') + ')</div>',
-            '<div><strong>Agreed Fare:</strong> ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + ' (30% Paid: ₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + ' · Balance: ₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + ')</div>',
+            '<div><strong>Agreed Fare:</strong> ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + ' (20% Paid: ₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + ' · Balance: ₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + ')</div>',
             (isPreBookedRide(ride) ? '<div style="color:#92400E;font-weight:700;margin-top:4px;">Reminder: Please call the assigned driver at least 24 hours before pickup time to reconfirm your booking.</div>' : '')
           ].join('');
           var qrWrap = document.getElementById('receiptQrBox');
@@ -2470,8 +2470,8 @@
             '<div style="display:flex;justify-content:space-between;"><span>Pickup Schedule</span><strong style="color:#C2410C;">' + esc(schedTxt) + '</strong></div>',
             (ride.paymentReceiptNumber ? '<div style="display:flex;justify-content:space-between;"><span>Receipt No</span><strong>' + esc(ride.paymentReceiptNumber) + '</strong></div>' : ''),
             '<div style="display:flex;justify-content:space-between;"><span>Agreed Fare</span><strong>₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + '</strong></div>',
-            '<div style="display:flex;justify-content:space-between;color:#047857;"><span>30% Booking Amount Paid</span><strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></div>',
-            '<div style="display:flex;justify-content:space-between;color:#64748B;"><span>70% Remaining Balance</span><strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong></div>'
+            '<div style="display:flex;justify-content:space-between;color:#047857;"><span>20% Booking Amount Paid</span><strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></div>',
+            '<div style="display:flex;justify-content:space-between;color:#64748B;"><span>80% Remaining Balance</span><strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong></div>'
           ].join('');
           document.getElementById('goTrackCabBtn').onclick = function () { setView('viewTracking'); };
           var pdfPaidBtn = document.getElementById('paidDownloadPdfBtn');
@@ -2523,7 +2523,7 @@
         if (paySumBox) {
           if (ride.paymentStatus === 'paid') {
             paySumBox.style.display = 'block';
-            paySumBox.innerHTML = '<strong>Booking Confirmed (' + esc(ride.paymentReceiptNumber || 'PAID') + '):</strong> Agreed Fare ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR).toLocaleString('en-IN') + ' · 30% Paid Online: <strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong> · Remaining 70% Balance (payable to driver at trip): <strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong>';
+            paySumBox.innerHTML = '<strong>Booking Confirmed (' + esc(ride.paymentReceiptNumber || 'PAID') + '):</strong> Agreed Fare ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR).toLocaleString('en-IN') + ' · 20% Paid Online: <strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong> · Remaining 80% Balance (payable to driver at trip): <strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong>';
           } else {
             paySumBox.style.display = 'none';
           }

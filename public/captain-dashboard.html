@@ -618,7 +618,7 @@
             });
             if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Could not submit offer', 'error');
             else {
-              showBanner('globalAlert', 'Accepted traveler preferred price! Waiting for traveler confirmation & 30% payment.', 'ok');
+              showBanner('globalAlert', 'Accepted cab request! Customer is now asked to pay the 20% confirmation amount.', 'ok');
               state.activeTab = 'negotiations';
               syncTabUI();
             }
@@ -787,8 +787,8 @@
             '<div class="cards-grid">',
             '  <div class="ride-card"><strong>Available Requests</strong><div style="font-size:24px;font-weight:800;color:var(--navy);">' + incoming.length + '</div><p style="font-size:12px;color:var(--muted);">Open traveler cab requests awaiting your quote or acceptance.</p></div>',
             '  <div class="ride-card"><strong>Active Negotiations</strong><div style="font-size:24px;font-weight:800;color:var(--amber);">' + negotiations.length + '</div><p style="font-size:12px;color:var(--muted);">Two-way fare bargaining threads in progress.</p></div>',
-            '  <div class="ride-card"><strong>Upcoming Scheduled</strong><div style="font-size:24px;font-weight:800;color:var(--emerald);">' + upcoming.length + '</div><p style="font-size:12px;color:var(--muted);">Advance bookings with verified 30% online deposit.</p></div>',
-            '  <div class="ride-card"><strong>30% Deposits &amp; 70% Balance</strong><div style="font-size:20px;font-weight:800;color:var(--navy);">₹' + Number(earnings.totalDepositsCollectedINR || 0).toLocaleString('en-IN') + ' / ₹' + Number(earnings.totalRemainingCashINR || 0).toLocaleString('en-IN') + '</div><p style="font-size:12px;color:var(--muted);">Online 30% deposits vs remaining 70% payable at trip.</p></div>',
+            '  <div class="ride-card"><strong>Upcoming Scheduled</strong><div style="font-size:24px;font-weight:800;color:var(--emerald);">' + upcoming.length + '</div><p style="font-size:12px;color:var(--muted);">Advance bookings with verified 20% online deposit.</p></div>',
+            '  <div class="ride-card"><strong>20% Deposits &amp; 80% Balance</strong><div style="font-size:20px;font-weight:800;color:var(--navy);">₹' + Number(earnings.totalDepositsCollectedINR || 0).toLocaleString('en-IN') + ' / ₹' + Number(earnings.totalRemainingCashINR || 0).toLocaleString('en-IN') + '</div><p style="font-size:12px;color:var(--muted);">Online 20% deposits vs remaining 80% payable at trip.</p></div>',
             '</div>'
           ].join('');
           return;
@@ -840,7 +840,7 @@
                 body: JSON.stringify({})
               });
               if (!res.ok) showBanner('globalAlert', (res.d && res.d.error) || 'Could not accept counteroffer', 'error');
-              else showBanner('globalAlert', 'Fare agreed! Traveler can now pay the 30% booking confirmation amount.', 'ok');
+              else showBanner('globalAlert', 'Fare agreed! Traveler can now pay the 20% booking confirmation amount.', 'ok');
               await loadFeed();
             });
           });
@@ -866,7 +866,7 @@
         if (state.activeTab === 'upcoming' || state.activeTab === 'confirmed') {
           var bookList = state.activeTab === 'upcoming' ? upcoming : confirmed;
           if (!bookList.length && (state.activeTab !== 'upcoming' || !scheduledOpen.length)) {
-            wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);">No ' + (state.activeTab === 'upcoming' ? 'Pre-Booked Rides' : 'Confirmed Bookings') + ' Yet</h3><p style="font-size:13px;">Confirmed bookings appear here once the traveler completes the 30% online booking confirmation payment.</p></div>';
+            wrap.innerHTML = '<div class="empty-state"><h3 style="color:var(--navy);">No ' + (state.activeTab === 'upcoming' ? 'Pre-Booked Rides' : 'Confirmed Bookings') + ' Yet</h3><p style="font-size:13px;">Confirmed bookings appear here once the traveler completes the 20% online booking confirmation payment.</p></div>';
             return;
           }
           var htmlParts = [];
@@ -883,7 +883,7 @@
                 (cdBadge ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' + cdBadge + '<span style="font-size:11.5px;color:var(--muted);">Schedule: <strong>' + (r.pickupDate ? esc(r.pickupDate + ' ' + (r.pickupTime || '')) : 'Immediate') + '</strong></span></div>' : ''),
                 '  <div style="font-size:13px;font-weight:700;">' + esc(r.pickupAddress) + ' &rarr; ' + esc(r.destinationAddress) + '</div>',
                 '  <div class="ride-meta-row"><span>Traveler: <strong>' + esc(r.customerName) + ' (' + esc(r.customerPhone || 'N/A') + ')</strong></span><span>Distance: <strong>' + Number(r.distanceKm || 0).toFixed(1) + ' km</strong></span></div>',
-                '  <div class="ride-meta-row"><span>30% Paid: <strong style="color:var(--emerald);">₹' + Number(r.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></span><span>70% Balance: <strong>₹' + Number(r.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong></span></div>',
+                '  <div class="ride-meta-row"><span>20% Paid: <strong style="color:var(--emerald);">₹' + Number(r.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></span><span>80% Balance: <strong>₹' + Number(r.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong></span></div>',
                 '  <div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;padding:8px 10px;border-radius:8px;font-size:11.5px;"><strong>24h Reconfirmation (' + esc(r.reconfirmationStatus || 'pending') + '):</strong> Call the customer at least 24 hours before pickup time to reconfirm pickup location &amp; arrival time.</div>',
                 '  <div class="action-pair" style="grid-template-columns:1fr 1fr;">',
                 (r.customerPhone ? '    <a class="btn-accept" style="text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;" href="tel:' + esc(r.customerPhone) + '">Call Customer</a>' : '    <span></span>'),

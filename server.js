@@ -1068,7 +1068,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
 <h2>CAB BOOKINGS &amp; INSTANT BOOKING POLICY</h2>
 <div class="cab-box">
 <ul>
-  <li><strong>Pre-Booked Cabs:</strong> Require a 30% booking confirmation deposit after final fare agreement (70% balance at pickup/completion). Travelers must call their assigned Cab Captain at least 24 hours before pickup to reconfirm.</li>
+  <li><strong>Pre-Booked Cabs:</strong> Require a 20% booking confirmation deposit after vendor acceptance (80% balance at pickup/completion). Travelers must call their assigned Cab Captain at least 24 hours before pickup to reconfirm.</li>
   <li><strong>Cab / Instant Cancellation:</strong> Cancelled before 24 hrs &rarr; <strong>50% refund</strong>; cancelled 3 hrs before time &rarr; <strong>25% refund</strong>; <strong>Instant booking</strong> &rarr; <strong>No refund (0%)</strong>.</li>
 </ul>
 </div>
