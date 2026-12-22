@@ -2529,7 +2529,7 @@
               if (!tmaMap) {
                 mapEl.innerHTML = '';
                 tmaMap = window.L.map(mapEl).setView([t.captainLocation?.lat || t.pickupLat || 22.5726, t.captainLocation?.lng || t.pickupLng || 88.3639], 13);
-                window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OSM' }).addTo(tmaMap);
+                window.L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { subdomains: ['0', '1', '2', '3'], attribution: '&copy; Google Maps', maxZoom: 20 }).addTo(tmaMap);
               }
               setTimeout(function () { if (tmaMap) tmaMap.invalidateSize(); }, 150);
               if (!tmaPickMarker && Number.isFinite(t.pickupLat)) tmaPickMarker = window.L.marker([t.pickupLat, t.pickupLng]).addTo(tmaMap).bindPopup('Pickup');

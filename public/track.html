@@ -66,7 +66,7 @@
       function ensureMap(lat, lng) {
         if (map || typeof L === 'undefined') return;
         map = L.map('trackMap').setView([lat || 22.5726, lng || 88.3639], 13);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+        L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { subdomains: ['0', '1', '2', '3'], attribution: '&copy; Google Maps', maxZoom: 20 }).addTo(map);
       }
 
       async function poll() {
