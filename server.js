@@ -1158,6 +1158,11 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         if (targetId) rateLimiter.reset(`verify_otp:${targetId}`);
         res.setHeader('Set-Cookie', buildSessionCookies(result.role, result.sessionToken));
         sendJson(200, result);
+        cpanelSync.emit('user_authenticated', result.user?.id || result.vendor?.id || null, {
+          role: result.role,
+          user: result.user || null,
+          vendor: result.vendor || null
+        });
       } catch (e) {
         const statusCode = e.acceptedByOther ? 409 : 400;
         const errMsg = e.acceptedByOther
@@ -1992,6 +1997,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           specialRequirements: body?.specialRequirements || ''
         });
         sendJson(201, { success: true, booking });
+        cpanelSync.emit('trek_booking_created', booking.id || booking.bookingReference, booking);
       } catch (e) {
         sendJson(400, { error: e.message });
       }
@@ -2032,6 +2038,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           specialRequirements: body?.specialRequirements || ''
         });
         sendJson(201, { success: true, booking });
+        cpanelSync.emit('vacation_booking_created', booking.id || booking.bookingReference, booking);
       } catch (e) {
         sendJson(400, { error: e.message });
       }
@@ -2274,6 +2281,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           exp: Date.now() + 30 * 24 * 60 * 60 * 1000
         }, getActionSecret());
         sendJson(201, { success: true, ...result, rideToken });
+        cpanelSync.emit('cab_marketplace_request_created', result.ride.id, result.ride);
       } catch (e) {
         sendJson(400, { error: e.message });
       }
@@ -2376,6 +2384,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           paymentAdapter
         });
         sendJson(200, { success: true, ride });
+        cpanelSync.emit('cab_payment_verified', ride.id, ride);
       } catch (e) {
         sendJson(e.statusCode || 400, { error: e.message });
       }
@@ -2548,6 +2557,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           exp: Date.now() + 30 * 24 * 60 * 60 * 1000
         }, getActionSecret());
         sendJson(201, { success: true, ...result, rideToken });
+        cpanelSync.emit('cab_marketplace_request_created', result.ride.id, result.ride);
       } catch (e) {
         sendJson(400, { error: e.message });
       }
@@ -2650,6 +2660,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           paymentAdapter
         });
         sendJson(200, { success: true, ride });
+        cpanelSync.emit('cab_payment_verified', ride.id, ride);
       } catch (e) {
         sendJson(e.statusCode || 400, { error: e.message });
       }
@@ -2881,6 +2892,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           ]);
         }
         sendJson(201, result);
+        cpanelSync.emit('tour_request_created', result.id, result);
       } catch (e) {
         const statusCode = e.acceptedByOther ? 409 : 400;
         const errMsg = e.acceptedByOther
@@ -3470,6 +3482,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           ]);
         }
         sendJson(200, result);
+        cpanelSync.emit('tour_booking_confirmed', result.bookingId || result.bookingReference, result);
       } catch (e) {
         const statusCode = e.acceptedByOther ? 409 : 400;
         const errMsg = e.acceptedByOther
@@ -4149,6 +4162,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           actorContext: scope.actorContext
         });
         sendJson(200, { success: true, ...result });
+        cpanelSync.emit('cab_vendor_offer_submitted', rideId, result);
       } catch (e) {
         sendJson(e.statusCode || 400, { error: e.message });
       }
@@ -4172,6 +4186,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           actorContext: scope.actorContext
         });
         sendJson(200, { success: true, ride });
+        cpanelSync.emit('cab_vendor_counter_accepted', ride.id, ride);
       } catch (e) {
         sendJson(e.statusCode || 400, { error: e.message });
       }
