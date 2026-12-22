@@ -127,7 +127,7 @@
       '@media (prefers-reduced-motion: reduce){.tma-3d-card,.tma-hero,.tma-service-card,.tma-dest-card,.tma-inspire-big,.tma-mini-card,.tma-planner-card,.tma-trip-card,.tma-offer-item,.tma-member-card,.tma-qa-tile,.tma-vac-nav,.tma-place-card,.tma-cap-card{transform:none !important;transition:none !important;}}',
       '.tma-hero{position:relative;border-radius:16px;overflow:hidden;height:224px;background:#14171C;box-shadow:0 12px 28px rgba(20,23,28,0.12);margin-bottom:16px;}',
       '.tma-hero-track{display:flex;width:100%;height:100%;transition:transform 0.45s cubic-bezier(0.22,1,0.36,1);}',
-      '.tma-hero-slide{position:relative;min-width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:18px 16px 26px;text-decoration:none;color:#FFFFFF;}',
+      '.tma-hero-slide{position:relative;box-sizing:border-box;flex:0 0 100%;width:100%;min-width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:18px 16px 26px;text-decoration:none;color:#FFFFFF;}',
       '.tma-hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;}',
       '.tma-hero-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,23,28,0.06) 20%,rgba(20,23,28,0.45) 55%,rgba(20,23,28,0.88) 100%);}',
       '.tma-hero-content{position:relative;z-index:2;color:#FFFFFF;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;}',
