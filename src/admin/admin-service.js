@@ -1149,6 +1149,68 @@ class AdminService {
     });
   }
 
+  resetAllBookingsAndCounters(actorContext) {
+    this.assertAdmin(actorContext);
+    const tablesToClear = [
+      'trip_location_updates',
+      'trip_safety_events',
+      'trip_share_tokens',
+      'trip_companion_checklists',
+      'trip_reviews',
+      'trip_tracking_sessions',
+      'cab_negotiation_messages',
+      'cab_ride_offers',
+      'cab_driver_cancellations',
+      'cab_rides',
+      'travel_bookings',
+      'vacation_bookings',
+      'trek_bookings',
+      'notification_attempts',
+      'notifications',
+      'webhook_events',
+      'commission_ledger',
+      'support_cases',
+      'support_messages',
+      'refunds',
+      'cancellation_requests',
+      'payments',
+      'booking_room_nights',
+      'bookings',
+      'inventory_holds',
+      'hotel_offers',
+      'booking_request_recipients',
+      'hotel_booking_requests',
+      'analytics_events',
+      'analytics_sessions',
+      'analytics_visitors',
+      'audit_logs'
+    ];
+
+    return this.db.transaction((tx) => {
+      let clearedTables = 0;
+      for (const tbl of tablesToClear) {
+        try {
+          tx.execute(`DELETE FROM ${tbl}`);
+          clearedTables++;
+        } catch (_) {}
+      }
+      try {
+        tx.execute('UPDATE vendor_accounts SET driver_cancel_count = 0, driver_cancel_blocked = 0, driver_cancel_window_start = NULL');
+      } catch (_) {}
+
+      tx.logAudit({
+        actorId: actorContext.user?.id || 'admin',
+        actorRole: 'admin',
+        action: 'admin.reset_all_bookings',
+        entityType: 'system',
+        entityId: 'bookings_reset',
+        afterState: { clearedTables, resetAt: new Date().toISOString() }
+      });
+
+      return { success: true, clearedTables };
+    });
+  }
+
   // System Settings (Driver Cancellation Limit, Cab Rate, Dispatch Settings)
   getSystemSettings(actorContext) {
     this.assertAdmin(actorContext);

@@ -5455,6 +5455,19 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/api/admin/reset-bookings' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const result = adminService.resetAllBookingsAndCounters(adminCtx);
+      sendJson(200, result);
+      cpanelSync.emit('admin_reset_all_bookings', 'system', result);
+    } catch (e) {
+      sendJson(400, { error: e.message });
+    }
+    return;
+  }
+
   if (pathname === '/api/admin/audit-logs' && method === 'GET') {
     const adminCtx = verifyAdminAuth();
     if (!adminCtx) return;
