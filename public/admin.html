@@ -2098,9 +2098,13 @@
       <div id="adminDriversContainer" class="movements-stream"></div>
     </div>
 
-    <!-- TAB 9: PAYMENTS & ESCROW LEDGER -->
+    <!-- TAB 9: PAYMENTS & ESCROW LEDGER + REFUNDS -->
     <div id="tabPayments" class="tab-pane" style="display: none;">
-      <div class="table-container-luxury">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <button type="button" class="filter-pill active" id="paySubBtnLedger" onclick="switchPaymentsSubTab('ledger')">Payment &amp; Escrow Ledger</button>
+        <button type="button" class="filter-pill" id="paySubBtnRefunds" onclick="switchPaymentsSubTab('refunds')">Refund Requests <span id="badgeRefundPending" style="margin-left:4px;background:#DC2626;color:#fff;padding:1px 7px;border-radius:999px;font-size:11px;">0</span></button>
+      </div>
+      <div id="adminPaymentsLedgerBox" class="table-container-luxury">
         <table>
           <thead>
             <tr>
@@ -2115,6 +2119,24 @@
           </thead>
           <tbody id="adminPaymentsTableBody"></tbody>
         </table>
+      </div>
+      <div id="adminRefundsBox" style="display:none;">
+        <div id="adminRefundAlert" style="display:none;padding:11px 14px;border-radius:10px;font-size:13px;font-weight:700;margin-bottom:12px;"></div>
+        <div class="table-container-luxury">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference &amp; Type</th>
+                <th>Customer Details</th>
+                <th>Destination &amp; Reason</th>
+                <th>Paid &amp; Razorpay ID</th>
+                <th>Refund Amount (₹)</th>
+                <th>Status &amp; Razorpay Action</th>
+              </tr>
+            </thead>
+            <tbody id="adminRefundsTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -4152,6 +4174,7 @@
   let adminCustomersData = [];
   let adminDriversData = [];
   let adminPaymentsData = [];
+  let adminRefundsData = [];
   let adminSettingsData = [];
   let adminAuditData = [];
 
@@ -4228,6 +4251,7 @@
     }
     if (custR.ok) { adminCustomersData = (await custR.json()).customers || []; document.getElementById('badgeCustomers').textContent = adminCustomersData.length; renderAdminCustomers(); }
     if (payR.ok) { adminPaymentsData = (await payR.json()).payments || []; document.getElementById('badgePayments').textContent = adminPaymentsData.length; renderAdminPayments(); }
+    loadAdminRefunds();
     if (setR.ok) { adminSettingsData = (await setR.json()).settings || []; renderAdminSettings(); }
     loadAdminTrackingWidgets();
     loadAdminTrackingSettings();
@@ -4785,6 +4809,132 @@
         <td style="color:#34d399;font-weight:700;">₹${Number(p.paidINR || 0).toLocaleString('en-IN')}</td>
         <td>${esc(p.status)}</td>
       </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">No payment records yet.</td></tr>';
+  }
+
+  function switchPaymentsSubTab(which) {
+    const led = document.getElementById('adminPaymentsLedgerBox');
+    const ref = document.getElementById('adminRefundsBox');
+    const bLed = document.getElementById('paySubBtnLedger');
+    const bRef = document.getElementById('paySubBtnRefunds');
+    if (led) led.style.display = which === 'ledger' ? 'block' : 'none';
+    if (ref) ref.style.display = which === 'refunds' ? 'block' : 'none';
+    if (bLed) bLed.classList.toggle('active', which === 'ledger');
+    if (bRef) bRef.classList.toggle('active', which === 'refunds');
+    if (which === 'refunds') loadAdminRefunds();
+  }
+
+  function showAdminRefundAlert(msg, isError) {
+    const el = document.getElementById('adminRefundAlert');
+    if (!el) return;
+    el.style.display = 'block';
+    el.style.background = isError ? '#FEF2F2' : '#ECFDF5';
+    el.style.color = isError ? '#B91C1C' : '#047857';
+    el.style.border = isError ? '1px solid #FECACA' : '1px solid #A7F3D0';
+    el.textContent = msg;
+  }
+
+  async function loadAdminRefunds() {
+    try {
+      const res = await fetch('/api/admin/refunds', { headers: getAdminHeaders(), credentials: 'same-origin' });
+      if (!res.ok) return;
+      const d = await res.json();
+      adminRefundsData = d.refunds || [];
+      const pendingCnt = adminRefundsData.filter(r => r.refundStatus === 'requested' || r.refundStatus === 'under_review' || r.refundStatus === 'approved').length;
+      const badge = document.getElementById('badgeRefundPending');
+      if (badge) badge.textContent = pendingCnt;
+      renderAdminRefunds();
+    } catch (_) {}
+  }
+
+  function renderAdminRefunds() {
+    const tbody = document.getElementById('adminRefundsTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = adminRefundsData.map((r, idx) => {
+      const isDone = r.refundStatus === 'completed' || r.refundStatus === 'processed';
+      const isRejected = r.refundStatus === 'rejected';
+      const badgeColor = isDone ? '#059669' : (isRejected ? '#DC2626' : '#D97706');
+      return `
+        <tr>
+          <td>
+            <strong>${esc(r.reference)}</strong><br>
+            <small style="color:#64748B;">${esc(r.category)}</small><br>
+            <small style="color:#94A3B8;">${esc(String(r.requestedAt || '').slice(0, 16))}</small>
+          </td>
+          <td>
+            <strong>${esc(r.customerName)}</strong><br>
+            <small>${esc(r.customerPhone || 'No phone')}</small><br>
+            <small style="color:#2563EB;">${esc(r.customerEmail || 'No email')}</small>
+          </td>
+          <td>
+            <div style="font-size:12px;font-weight:600;">${esc(r.destination)}</div>
+            <div style="font-size:11.5px;color:#64748B;margin-top:3px;">Reason: ${esc(r.reason)}</div>
+            ${r.policySnapshot ? `<div style="font-size:10.5px;color:#92400E;">${esc(r.policySnapshot)}</div>` : ''}
+          </td>
+          <td>
+            <strong style="color:#0F172A;">Paid: ₹${Number(r.paidINR || 0).toLocaleString('en-IN')}</strong><br>
+            <small style="font-family:var(--font-mono);color:#475569;">${esc(r.razorpayPaymentId || 'Manual / Demo')}</small>
+          </td>
+          <td>
+            ${isDone || isRejected
+              ? `<strong>₹${Number(r.refundedINR || 0).toLocaleString('en-IN')}</strong>`
+              : `<input type="number" id="refAmt-${idx}" min="1" max="${Math.max(1, Number(r.paidINR || 0))}" value="${Number(r.suggestedRefundINR || r.paidINR || 0)}" style="width:95px;padding:6px 8px;border:1px solid #CBD5E1;border-radius:8px;font-weight:700;">`
+            }
+          </td>
+          <td>
+            <span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;color:#fff;background:${badgeColor};text-transform:uppercase;">${esc(r.refundStatus)}</span>
+            ${r.providerRefundId ? `<div style="font-family:var(--font-mono);font-size:11px;color:#059669;margin-top:4px;">${esc(r.providerRefundId)}</div>` : ''}
+            ${!isDone && !isRejected ? `
+              <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+                <button type="button" onclick="processRazorpayRefund('${esc(r.sourceType)}','${esc(r.sourceId)}',${idx})" style="background:#059669;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">Process Razorpay Refund</button>
+                <button type="button" onclick="rejectAdminRefund('${esc(r.sourceType)}','${esc(r.sourceId)}')" style="background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:700;cursor:pointer;">Reject</button>
+              </div>
+            ` : ''}
+          </td>
+        </tr>`;
+    }).join('') || '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">No refund requests yet.</td></tr>';
+  }
+
+  async function processRazorpayRefund(sourceType, sourceId, idx) {
+    const inp = document.getElementById('refAmt-' + idx);
+    const amt = Number(inp ? inp.value : 0);
+    if (!amt || amt < 1) {
+      showAdminRefundAlert('Please enter a valid refund amount in INR.', true);
+      return;
+    }
+    if (!window.confirm('Process Razorpay refund of ₹' + amt.toLocaleString('en-IN') + ' to customer?')) return;
+    try {
+      const res = await fetch('/api/admin/refunds/process', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ sourceType, sourceId, refundAmountINR: amt })
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Refund processing failed');
+      showAdminRefundAlert('Refund processed! ₹' + Number(d.refundAmountINR).toLocaleString('en-IN') + ' · Razorpay Refund ID: ' + d.providerRefundId + ' (' + d.mode + ')', false);
+      await loadAdminRefunds();
+    } catch (err) {
+      showAdminRefundAlert(err.message, true);
+    }
+  }
+
+  async function rejectAdminRefund(sourceType, sourceId) {
+    const note = window.prompt('Reason for rejecting refund (optional):', 'Outside cancellation policy window');
+    if (note === null) return;
+    try {
+      const res = await fetch('/api/admin/refunds/reject', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ sourceType, sourceId, adminNotes: note })
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Could not reject refund');
+      showAdminRefundAlert('Refund request marked as rejected.', false);
+      await loadAdminRefunds();
+    } catch (err) {
+      showAdminRefundAlert(err.message, true);
+    }
   }
 
   function renderAdminReports() {

@@ -157,6 +157,58 @@ class PaymentGatewayAdapter {
     };
   }
 
+  // Issue real server-side refund via Razorpay Refunds API (or demo sandbox if demo payment)
+  async createRazorpayLiveRefund({ providerPaymentId, amountPaise, notes = {} }) {
+    const cleanPayId = String(providerPaymentId || '').trim();
+    const cleanAmount = Math.round(Number(amountPaise) || 0);
+    if (!Number.isFinite(cleanAmount) || cleanAmount < 100) {
+      throw new Error('Refund amount must be at least ₹1 (100 paise).');
+    }
+
+    const isPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
+    const isDemoPay = !cleanPayId || cleanPayId.startsWith('pay_demo_') || cleanPayId.startsWith('pay_rzp_live_') || cleanPayId === 'escrow_settled';
+    if (isPaused || isDemoPay) {
+      return {
+        refundId: `rfnd_demo_${Date.now()}`,
+        amountPaise: cleanAmount,
+        currency: 'INR',
+        status: 'processed',
+        mode: 'sandbox'
+      };
+    }
+
+    const keyId = getPaymentKeyId(this.config.keyId);
+    const keySecret = getPaymentKeySecret(this.config.keySecret);
+    if (!keyId || !keySecret) {
+      throw new Error('Live payment gateway credentials (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured on server.');
+    }
+
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(cleanPayId)}/refund`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': authHeader
+      },
+      body: JSON.stringify({
+        amount: cleanAmount,
+        speed: 'normal',
+        notes
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.id) {
+      throw new Error((data && data.error && data.error.description) || 'Unable to process Razorpay refund.');
+    }
+    return {
+      refundId: data.id,
+      amountPaise: data.amount || cleanAmount,
+      currency: data.currency || 'INR',
+      status: data.status || 'processed',
+      mode: 'live'
+    };
+  }
+
   // Process successful payment webhook or callback (fail-closed signature verification)
   processPaymentSuccess({ providerOrderId, providerPaymentId, providerSignature = null }) {
     return this.db.transaction((tx) => {

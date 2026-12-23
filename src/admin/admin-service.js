@@ -918,6 +918,237 @@ class AdminService {
     return [...tourPayments, ...completedCabs].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   }
 
+  // Refund Requests (Tour/Hotel/Vacation Cancellations + Cancelled Paid Cabs)
+  getRefundRequests(actorContext) {
+    this.assertAdmin(actorContext);
+
+    const tourRefunds = this.db.query(`
+      SELECT cr.id as cancel_id, cr.booking_id, cr.requester_role, cr.reason, cr.policy_snapshot,
+             cr.calculated_refund_paise, cr.status as cancel_status, cr.admin_notes, cr.created_at as requested_at, cr.reviewed_at,
+             b.booking_reference, b.total_amount_paise, b.terms_snapshot, b.status as booking_status,
+             req.guest_name, req.guest_phone, req.guest_email, req.destination, req.service_category,
+             pay.id as payment_row_id, pay.provider_payment_id, pay.amount_paise as paid_paise,
+             rf.id as refund_row_id, rf.status as refund_status, rf.provider_refund_id, rf.amount_paise as refunded_paise, rf.processed_at
+      FROM cancellation_requests cr
+      JOIN bookings b ON cr.booking_id = b.id
+      LEFT JOIN hotel_booking_requests req ON b.request_id = req.id
+      LEFT JOIN payments pay ON pay.booking_id = b.id
+      LEFT JOIN refunds rf ON rf.booking_id = b.id
+      ORDER BY cr.created_at DESC
+      LIMIT 150
+    `).map(r => {
+      let terms = {};
+      try { terms = JSON.parse(r.terms_snapshot || '{}'); } catch (_) {}
+      const paidINR = r.paid_paise
+        ? Math.round(r.paid_paise / 100)
+        : (terms.advancePaidINR || Math.round((r.total_amount_paise || 0) / 100 * 0.315));
+      const suggestedRefundINR = r.calculated_refund_paise ? Math.round(r.calculated_refund_paise / 100) : paidINR;
+      const refundStatus = r.refund_status || (r.cancel_status === 'processed' ? 'completed' : r.cancel_status === 'rejected' ? 'rejected' : 'requested');
+      return {
+        id: r.cancel_id,
+        sourceType: 'tour',
+        sourceId: r.cancel_id,
+        bookingId: r.booking_id,
+        paymentRowId: r.payment_row_id || null,
+        reference: r.booking_reference,
+        category: r.service_category === 'vacation' ? 'Vacation Escape' : 'Tour / Hotel',
+        customerName: r.guest_name || 'Traveler',
+        customerPhone: r.guest_phone || '',
+        customerEmail: r.guest_email || '',
+        destination: r.destination || 'India',
+        paidINR,
+        suggestedRefundINR,
+        refundedINR: r.refunded_paise ? Math.round(r.refunded_paise / 100) : 0,
+        razorpayPaymentId: r.provider_payment_id || '',
+        providerRefundId: r.provider_refund_id || '',
+        reason: r.reason || 'Requested cancellation refund',
+        policySnapshot: r.policy_snapshot || '',
+        refundStatus,
+        adminNotes: r.admin_notes || '',
+        requestedAt: r.requested_at,
+        processedAt: r.processed_at || r.reviewed_at || null
+      };
+    });
+
+    const cabRefunds = this.db.query(`
+      SELECT id, ride_reference, customer_name, customer_phone, customer_email,
+             pickup_address, destination_address, deposit_amount_inr, agreed_fare_inr, estimated_fare_inr,
+             payment_status, payment_transaction_id, status, cancelled_at, created_at,
+             refund_status, refund_amount_inr, refund_notes
+      FROM cab_rides
+      WHERE payment_status IN ('paid', 'refunded')
+        AND (status = 'cancelled' OR refund_status IS NOT NULL)
+      ORDER BY COALESCE(cancelled_at, created_at) DESC
+      LIMIT 150
+    `).map(r => {
+      const paidINR = Number(r.deposit_amount_inr || 0);
+      const st = r.refund_status || (r.payment_status === 'refunded' ? 'completed' : 'requested');
+      return {
+        id: r.id,
+        sourceType: 'cab',
+        sourceId: r.id,
+        bookingId: r.id,
+        paymentRowId: null,
+        reference: r.ride_reference,
+        category: 'Cab Booking',
+        customerName: r.customer_name || 'Traveler',
+        customerPhone: r.customer_phone || '',
+        customerEmail: r.customer_email || '',
+        destination: `${r.pickup_address || ''} → ${r.destination_address || ''}`,
+        paidINR,
+        suggestedRefundINR: paidINR,
+        refundedINR: Number(r.refund_amount_inr || 0),
+        razorpayPaymentId: r.payment_transaction_id || '',
+        providerRefundId: (r.refund_notes && r.refund_notes.match(/rfnd_[A-Za-z0-9_]+/)?.[0]) || '',
+        reason: 'Cab booking cancelled / refund requested',
+        policySnapshot: 'Cab 20% confirmation deposit',
+        refundStatus: st,
+        adminNotes: r.refund_notes || '',
+        requestedAt: r.cancelled_at || r.created_at,
+        processedAt: r.payment_status === 'refunded' ? (r.cancelled_at || r.created_at) : null
+      };
+    });
+
+    return [...tourRefunds, ...cabRefunds].sort((a, b) => String(b.requestedAt || '').localeCompare(String(a.requestedAt || '')));
+  }
+
+  async processAdminRefund({ actorContext, paymentAdapter, sourceType, sourceId, refundAmountINR, adminNotes = '' }) {
+    this.assertAdmin(actorContext);
+    const amountINR = Math.round(Number(refundAmountINR || 0));
+    if (!Number.isFinite(amountINR) || amountINR < 1) {
+      throw new Error('Enter a valid refund amount in INR (minimum ₹1)');
+    }
+
+    if (sourceType === 'cab') {
+      const ride = this.db.queryOne('SELECT * FROM cab_rides WHERE id = ? OR ride_reference = ?', [sourceId, sourceId]);
+      if (!ride) throw new Error('Cab booking not found');
+      if (ride.payment_status === 'refunded' || ride.refund_status === 'completed') {
+        throw new Error('This cab booking has already been refunded');
+      }
+      const maxPaid = Number(ride.deposit_amount_inr || ride.agreed_fare_inr || 0);
+      if (maxPaid > 0 && amountINR > maxPaid) {
+        throw new Error(`Refund amount ₹${amountINR} cannot exceed paid amount ₹${maxPaid}`);
+      }
+
+      const rzpRes = await paymentAdapter.createRazorpayLiveRefund({
+        providerPaymentId: ride.payment_transaction_id,
+        amountPaise: amountINR * 100,
+        notes: { sourceType: 'cab', rideReference: ride.ride_reference, processedBy: actorContext.user?.email || 'admin' }
+      });
+
+      const noteStr = `${adminNotes ? adminNotes + ' · ' : ''}Razorpay Refund ID: ${rzpRes.refundId} (${rzpRes.mode})`;
+      this.db.transaction((tx) => {
+        tx.execute(`
+          UPDATE cab_rides
+          SET payment_status = 'refunded',
+              refund_status = 'completed',
+              refund_amount_inr = ?,
+              refund_notes = ?,
+              updated_at = datetime('now')
+          WHERE id = ?
+        `, [amountINR, noteStr, ride.id]);
+        tx.logAudit({
+          actorId: actorContext.user?.id || 'admin',
+          actorRole: 'admin',
+          action: 'admin.cab_refund_processed',
+          entityType: 'cab_ride',
+          entityId: ride.id,
+          afterState: { refundAmountINR: amountINR, providerRefundId: rzpRes.refundId, mode: rzpRes.mode }
+        });
+      });
+
+      return {
+        success: true,
+        sourceType: 'cab',
+        reference: ride.ride_reference,
+        refundAmountINR: amountINR,
+        providerRefundId: rzpRes.refundId,
+        mode: rzpRes.mode
+      };
+    }
+
+    // Tour / Hotel / Vacation cancellation refund
+    const cr = this.db.queryOne('SELECT * FROM cancellation_requests WHERE id = ?', [sourceId]);
+    if (!cr) throw new Error('Cancellation refund request not found');
+    if (cr.status === 'processed') {
+      throw new Error('This refund request has already been processed');
+    }
+    const booking = this.db.queryOne('SELECT * FROM bookings WHERE id = ?', [cr.booking_id]);
+    if (!booking) throw new Error('Associated booking not found');
+    const payment = this.db.queryOne('SELECT * FROM payments WHERE booking_id = ? ORDER BY created_at DESC LIMIT 1', [booking.id]);
+
+    const rzpRes = await paymentAdapter.createRazorpayLiveRefund({
+      providerPaymentId: payment?.provider_payment_id || '',
+      amountPaise: amountINR * 100,
+      notes: { sourceType: 'tour', bookingReference: booking.booking_reference, processedBy: actorContext.user?.email || 'admin' }
+    });
+
+    this.db.transaction((tx) => {
+      if (payment) {
+        const existingRf = tx.queryOne('SELECT id FROM refunds WHERE booking_id = ?', [booking.id]);
+        if (existingRf) {
+          tx.execute(`
+            UPDATE refunds
+            SET amount_paise = ?, status = 'completed', provider_refund_id = ?,
+                approved_by = ?, approved_at = datetime('now'), processed_at = datetime('now'), updated_at = datetime('now')
+            WHERE id = ?
+          `, [amountINR * 100, rzpRes.refundId, actorContext.user?.id || null, existingRf.id]);
+        } else {
+          tx.execute(`
+            INSERT INTO refunds (id, payment_id, booking_id, amount_paise, currency, reason, status, provider_refund_id, approved_by, approved_at, processed_at)
+            VALUES (?, ?, ?, ?, 'INR', ?, 'completed', ?, ?, datetime('now'), datetime('now'))
+          `, [tx.uuid(), payment.id, booking.id, amountINR * 100, cr.reason || 'Admin approved refund', rzpRes.refundId, actorContext.user?.id || null]);
+        }
+        tx.execute("UPDATE payments SET status = 'refunded', updated_at = datetime('now') WHERE id = ?", [payment.id]);
+      }
+
+      tx.execute(`
+        UPDATE cancellation_requests
+        SET status = 'processed', admin_notes = ?, reviewed_by = ?, reviewed_at = datetime('now')
+        WHERE id = ?
+      `, [adminNotes || `Refunded ₹${amountINR} via Razorpay (${rzpRes.refundId})`, actorContext.user?.id || null, cr.id]);
+
+      tx.execute("UPDATE bookings SET status = 'refunded', updated_at = datetime('now') WHERE id = ?", [booking.id]);
+      tx.logAudit({
+        actorId: actorContext.user?.id || 'admin',
+        actorRole: 'admin',
+        action: 'admin.tour_refund_processed',
+        entityType: 'cancellation_request',
+        entityId: cr.id,
+        afterState: { bookingReference: booking.booking_reference, refundAmountINR: amountINR, providerRefundId: rzpRes.refundId, mode: rzpRes.mode }
+      });
+    });
+
+    return {
+      success: true,
+      sourceType: 'tour',
+      reference: booking.booking_reference,
+      refundAmountINR: amountINR,
+      providerRefundId: rzpRes.refundId,
+      mode: rzpRes.mode
+    };
+  }
+
+  rejectAdminRefund({ actorContext, sourceType, sourceId, adminNotes = '' }) {
+    this.assertAdmin(actorContext);
+    return this.db.transaction((tx) => {
+      if (sourceType === 'cab') {
+        tx.execute("UPDATE cab_rides SET refund_status = 'rejected', refund_notes = ?, updated_at = datetime('now') WHERE id = ?", [adminNotes || 'Refund rejected by admin', sourceId]);
+      } else {
+        tx.execute("UPDATE cancellation_requests SET status = 'rejected', admin_notes = ?, reviewed_by = ?, reviewed_at = datetime('now') WHERE id = ?", [adminNotes || 'Refund rejected by admin', actorContext.user?.id || null, sourceId]);
+      }
+      tx.logAudit({
+        actorId: actorContext.user?.id || 'admin',
+        actorRole: 'admin',
+        action: 'admin.refund_rejected',
+        entityType: sourceType === 'cab' ? 'cab_ride' : 'cancellation_request',
+        entityId: sourceId,
+        afterState: { adminNotes }
+      });
+      return { success: true };
+    });
+  }
+
   // System Settings (Driver Cancellation Limit, Cab Rate, Dispatch Settings)
   getSystemSettings(actorContext) {
     this.assertAdmin(actorContext);

@@ -5400,6 +5400,61 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/api/admin/refunds' && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const refunds = adminService.getRefundRequests(adminCtx);
+      sendJson(200, { success: true, refunds });
+    } catch (e) {
+      sendJson(403, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/admin/refunds/process' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    readBody(async (err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON request body' });
+      try {
+        const result = await adminService.processAdminRefund({
+          actorContext: adminCtx,
+          paymentAdapter,
+          sourceType: body?.sourceType || 'tour',
+          sourceId: body?.sourceId,
+          refundAmountINR: body?.refundAmountINR,
+          adminNotes: body?.adminNotes || ''
+        });
+        sendJson(200, result);
+        cpanelSync.emit('admin_refund_processed', result.reference, result);
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname === '/api/admin/refunds/reject' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON request body' });
+      try {
+        const result = adminService.rejectAdminRefund({
+          actorContext: adminCtx,
+          sourceType: body?.sourceType || 'tour',
+          sourceId: body?.sourceId,
+          adminNotes: body?.adminNotes || ''
+        });
+        sendJson(200, result);
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
   if (pathname === '/api/admin/audit-logs' && method === 'GET') {
     const adminCtx = verifyAdminAuth();
     if (!adminCtx) return;
