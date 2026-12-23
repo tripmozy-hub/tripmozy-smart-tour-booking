@@ -4292,6 +4292,37 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   // ADMIN API ENDPOINTS (Protected with Session Authentication)
   // --------------------------------------------------------------------------
 
+  if (pathname === '/api/admin/profile' && method === 'GET') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const profile = authService.getAdminProfile(adminCtx.user?.email);
+      sendJson(200, { success: true, profile });
+    } catch (e) {
+      sendJson(400, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/admin/profile' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON request body' });
+      try {
+        const result = authService.updateAdminProfile(adminCtx.user?.email, body || {});
+        if (result.sessionToken) {
+          res.setHeader('Set-Cookie', buildSessionCookies('admin', result.sessionToken));
+        }
+        sendJson(200, { success: true, ...result });
+        cpanelSync.emit('admin_profile_updated', result.profile?.id, result.profile);
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
   if (pathname === '/api/admin/metrics' && method === 'GET') {
     const adminCtx = verifyAdminAuth();
     if (!adminCtx) return;

@@ -545,6 +545,169 @@ class AuthService {
     };
   }
 
+  getAdminProfile(adminEmail) {
+    const cleanEmail = this.normalizeIdentifier(adminEmail || 'tripmozy@gmail.com').toLowerCase();
+    const user = this.db.queryOne(
+      "SELECT id, email, phone, display_name, address, city, role, updated_at FROM user_profiles WHERE LOWER(email) = LOWER(?) OR role = 'admin' ORDER BY CASE WHEN LOWER(email) = LOWER(?) THEN 0 ELSE 1 END LIMIT 1",
+      [cleanEmail, cleanEmail]
+    );
+    return {
+      id: user?.id || 'admin_user_001',
+      email: user?.email || cleanEmail,
+      displayName: user?.display_name || 'TripMozy Super Admin',
+      phone: user?.phone || '',
+      city: user?.city || '',
+      address: user?.address || '',
+      role: 'admin',
+      updatedAt: user?.updated_at || null
+    };
+  }
+
+  updateAdminProfile(adminEmail, payload = {}) {
+    const currentEmail = this.normalizeIdentifier(adminEmail || 'tripmozy@gmail.com').toLowerCase();
+    const displayName = payload.displayName !== undefined ? String(payload.displayName).trim() : undefined;
+    const phone = payload.phone !== undefined ? String(payload.phone).trim() : undefined;
+    const city = payload.city !== undefined ? String(payload.city).trim() : undefined;
+    const address = payload.address !== undefined ? String(payload.address).trim() : undefined;
+    const newEmailRaw = payload.newEmail || payload.email;
+    const newEmail = newEmailRaw ? this.normalizeIdentifier(newEmailRaw).toLowerCase() : currentEmail;
+    const newPassword = payload.newPassword ? String(payload.newPassword).trim() : '';
+    const currentPassword = payload.currentPassword ? String(payload.currentPassword).trim() : '';
+
+    const emailChanged = Boolean(newEmail && newEmail !== currentEmail);
+    const passwordChanged = Boolean(newPassword);
+
+    if (emailChanged && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      throw new Error('Please enter a valid Gmail / email address');
+    }
+    if (passwordChanged && newPassword.length < 8) {
+      throw new Error('New password must be at least 8 characters');
+    }
+
+    return this.db.transaction((tx) => {
+      let cred = tx.queryOne('SELECT * FROM admin_credentials WHERE LOWER(email) = LOWER(?)', [currentEmail]);
+      if (!cred) {
+        cred = tx.queryOne("SELECT * FROM admin_credentials WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1");
+      }
+
+      if (emailChanged || passwordChanged) {
+        if (!currentPassword) {
+          throw new Error('Please enter your current password to update Gmail or Password');
+        }
+        let verified = false;
+        if (cred && cred.password_hash) {
+          verified = verifyPasswordHash(currentPassword, cred.password_hash).valid;
+        } else {
+          const envHash = getAdminBootstrapPasswordHash();
+          const envPass = getAdminBootstrapPassword();
+          if (envHash) verified = verifyPasswordHash(currentPassword, envHash).valid;
+          else if (envPass) verified = safeTimingEqualStr(currentPassword, envPass);
+        }
+        if (!verified) {
+          throw new Error('Current password is incorrect');
+        }
+      }
+
+      let user = tx.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = LOWER(?)', [currentEmail]);
+      if (!user) {
+        user = tx.queryOne("SELECT * FROM user_profiles WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1");
+      }
+
+      if (emailChanged) {
+        const conflictUser = tx.queryOne('SELECT id FROM user_profiles WHERE LOWER(email) = LOWER(?) AND id != ?', [newEmail, user ? user.id : '']);
+        const conflictCred = tx.queryOne('SELECT id FROM admin_credentials WHERE LOWER(email) = LOWER(?) AND id != ?', [newEmail, cred ? cred.id : '']);
+        if (conflictUser || conflictCred) {
+          throw new Error('That email address is already used by another account');
+        }
+      }
+
+      const finalEmail = emailChanged ? newEmail : (user?.email || cred?.email || currentEmail);
+      const nextPassHash = passwordChanged
+        ? hashPasswordScrypt(newPassword)
+        : (cred?.password_hash || (currentPassword ? hashPasswordScrypt(currentPassword) : null));
+
+      if (!user) {
+        const uid = tx.uuid();
+        tx.execute(`
+          INSERT INTO user_profiles (id, email, phone, role, display_name, password_hash, address, city, status, is_phone_verified, is_email_verified)
+          VALUES (?, ?, ?, 'admin', ?, ?, ?, ?, 'active', 1, 1)
+        `, [uid, finalEmail, phone || null, displayName || 'TripMozy Super Admin', nextPassHash, address || null, city || null]);
+        user = tx.queryOne('SELECT * FROM user_profiles WHERE id = ?', [uid]);
+      } else {
+        tx.execute(`
+          UPDATE user_profiles
+          SET email = ?,
+              display_name = COALESCE(?, display_name),
+              phone = COALESCE(?, phone),
+              city = COALESCE(?, city),
+              address = COALESCE(?, address),
+              password_hash = COALESCE(?, password_hash),
+              updated_at = datetime('now')
+          WHERE id = ?
+        `, [
+          finalEmail,
+          displayName || null,
+          phone !== undefined ? phone : null,
+          city !== undefined ? city : null,
+          address !== undefined ? address : null,
+          passwordChanged ? nextPassHash : null,
+          user.id
+        ]);
+        user = tx.queryOne('SELECT * FROM user_profiles WHERE id = ?', [user.id]);
+      }
+
+      if (cred) {
+        tx.execute(`
+          UPDATE admin_credentials
+          SET email = ?,
+              password_hash = COALESCE(?, password_hash),
+              updated_at = datetime('now')
+          WHERE id = ?
+        `, [finalEmail, passwordChanged ? nextPassHash : null, cred.id]);
+      } else if (nextPassHash) {
+        tx.execute(`
+          INSERT INTO admin_credentials (id, email, password_hash, role)
+          VALUES (?, ?, ?, 'admin')
+        `, [tx.uuid(), finalEmail, nextPassHash]);
+      }
+
+      tx.logAudit({
+        actorId: user.id,
+        actorRole: 'admin',
+        action: 'admin.profile_updated',
+        entityType: 'admin_credentials',
+        entityId: user.id,
+        afterState: { email: finalEmail, displayName: user.display_name, emailChanged, passwordChanged }
+      });
+
+      const sessionToken = (emailChanged || passwordChanged)
+        ? this.generateSignedToken({
+            userId: user.id,
+            role: 'admin',
+            email: user.email,
+            phone: user.phone,
+            displayName: user.display_name || 'TripMozy Super Admin',
+            tokenVersion: user.token_version || 0
+          })
+        : null;
+
+      return {
+        profile: {
+          id: user.id,
+          email: user.email,
+          displayName: user.display_name,
+          phone: user.phone || '',
+          city: user.city || '',
+          address: user.address || '',
+          role: 'admin'
+        },
+        sessionToken,
+        emailChanged,
+        passwordChanged
+      };
+    });
+  }
+
   // Verify 2nd-factor Admin Email OTP & establish Admin session
   verifyAdminMfa({ mfaToken, otpCode } = {}) {
     const challenge = verifyPayloadToken(mfaToken, this.sessionSecret, { expectedType: 'admin_mfa', allowExpired: false });
@@ -622,6 +785,169 @@ class AuthService {
         role: 'admin'
       }
     };
+  }
+
+  getAdminProfile(adminEmail) {
+    const cleanEmail = this.normalizeIdentifier(adminEmail || 'tripmozy@gmail.com').toLowerCase();
+    const user = this.db.queryOne(
+      "SELECT id, email, phone, display_name, address, city, role, updated_at FROM user_profiles WHERE LOWER(email) = LOWER(?) OR role = 'admin' ORDER BY CASE WHEN LOWER(email) = LOWER(?) THEN 0 ELSE 1 END LIMIT 1",
+      [cleanEmail, cleanEmail]
+    );
+    return {
+      id: user?.id || 'admin_user_001',
+      email: user?.email || cleanEmail,
+      displayName: user?.display_name || 'TripMozy Super Admin',
+      phone: user?.phone || '',
+      city: user?.city || '',
+      address: user?.address || '',
+      role: 'admin',
+      updatedAt: user?.updated_at || null
+    };
+  }
+
+  updateAdminProfile(adminEmail, payload = {}) {
+    const currentEmail = this.normalizeIdentifier(adminEmail || 'tripmozy@gmail.com').toLowerCase();
+    const displayName = payload.displayName !== undefined ? String(payload.displayName).trim() : undefined;
+    const phone = payload.phone !== undefined ? String(payload.phone).trim() : undefined;
+    const city = payload.city !== undefined ? String(payload.city).trim() : undefined;
+    const address = payload.address !== undefined ? String(payload.address).trim() : undefined;
+    const newEmailRaw = payload.newEmail || payload.email;
+    const newEmail = newEmailRaw ? this.normalizeIdentifier(newEmailRaw).toLowerCase() : currentEmail;
+    const newPassword = payload.newPassword ? String(payload.newPassword).trim() : '';
+    const currentPassword = payload.currentPassword ? String(payload.currentPassword).trim() : '';
+
+    const emailChanged = Boolean(newEmail && newEmail !== currentEmail);
+    const passwordChanged = Boolean(newPassword);
+
+    if (emailChanged && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      throw new Error('Please enter a valid Gmail / email address');
+    }
+    if (passwordChanged && newPassword.length < 8) {
+      throw new Error('New password must be at least 8 characters');
+    }
+
+    return this.db.transaction((tx) => {
+      let cred = tx.queryOne('SELECT * FROM admin_credentials WHERE LOWER(email) = LOWER(?)', [currentEmail]);
+      if (!cred) {
+        cred = tx.queryOne("SELECT * FROM admin_credentials WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1");
+      }
+
+      if (emailChanged || passwordChanged) {
+        if (!currentPassword) {
+          throw new Error('Please enter your current password to update Gmail or Password');
+        }
+        let verified = false;
+        if (cred && cred.password_hash) {
+          verified = verifyPasswordHash(currentPassword, cred.password_hash).valid;
+        } else {
+          const envHash = getAdminBootstrapPasswordHash();
+          const envPass = getAdminBootstrapPassword();
+          if (envHash) verified = verifyPasswordHash(currentPassword, envHash).valid;
+          else if (envPass) verified = safeTimingEqualStr(currentPassword, envPass);
+        }
+        if (!verified) {
+          throw new Error('Current password is incorrect');
+        }
+      }
+
+      let user = tx.queryOne('SELECT * FROM user_profiles WHERE LOWER(email) = LOWER(?)', [currentEmail]);
+      if (!user) {
+        user = tx.queryOne("SELECT * FROM user_profiles WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1");
+      }
+
+      if (emailChanged) {
+        const conflictUser = tx.queryOne('SELECT id FROM user_profiles WHERE LOWER(email) = LOWER(?) AND id != ?', [newEmail, user ? user.id : '']);
+        const conflictCred = tx.queryOne('SELECT id FROM admin_credentials WHERE LOWER(email) = LOWER(?) AND id != ?', [newEmail, cred ? cred.id : '']);
+        if (conflictUser || conflictCred) {
+          throw new Error('That email address is already used by another account');
+        }
+      }
+
+      const finalEmail = emailChanged ? newEmail : (user?.email || cred?.email || currentEmail);
+      const nextPassHash = passwordChanged
+        ? hashPasswordScrypt(newPassword)
+        : (cred?.password_hash || (currentPassword ? hashPasswordScrypt(currentPassword) : null));
+
+      if (!user) {
+        const uid = tx.uuid();
+        tx.execute(`
+          INSERT INTO user_profiles (id, email, phone, role, display_name, password_hash, address, city, status, is_phone_verified, is_email_verified)
+          VALUES (?, ?, ?, 'admin', ?, ?, ?, ?, 'active', 1, 1)
+        `, [uid, finalEmail, phone || null, displayName || 'TripMozy Super Admin', nextPassHash, address || null, city || null]);
+        user = tx.queryOne('SELECT * FROM user_profiles WHERE id = ?', [uid]);
+      } else {
+        tx.execute(`
+          UPDATE user_profiles
+          SET email = ?,
+              display_name = COALESCE(?, display_name),
+              phone = COALESCE(?, phone),
+              city = COALESCE(?, city),
+              address = COALESCE(?, address),
+              password_hash = COALESCE(?, password_hash),
+              updated_at = datetime('now')
+          WHERE id = ?
+        `, [
+          finalEmail,
+          displayName || null,
+          phone !== undefined ? phone : null,
+          city !== undefined ? city : null,
+          address !== undefined ? address : null,
+          passwordChanged ? nextPassHash : null,
+          user.id
+        ]);
+        user = tx.queryOne('SELECT * FROM user_profiles WHERE id = ?', [user.id]);
+      }
+
+      if (cred) {
+        tx.execute(`
+          UPDATE admin_credentials
+          SET email = ?,
+              password_hash = COALESCE(?, password_hash),
+              updated_at = datetime('now')
+          WHERE id = ?
+        `, [finalEmail, passwordChanged ? nextPassHash : null, cred.id]);
+      } else if (nextPassHash) {
+        tx.execute(`
+          INSERT INTO admin_credentials (id, email, password_hash, role)
+          VALUES (?, ?, ?, 'admin')
+        `, [tx.uuid(), finalEmail, nextPassHash]);
+      }
+
+      tx.logAudit({
+        actorId: user.id,
+        actorRole: 'admin',
+        action: 'admin.profile_updated',
+        entityType: 'admin_credentials',
+        entityId: user.id,
+        afterState: { email: finalEmail, displayName: user.display_name, emailChanged, passwordChanged }
+      });
+
+      const sessionToken = (emailChanged || passwordChanged)
+        ? this.generateSignedToken({
+            userId: user.id,
+            role: 'admin',
+            email: user.email,
+            phone: user.phone,
+            displayName: user.display_name || 'TripMozy Super Admin',
+            tokenVersion: user.token_version || 0
+          })
+        : null;
+
+      return {
+        profile: {
+          id: user.id,
+          email: user.email,
+          displayName: user.display_name,
+          phone: user.phone || '',
+          city: user.city || '',
+          address: user.address || '',
+          role: 'admin'
+        },
+        sessionToken,
+        emailChanged,
+        passwordChanged
+      };
+    });
   }
 
 

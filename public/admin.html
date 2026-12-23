@@ -1495,6 +1495,9 @@
         <button class="nav-tab-luxury" data-admin-tab="settings" onclick="switchAdminTab('settings')">
           <span>Settings</span>
         </button>
+        <button class="nav-tab-luxury" data-admin-tab="profile" onclick="switchAdminTab('profile')">
+          <span>My Profile</span>
+        </button>
         <button class="nav-tab-luxury" data-admin-tab="audit" onclick="switchAdminTab('audit')">
           <span>Audit Logs</span>
         </button>
@@ -2128,6 +2131,66 @@
       </div>
       <div id="adminTrackingCompanionPanel"></div>
       <div id="adminSettingsContainer" style="display:none;"></div>
+    </div>
+
+    <!-- TAB: ADMIN PERSONAL PROFILE, GMAIL & PASSWORD -->
+    <div id="tabProfile" class="tab-pane" style="display: none;">
+      <div id="adminProfileAlert" style="display:none;padding:12px 14px;border-radius:10px;font-size:13px;font-weight:700;margin-bottom:14px;"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
+        <div class="stat-card-luxury" style="padding:22px;">
+          <h3 style="margin:0 0 6px;font-size:17px;color:#0B2239;">Admin Personal Details &amp; Gmail</h3>
+          <p style="margin:0 0 16px;font-size:12.5px;color:#64748B;">Update your name, contact phone, city, address, or login Gmail address.</p>
+          <form id="adminPersonalForm" onsubmit="saveAdminPersonalDetails(event)" style="display:grid;gap:12px;">
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Full Name *</label>
+              <input type="text" id="adminProfName" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Phone Number</label>
+              <input type="text" id="adminProfPhone" placeholder="+91 96418 66181" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">City</label>
+                <input type="text" id="adminProfCity" placeholder="Kolkata" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+              </div>
+              <div>
+                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Address</label>
+                <input type="text" id="adminProfAddress" placeholder="Office / Home address" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+              </div>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Admin Gmail / Login Email *</label>
+              <input type="email" id="adminProfEmail" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Current Password <span style="font-weight:500;color:#64748B;">(required only if changing Gmail)</span></label>
+              <input type="password" id="adminProfCurPassForEmail" placeholder="Enter current password to confirm Gmail change" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <button type="submit" id="adminProfSaveBtn" class="btn-header-luxury" style="background:#0B2239;color:#FFFFFF;justify-content:center;padding:11px 16px;">Save Personal Details &amp; Gmail</button>
+          </form>
+        </div>
+
+        <div class="stat-card-luxury" style="padding:22px;">
+          <h3 style="margin:0 0 6px;font-size:17px;color:#0B2239;">Update Admin Password</h3>
+          <p style="margin:0 0 16px;font-size:12.5px;color:#64748B;">Change your TripMozy Admin Panel master login password.</p>
+          <form id="adminPasswordForm" onsubmit="saveAdminPassword(event)" style="display:grid;gap:12px;">
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Current Password *</label>
+              <input type="password" id="adminProfCurPass" required placeholder="Enter current password" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">New Password (min 8 characters) *</label>
+              <input type="password" id="adminProfNewPass" required minlength="8" placeholder="Enter new password" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Confirm New Password *</label>
+              <input type="password" id="adminProfConfirmPass" required minlength="8" placeholder="Re-enter new password" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <button type="submit" id="adminProfPassBtn" class="btn-header-luxury" style="background:#FF7900;color:#FFFFFF;border-color:#FF7900;justify-content:center;padding:11px 16px;">Update Admin Password</button>
+          </form>
+        </div>
+      </div>
     </div>
 
     <!-- TAB 12: AUDIT LOGS -->
@@ -2961,6 +3024,7 @@
       payments: 'tabPayments',
       reports: 'tabReports',
       settings: 'tabSettings',
+      profile: 'tabProfile',
       audit: 'tabAudit'
     };
 
@@ -2970,6 +3034,7 @@
         t.classList.toggle('active', t.getAttribute('data-admin-tab') === normalizedKey);
       if (normalizedKey === 'analytics') loadAdminAnalytics();
       if (normalizedKey === 'settings') loadAdminTrackingSettings();
+      if (normalizedKey === 'profile') loadAdminProfile();
       if (normalizedKey === 'dashboard') loadAdminTrackingWidgets();
     });
       document.querySelectorAll('.tab-pane').forEach(p => { p.style.display = 'none'; });
@@ -6539,6 +6604,108 @@
       if (activeCard) { resetCard(activeCard); activeCard = null; }
     }, { passive: true });
   })();
+
+  // ==================== ADMIN PROFILE, GMAIL & PASSWORD ====================
+  let loadedAdminEmail = '';
+  function showAdminProfileAlert(msg, isError) {
+    const el = document.getElementById('adminProfileAlert');
+    if (!el) return;
+    el.style.display = 'block';
+    el.style.background = isError ? '#FEF2F2' : '#ECFDF5';
+    el.style.color = isError ? '#B91C1C' : '#047857';
+    el.style.border = isError ? '1px solid #FECACA' : '1px solid #A7F3D0';
+    el.textContent = msg;
+  }
+
+  async function loadAdminProfile() {
+    try {
+      const res = await fetch('/api/admin/profile', { headers: getAdminHeaders(), credentials: 'same-origin' });
+      const data = await res.json();
+      if (!res.ok || !data.profile) return;
+      const p = data.profile;
+      loadedAdminEmail = (p.email || '').toLowerCase();
+      document.getElementById('adminProfName').value = p.displayName || '';
+      document.getElementById('adminProfPhone').value = p.phone || '';
+      document.getElementById('adminProfCity').value = p.city || '';
+      document.getElementById('adminProfAddress').value = p.address || '';
+      document.getElementById('adminProfEmail').value = p.email || '';
+    } catch (_) {}
+  }
+
+  async function saveAdminPersonalDetails(ev) {
+    ev.preventDefault();
+    const btn = document.getElementById('adminProfSaveBtn');
+    const newEmail = (document.getElementById('adminProfEmail').value || '').trim().toLowerCase();
+    const curPass = (document.getElementById('adminProfCurPassForEmail').value || '').trim();
+    if (loadedAdminEmail && newEmail !== loadedAdminEmail && !curPass) {
+      showAdminProfileAlert('Please enter your current password to change your Admin Gmail.', true);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    try {
+      const res = await fetch('/api/admin/profile', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          displayName: document.getElementById('adminProfName').value.trim(),
+          phone: document.getElementById('adminProfPhone').value.trim(),
+          city: document.getElementById('adminProfCity').value.trim(),
+          address: document.getElementById('adminProfAddress').value.trim(),
+          newEmail,
+          currentPassword: curPass
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update profile');
+      if (data.sessionToken) {
+        try { localStorage.setItem('tm_admin_token', data.sessionToken); } catch (_) {}
+      }
+      loadedAdminEmail = (data.profile?.email || newEmail).toLowerCase();
+      document.getElementById('adminProfCurPassForEmail').value = '';
+      showAdminProfileAlert('Personal details & Gmail updated successfully!', false);
+    } catch (err) {
+      showAdminProfileAlert(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save Personal Details & Gmail';
+    }
+  }
+
+  async function saveAdminPassword(ev) {
+    ev.preventDefault();
+    const btn = document.getElementById('adminProfPassBtn');
+    const curPass = document.getElementById('adminProfCurPass').value.trim();
+    const newPass = document.getElementById('adminProfNewPass').value.trim();
+    const confirmPass = document.getElementById('adminProfConfirmPass').value.trim();
+    if (newPass !== confirmPass) {
+      showAdminProfileAlert('New password and confirmation do not match.', true);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Updating...';
+    try {
+      const res = await fetch('/api/admin/profile', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ currentPassword: curPass, newPassword: newPass })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update password');
+      if (data.sessionToken) {
+        try { localStorage.setItem('tm_admin_token', data.sessionToken); } catch (_) {}
+      }
+      document.getElementById('adminPasswordForm').reset();
+      showAdminProfileAlert('Admin password updated successfully!', false);
+    } catch (err) {
+      showAdminProfileAlert(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Update Admin Password';
+    }
+  }
 </script>
 <script src="/assets/tripmozy-pwa.js" defer></script>
 </body>
