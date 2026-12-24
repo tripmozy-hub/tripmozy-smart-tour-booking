@@ -1414,8 +1414,11 @@
           <div class="stat-label-luxury">Total Marketplace GMV</div>
           <div class="stat-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="M6 13l8.5 8"/><path d="M6 13h3a4.5 4.5 0 0 0 0-10"/></svg></div>
         </div>
-        <div class="stat-num-luxury gold" id="statGmv">₹0</div>
-        <div class="stat-sub-luxury">Gross tour package volume</div>
+        <div class="stat-num-luxury gold" id="statGmv">₹ •••••</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px;">
+          <div class="stat-sub-luxury" style="margin:0;">Gross tour package volume</div>
+          <button type="button" id="adminRevToggleBtn" onclick="toggleAdminRevenueVisibility()" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">Unlock via Gmail OTP</button>
+        </div>
       </div>
     </section>
 
@@ -3117,8 +3120,9 @@
       document.getElementById('statAwaiting').textContent = s.awaiting_operators || 0;
       document.getElementById('statQuoted').textContent = s.quoted_active || 0;
       document.getElementById('statBooked').textContent = s.completed_booked || 0;
-      document.getElementById('statDepositSum').textContent = `₹${(s.total_deposit_collected_inr || 0).toLocaleString('en-IN')} deposit collected`;
-      document.getElementById('statGmv').textContent = `₹${(s.total_gmv_inr || 0).toLocaleString('en-IN')}`;
+      window._adminLastGmvInr = Number(s.total_gmv_inr || 0);
+      window._adminLastDepositInr = Number(s.total_deposit_collected_inr || 0);
+      applyAdminRevenueMask();
       document.getElementById('badgeMovements').textContent = movementsData.length;
     }
 
@@ -6857,6 +6861,60 @@
     } finally {
       btn.disabled = false;
       btn.textContent = 'Update Admin Password';
+    }
+  }
+
+  let adminRevenueUnlocked = false;
+  function applyAdminRevenueMask() {
+    const gmvEl = document.getElementById('statGmv');
+    const depEl = document.getElementById('statDepositSum');
+    const btn = document.getElementById('adminRevToggleBtn');
+    const gmvVal = Number(window._adminLastGmvInr || 0);
+    const depVal = Number(window._adminLastDepositInr || 0);
+    if (gmvEl) gmvEl.textContent = adminRevenueUnlocked ? ('₹' + gmvVal.toLocaleString('en-IN')) : '₹ •••••';
+    if (depEl) depEl.textContent = adminRevenueUnlocked ? ('₹' + depVal.toLocaleString('en-IN') + ' deposit collected') : '₹ ••••• deposit collected';
+    if (btn) {
+      btn.textContent = adminRevenueUnlocked ? 'Hide Number' : 'Unlock via Gmail OTP';
+      btn.style.background = adminRevenueUnlocked ? '#FEF2F2' : '#EFF6FF';
+      btn.style.color = adminRevenueUnlocked ? '#B91C1C' : '#1D4ED8';
+      btn.style.borderColor = adminRevenueUnlocked ? '#FECACA' : '#BFDBFE';
+    }
+  }
+
+  async function toggleAdminRevenueVisibility() {
+    if (adminRevenueUnlocked) {
+      adminRevenueUnlocked = false;
+      applyAdminRevenueMask();
+      return;
+    }
+    const btn = document.getElementById('adminRevToggleBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending OTP...'; }
+    try {
+      const sendRes = await fetch('/api/admin/revenue/send-otp', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({})
+      });
+      const sendData = await sendRes.json();
+      if (!sendRes.ok) throw new Error(sendData.error || 'Could not send OTP to Gmail');
+      const otp = window.prompt(sendData.message + '\n\nEnter the 6-digit OTP from your Gmail to view revenue:');
+      if (!otp) return;
+      const verRes = await fetch('/api/admin/revenue/verify-otp', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ otpCode: otp.trim() })
+      });
+      const verData = await verRes.json();
+      if (!verRes.ok || !verData.unlocked) throw new Error(verData.error || 'Invalid OTP');
+      adminRevenueUnlocked = true;
+      applyAdminRevenueMask();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      if (btn) btn.disabled = false;
+      applyAdminRevenueMask();
     }
   }
 

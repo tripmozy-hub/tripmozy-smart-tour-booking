@@ -708,6 +708,71 @@ class AuthService {
     });
   }
 
+  sendAdminRevenueOtp(adminEmail) {
+    const profile = this.getAdminProfile(adminEmail);
+    const cleanEmail = String(profile.email || adminEmail || 'tripmozy@gmail.com').trim().toLowerCase();
+    const otpCode = crypto.randomInt(100000, 1000000).toString();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+
+    this.db.execute("UPDATE auth_otps SET is_used = 1 WHERE LOWER(identifier) = ? AND role = 'admin_rev_otp' AND is_used = 0", [cleanEmail]);
+    this.db.execute(`
+      INSERT INTO auth_otps (id, identifier, otp_code, role, expires_at)
+      VALUES (?, ?, ?, 'admin_rev_otp', ?)
+    `, [this.db.uuid(), cleanEmail, hashOtpCode(cleanEmail, otpCode, 'admin_rev_otp'), expiresAt]);
+
+    if (this.notifService) {
+      this.notifService.send({
+        destination: cleanEmail,
+        channel: 'email',
+        templateCode: 'auth_otp_code',
+        eventType: 'admin.revenue_otp_sent',
+        payload: { otpCode, destination: cleanEmail }
+      });
+    }
+
+    return {
+      success: true,
+      maskedEmail: this.maskIdentifier(cleanEmail),
+      message: `6-digit OTP sent to ${this.maskIdentifier(cleanEmail)}`
+    };
+  }
+
+  verifyAdminRevenueOtp(adminEmail, otpCode) {
+    const profile = this.getAdminProfile(adminEmail);
+    const cleanEmail = String(profile.email || adminEmail || 'tripmozy@gmail.com').trim().toLowerCase();
+    const code = String(otpCode || '').trim();
+    if (!code || code.length < 4) {
+      throw new Error('Please enter the 6-digit OTP sent to your Gmail');
+    }
+
+    const row = this.db.queryOne(`
+      SELECT * FROM auth_otps
+      WHERE LOWER(identifier) = ? AND role = 'admin_rev_otp' AND is_used = 0
+      ORDER BY created_at DESC LIMIT 1
+    `, [cleanEmail]);
+
+    if (!row) {
+      throw new Error('No active OTP found. Please request a new OTP.');
+    }
+    if (new Date(row.expires_at).getTime() < Date.now()) {
+      this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [row.id]);
+      throw new Error('OTP expired. Please request a new OTP.');
+    }
+    if (row.attempts >= 5) {
+      this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [row.id]);
+      throw new Error('Too many wrong attempts. Please request a new OTP.');
+    }
+
+    const expectedHash = hashOtpCode(cleanEmail, code, 'admin_rev_otp');
+    if (!safeTimingEqualStr(row.otp_code, expectedHash)) {
+      this.db.execute('UPDATE auth_otps SET attempts = attempts + 1 WHERE id = ?', [row.id]);
+      throw new Error('Incorrect OTP. Please check your Gmail and try again.');
+    }
+
+    this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [row.id]);
+    return { success: true, unlocked: true };
+  }
+
   // Verify 2nd-factor Admin Email OTP & establish Admin session
   verifyAdminMfa({ mfaToken, otpCode } = {}) {
     const challenge = verifyPayloadToken(mfaToken, this.sessionSecret, { expectedType: 'admin_mfa', allowExpired: false });
@@ -948,6 +1013,71 @@ class AuthService {
         passwordChanged
       };
     });
+  }
+
+  sendAdminRevenueOtp(adminEmail) {
+    const profile = this.getAdminProfile(adminEmail);
+    const cleanEmail = String(profile.email || adminEmail || 'tripmozy@gmail.com').trim().toLowerCase();
+    const otpCode = crypto.randomInt(100000, 1000000).toString();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+
+    this.db.execute("UPDATE auth_otps SET is_used = 1 WHERE LOWER(identifier) = ? AND role = 'admin_rev_otp' AND is_used = 0", [cleanEmail]);
+    this.db.execute(`
+      INSERT INTO auth_otps (id, identifier, otp_code, role, expires_at)
+      VALUES (?, ?, ?, 'admin_rev_otp', ?)
+    `, [this.db.uuid(), cleanEmail, hashOtpCode(cleanEmail, otpCode, 'admin_rev_otp'), expiresAt]);
+
+    if (this.notifService) {
+      this.notifService.send({
+        destination: cleanEmail,
+        channel: 'email',
+        templateCode: 'auth_otp_code',
+        eventType: 'admin.revenue_otp_sent',
+        payload: { otpCode, destination: cleanEmail }
+      });
+    }
+
+    return {
+      success: true,
+      maskedEmail: this.maskIdentifier(cleanEmail),
+      message: `6-digit OTP sent to ${this.maskIdentifier(cleanEmail)}`
+    };
+  }
+
+  verifyAdminRevenueOtp(adminEmail, otpCode) {
+    const profile = this.getAdminProfile(adminEmail);
+    const cleanEmail = String(profile.email || adminEmail || 'tripmozy@gmail.com').trim().toLowerCase();
+    const code = String(otpCode || '').trim();
+    if (!code || code.length < 4) {
+      throw new Error('Please enter the 6-digit OTP sent to your Gmail');
+    }
+
+    const row = this.db.queryOne(`
+      SELECT * FROM auth_otps
+      WHERE LOWER(identifier) = ? AND role = 'admin_rev_otp' AND is_used = 0
+      ORDER BY created_at DESC LIMIT 1
+    `, [cleanEmail]);
+
+    if (!row) {
+      throw new Error('No active OTP found. Please request a new OTP.');
+    }
+    if (new Date(row.expires_at).getTime() < Date.now()) {
+      this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [row.id]);
+      throw new Error('OTP expired. Please request a new OTP.');
+    }
+    if (row.attempts >= 5) {
+      this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [row.id]);
+      throw new Error('Too many wrong attempts. Please request a new OTP.');
+    }
+
+    const expectedHash = hashOtpCode(cleanEmail, code, 'admin_rev_otp');
+    if (!safeTimingEqualStr(row.otp_code, expectedHash)) {
+      this.db.execute('UPDATE auth_otps SET attempts = attempts + 1 WHERE id = ?', [row.id]);
+      throw new Error('Incorrect OTP. Please check your Gmail and try again.');
+    }
+
+    this.db.execute('UPDATE auth_otps SET is_used = 1 WHERE id = ?', [row.id]);
+    return { success: true, unlocked: true };
   }
 
 

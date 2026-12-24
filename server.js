@@ -5468,6 +5468,36 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/api/admin/revenue/send-otp' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    try {
+      const result = authService.sendAdminRevenueOtp(adminCtx.user?.email);
+      if (notifService && notifService.waitForPendingDispatches) {
+        await notifService.waitForPendingDispatches();
+      }
+      sendJson(200, result);
+    } catch (e) {
+      sendJson(400, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/admin/revenue/verify-otp' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON request body' });
+      try {
+        const result = authService.verifyAdminRevenueOtp(adminCtx.user?.email, body?.otpCode || body?.otp);
+        sendJson(200, result);
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
   if (pathname === '/api/admin/audit-logs' && method === 'GET') {
     const adminCtx = verifyAdminAuth();
     if (!adminCtx) return;
