@@ -297,6 +297,8 @@
       'body.tm-dark-mode .tma-legal-links a{background:rgba(255,255,255,0.1) !important;color:#F8FAFC !important;}',
       'body.tm-dark-mode .tma-cancel-box{background:rgba(30,41,59,0.88) !important;border-color:rgba(251,146,60,0.4) !important;color:#E2E8F0 !important;}',
       'body.tm-dark-mode .tma-cancel-box strong{color:#FDBA74 !important;}',
+      '.tma-dev-credit{text-align:center;font-size:11px;font-weight:600;color:#475569;margin-top:4px;letter-spacing:0.2px;}',
+      'body.tm-dark-mode .tma-dev-credit{color:#94A3B8 !important;}',
       // ── iPhone Liquid Glass 3D Theme Layer ──────────────────────────────
       'body.tm-pwa-app-active{background:#E8EFF9 !important;}',
       '#tmPwaAppShell{background:transparent !important;position:relative;overflow-x:clip;}',
@@ -569,6 +571,7 @@
       '      <a href="/cancellation-policy">Cancellation Policy</a>',
       '    </div>',
       '    <div style="text-align:center;font-size:10.5px;color:#64748B;margin-top:6px;">&copy; 2026 TripMozy Private Limited. All rights reserved.</div>',
+      '    <div class="tma-dev-credit">Developed by Aman Vishwakarma</div>',
       '  </footer>',
       '</main>',
 
@@ -759,6 +762,7 @@
       '      <a href="/terms">Terms &amp; Conditions</a>',
       '      <a href="/cancellation-policy">Cancellation Policy</a>',
       '    </div>',
+      '    <div class="tma-dev-credit" style="margin-top:8px;">Developed by Aman Vishwakarma</div>',
       '  </footer>',
       '</main>',
       '<main class="tma-pane" data-tma-pane="wishlist">',
