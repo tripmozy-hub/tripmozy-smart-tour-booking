@@ -2357,7 +2357,7 @@
       }
       var wishPane = shell.querySelector('[data-tma-pane="wishlist"]');
       if (wishPane && wishPane.classList.contains('is-active')) renderWishlistPane();
-    });
+    }, true);
 
     function renderWishlistPane() {
       var wrap = document.getElementById('tmaWishlistWrap');
