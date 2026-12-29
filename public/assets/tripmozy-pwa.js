@@ -270,22 +270,23 @@
     } catch (_) {}
   }
 
-  function checkForAppUpdate(force) {
+  function checkForAppUpdate(force, manualTrigger) {
     var now = Date.now();
-    if (!force && now - lastUpdateCheckAt < MIN_UPDATE_CHECK_MS) return;
+    if (!force && now - lastUpdateCheckAt < MIN_UPDATE_CHECK_MS) return Promise.resolve({ checked: false });
     lastUpdateCheckAt = now;
 
+    var swPromise = Promise.resolve();
     if (swRegistration && typeof swRegistration.update === 'function') {
       try {
-        swRegistration.update().catch(function () {});
+        swPromise = swRegistration.update().catch(function () {});
       } catch (_) {}
     }
 
-    try {
-      fetch('/api/pwa-version?t=' + now, { cache: 'no-store' })
+    return swPromise.then(function () {
+      return fetch('/api/pwa-version?t=' + now, { cache: 'no-store' })
         .then(function (r) { return r && r.ok ? r.json() : null; })
         .then(function (data) {
-          if (!data || !data.version) return;
+          if (!data || !data.version) return { checked: true, updated: false };
           currentRunningVersion = data.version;
           if (data.iconVersion) {
             currentIconVersion = data.iconVersion;
@@ -293,8 +294,8 @@
           }
           try { window.sessionStorage.setItem(RUNNING_VER_KEY, data.version); } catch (_) {}
 
-          if (!isInstalledOnDevice()) {
-            return;
+          if (!manualTrigger && !isInstalledOnDevice()) {
+            return { checked: true, updated: false, version: data.version };
           }
 
           var knownVersion = null;
@@ -302,18 +303,32 @@
 
           if (!knownVersion) {
             ensureKnownVersionBaseline(data.version);
-            return;
+            if (manualTrigger && swRegistration && swRegistration.waiting) {
+              activateWaitingWorker(swRegistration.waiting);
+              return clearStaleCaches().then(function () {
+                return { checked: true, updated: true, version: data.version };
+              });
+            }
+            return { checked: true, updated: false, version: data.version };
           }
 
-          if (data.version !== knownVersion) {
+          if (data.version !== knownVersion || (manualTrigger && swRegistration && swRegistration.waiting)) {
             if (swRegistration && swRegistration.waiting) {
               activateWaitingWorker(swRegistration.waiting);
             }
+            if (manualTrigger) {
+              try { window.localStorage.setItem(KNOWN_VERSION_KEY, String(data.version)); } catch (_) {}
+              return clearStaleCaches().then(function () {
+                return { checked: true, updated: true, version: data.version };
+              });
+            }
             showUpdateToast(data.version);
+            return { checked: true, updated: true, version: data.version };
           }
+          return { checked: true, updated: false, version: data.version };
         })
-        .catch(function () {});
-    } catch (_) {}
+        .catch(function () { return { checked: false, updated: false }; });
+    });
   }
 
   function detectPlatform() {
@@ -1020,8 +1035,8 @@
     showPwaWelcomePage(true);
   };
 
-  window.tmCheckForAppUpdate = function () {
-    checkForAppUpdate(true);
+  window.tmCheckForAppUpdate = function (manualTrigger) {
+    return checkForAppUpdate(true, manualTrigger !== false);
   };
 
   registerServiceWorker();

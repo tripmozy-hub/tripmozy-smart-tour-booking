@@ -347,6 +347,13 @@
       'body.tm-dark-mode .tma-nav-btn.is-active{background:rgba(255,121,0,0.18) !important;color:#FF9A3C !important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.16) !important;}',
       'body.tm-dark-mode .tma-service-card::after,body.tm-dark-mode .tma-dest-card::after,body.tm-dark-mode .tma-place-card::after,body.tm-dark-mode .tma-offer-item::after,body.tm-dark-mode .tma-trip-card::after,body.tm-dark-mode .tma-qa-tile::after,body.tm-dark-mode .tma-planner-card::after{background:radial-gradient(circle 200px at var(--mx,50%) var(--my,18%),rgba(255,255,255,0.18) 0%,transparent 70%) !important;}',
       // Pure Native APK Touch, Overscroll & Tap-Press Polish
+      '.tma-fav-btn{position:absolute;top:10px;left:10px;z-index:5;width:32px;height:32px;border-radius:999px;border:1px solid rgba(255,255,255,0.85);background:rgba(255,255,255,0.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#475569;font-size:16px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 10px rgba(15,23,42,0.2);padding:0;}',
+      '.tma-fav-btn.is-fav{background:#FFF1F2;color:#E11D48;border-color:#FECDD3;}',
+      '.tma-wish-card{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:12px;margin-bottom:10px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 12px rgba(13,27,42,0.04);}',
+      'body.tm-dark-mode .tma-wish-card{background:rgba(15,29,54,0.86) !important;border-color:rgba(255,255,255,0.16) !important;color:#F8FAFC !important;}',
+      'body.tm-dark-mode .tma-wish-card strong{color:#F8FAFC !important;}',
+      'body.tm-dark-mode .tma-wish-card .tma-wish-sub{color:#CBD5E1 !important;}',
+      '.tma-toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:2147482000;background:#0B2239;color:#FFFFFF;padding:9px 16px;border-radius:999px;font-size:12.5px;font-weight:700;box-shadow:0 10px 26px rgba(11,34,57,0.35);pointer-events:none;}',
       'html,body.tm-pwa-app-active{overscroll-behavior-y:contain;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}',
       'body.tm-pwa-app-active button,body.tm-pwa-app-active a,body.tm-pwa-app-active .tma-header,body.tm-pwa-app-active .tma-bottom-nav,body.tm-pwa-app-active .tma-service-card,body.tm-pwa-app-active .tma-dest-card,body.tm-pwa-app-active .tma-place-card,body.tm-pwa-app-active .tma-offer-item,body.tm-pwa-app-active .tma-trip-card,body.tm-pwa-app-active .tma-mini-card,body.tm-pwa-app-active .tma-inspire-big,body.tm-pwa-app-active .tma-quick-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}',
       'body.tm-pwa-app-active .tma-nav-btn:active,body.tm-pwa-app-active .tma-quick-item:active,body.tm-pwa-app-active .tma-pill-cta:active,body.tm-pwa-app-active .tma-service-card:active,body.tm-pwa-app-active .tma-dest-card:active,body.tm-pwa-app-active .tma-place-card:active,body.tm-pwa-app-active .tma-mini-card:active{transform:scale(0.97) !important;transition:transform 0.08s ease !important;}',
@@ -372,6 +379,7 @@
       '  </a>',
       '  <div class="tma-header-actions">',
       '    <button type="button" class="tma-icon-btn" id="tmaThemeToggleBtn" aria-label="Switch Dark or Bright Mode" title="Switch Dark / Bright Mode" style="font-size:15px;">&#9790;</button>',
+      '    <button type="button" class="tma-icon-btn" id="tmaHeaderWishlistBtn" data-tma-tab="wishlist" aria-label="My Wishlist" title="My Wishlist" style="font-size:15px;">&#9825;<span id="tmaHeaderWishDot" style="display:none;position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:#E11D48;border:1.5px solid #fff;"></span></button>',
       '    <button type="button" class="tma-icon-btn" id="tmaBellBtn" aria-label="Offers & Notifications">',
       '      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
       '      <span class="tma-bell-dot"></span>',
@@ -547,10 +555,10 @@
       '    <button type="button" class="tma-sec-link" data-tma-tab="popular-destinations">See all &rarr;</button>',
       '  </div>',
       '  <section class="tma-dest-grid">',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000"><img src="/images/covers/kedarnath-temple.jpg" alt="Kedarnath"><div class="tma-dest-card-body"><div class="tma-dest-name">Kedarnath</div><div class="tma-dest-tag">Himalayan shrines</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Goa&nights=4&budget=38000"><img src="/images/circuit-goa.jpg" alt="Goa"><div class="tma-dest-card-body"><div class="tma-dest-name">Goa</div><div class="tma-dest-tag">Sun &amp; coastline</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000"><img src="/images/covers/darjeeling-hills.jpg" alt="Darjeeling"><div class="tma-dest-card-body"><div class="tma-dest-name">Darjeeling</div><div class="tma-dest-tag">Tea estates &amp; hills</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000"><img src="/images/covers/kashmir-alpine.jpg" alt="Kashmir"><div class="tma-dest-card-body"><div class="tma-dest-name">Kashmir</div><div class="tma-dest-tag">Lakes &amp; meadows</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000"><button type="button" class="tma-fav-btn" data-fav-id="dest-kedarnath" data-fav-title="Kedarnath" data-fav-sub="Himalayan shrines" data-fav-img="/images/covers/kedarnath-temple.jpg" data-fav-href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000" data-fav-kind="dest" aria-label="Add Kedarnath to Wishlist">&#9825;</button><img src="/images/covers/kedarnath-temple.jpg" alt="Kedarnath"><div class="tma-dest-card-body"><div class="tma-dest-name">Kedarnath</div><div class="tma-dest-tag">Himalayan shrines</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Goa&nights=4&budget=38000"><button type="button" class="tma-fav-btn" data-fav-id="dest-goa" data-fav-title="Goa" data-fav-sub="Sun & coastline" data-fav-img="/images/circuit-goa.jpg" data-fav-href="/smart-tour-booking?destination=Goa&nights=4&budget=38000" data-fav-kind="dest" aria-label="Add Goa to Wishlist">&#9825;</button><img src="/images/circuit-goa.jpg" alt="Goa"><div class="tma-dest-card-body"><div class="tma-dest-name">Goa</div><div class="tma-dest-tag">Sun &amp; coastline</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000"><button type="button" class="tma-fav-btn" data-fav-id="dest-darjeeling" data-fav-title="Darjeeling" data-fav-sub="Tea estates & hills" data-fav-img="/images/covers/darjeeling-hills.jpg" data-fav-href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000" data-fav-kind="dest" aria-label="Add Darjeeling to Wishlist">&#9825;</button><img src="/images/covers/darjeeling-hills.jpg" alt="Darjeeling"><div class="tma-dest-card-body"><div class="tma-dest-name">Darjeeling</div><div class="tma-dest-tag">Tea estates &amp; hills</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000"><button type="button" class="tma-fav-btn" data-fav-id="dest-kashmir" data-fav-title="Kashmir" data-fav-sub="Lakes & meadows" data-fav-img="/images/covers/kashmir-alpine.jpg" data-fav-href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000" data-fav-kind="dest" aria-label="Add Kashmir to Wishlist">&#9825;</button><img src="/images/covers/kashmir-alpine.jpg" alt="Kashmir"><div class="tma-dest-card-body"><div class="tma-dest-name">Kashmir</div><div class="tma-dest-tag">Lakes &amp; meadows</div></div></a>',
       '  </section>',
 
       // TRAVEL INSPIRATION
@@ -581,6 +589,7 @@
       '    <div style="font-size:20px;font-weight:800;">My Trips &amp; Unified History</div>',
       '    <div style="font-size:12.5px;color:rgba(255,255,255,0.88);margin-top:4px;">Live tracking across Cabs, Auto Tours, Travel Transfers &amp; Vacations.</div>',
       '    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">',
+      '      <button type="button" class="tma-pill-cta is-amber" id="tmaTripsHeroSignInBtn">Sign In &rarr;</button>',
       '      <a class="tma-pill-cta is-amber" href="/cab-service?pwa=1">Book Cab</a>',
       '      <a class="tma-pill-cta" href="/smart-tour-booking?pwa=1">Plan Tour</a>',
       '      <button type="button" class="tma-pill-cta" data-tma-tab="companion" id="tmaOpenCompanionTopBtn" style="background:#EFF6FF;color:#1D4ED8;">Travel Companion &rarr;</button>',
@@ -736,7 +745,7 @@
       '    </button>',
       '    <button type="button" data-tma-tab="wishlist" id="tmaOpenWishlistBtn" style="width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;background:#FFFFFF;border:none;border-bottom:1px solid #F1F5F9;cursor:pointer;text-align:left;">',
       '      <span style="width:36px;height:36px;border-radius:10px;background:#FFF7ED;color:#EA580C;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></span>',
-      '      <span style="flex:1;min-width:0;"><strong style="display:block;font-size:14px;color:#0D1B2A;">My Wishlist</strong><small style="display:block;font-size:11.5px;color:#64748B;">Saved destinations &amp; tours</small></span>',
+      '      <span style="flex:1;min-width:0;"><strong style="display:block;font-size:14px;color:#0D1B2A;">My Wishlist <span id="tmaWishlistCountBadge" style="margin-left:5px;background:#FFF1F2;color:#E11D48;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;">0</span></strong><small style="display:block;font-size:11.5px;color:#64748B;">Saved destinations &amp; tours</small></span>',
       '      <span style="color:#94A3B8;font-size:16px;">&#8250;</span>',
       '    </button>',
       '    <button type="button" data-tma-tab="offers" style="width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;background:#FFFFFF;border:none;border-bottom:1px solid #F1F5F9;cursor:pointer;text-align:left;">',
@@ -1451,10 +1460,33 @@
       });
     }
 
+    function renderGuestMyTripsCard() {
+      var listEl = document.getElementById('tmaMyTripsList');
+      if (!listEl) return;
+      listEl.innerHTML = [
+        '<div style="background:#FFFFFF;border:1px solid #E2DDD3;border-radius:16px;padding:24px 18px;text-align:center;box-shadow:0 6px 20px rgba(13,27,42,0.06);">',
+        '  <div style="font-size:16px;font-weight:800;color:#0B2239;margin-bottom:6px;">Sign in to view My Trips</div>',
+        '  <div style="font-size:13px;color:#5A6475;line-height:1.5;margin-bottom:14px;">Access your booked Cabs, Auto Tours, Travel Transfers &amp; Vacation Packages anytime.</div>',
+        '  <button type="button" id="tmaMyTripsSignInBtn" class="tma-vac-orange-btn" style="width:100%;max-width:260px;margin:0 auto 10px;">Sign In / Create Account &rarr;</button>',
+        '  <div><button type="button" id="tmaMyTripsRetryBtn" style="background:none;border:none;color:#1D4ED8;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">Already signed in? Refresh Trips</button></div>',
+        '</div>'
+      ].join('');
+      var siBtn = document.getElementById('tmaMyTripsSignInBtn');
+      if (siBtn) siBtn.addEventListener('click', function () { openSignInPage(); });
+      var rtBtn = document.getElementById('tmaMyTripsRetryBtn');
+      if (rtBtn) rtBtn.addEventListener('click', loadMyTripsFeed);
+    }
+
     function loadMyTripsFeed() {
       var listEl = document.getElementById('tmaMyTripsList');
       var setCnt = function (id, val) { var el = document.getElementById(id); if (el) el.textContent = String(val || 0); };
       var tok = getCustomerToken();
+      if (!isSessionAuthenticated && !tok) {
+        cachedMyTrips = [];
+        ['tmaCntAll', 'tmaCntCab', 'tmaCntTour', 'tmaCntTravel', 'tmaCntVac'].forEach(function (id) { setCnt(id, 0); });
+        renderGuestMyTripsCard();
+        return;
+      }
       var hdrs = {};
       if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
       fetch('/api/customer/my-trips', { headers: hdrs, credentials: 'same-origin', cache: 'no-store' })
@@ -1467,20 +1499,7 @@
           if (d && d.authRequired) {
             cachedMyTrips = [];
             ['tmaCntAll', 'tmaCntCab', 'tmaCntTour', 'tmaCntTravel', 'tmaCntVac'].forEach(function (id) { setCnt(id, 0); });
-            if (listEl) {
-              listEl.innerHTML = [
-                '<div style="background:#FFFFFF;border:1px solid #E2DDD3;border-radius:16px;padding:24px 18px;text-align:center;box-shadow:0 6px 20px rgba(13,27,42,0.06);">',
-                '  <div style="font-size:16px;font-weight:800;color:#0B2239;margin-bottom:6px;">Sign in to view My Trips</div>',
-                '  <div style="font-size:13px;color:#5A6475;line-height:1.5;margin-bottom:14px;">Access your booked Cabs, Auto Tours, Travel Transfers &amp; Vacation Packages anytime.</div>',
-                '  <button type="button" id="tmaMyTripsSignInBtn" class="tma-vac-orange-btn" style="width:100%;max-width:260px;margin:0 auto 10px;">Sign In / Create Account &rarr;</button>',
-                '  <div><button type="button" id="tmaMyTripsRetryBtn" style="background:none;border:none;color:#1D4ED8;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;">Already signed in? Refresh Trips</button></div>',
-                '</div>'
-              ].join('');
-              var siBtn = document.getElementById('tmaMyTripsSignInBtn');
-              if (siBtn) siBtn.addEventListener('click', function () { openSignInPage(); });
-              var rtBtn = document.getElementById('tmaMyTripsRetryBtn');
-              if (rtBtn) rtBtn.addEventListener('click', loadMyTripsFeed);
-            }
+            renderGuestMyTripsCard();
             return;
           }
           if (!d || !d.success || d.failed) {
@@ -1740,6 +1759,8 @@
       if (captainPollTimer) { clearInterval(captainPollTimer); captainPollTimer = null; }
       persistCustomerAuth(user, role || 'customer', token);
       hydrateUserProfile(user);
+      var heroSi = document.getElementById('tmaTripsHeroSignInBtn');
+      if (heroSi) heroSi.style.display = 'none';
       document.body.classList.remove('tm-pwa-auth-locked');
       loadMyTripsFeed();
     };
@@ -1757,6 +1778,8 @@
       isSessionAuthenticated = false;
       clearCustomerAuth();
       resetGuestProfileHeader();
+      var heroSi = document.getElementById('tmaTripsHeroSignInBtn');
+      if (heroSi) heroSi.style.display = 'inline-flex';
       if (!preserveAuthGate) {
         document.body.classList.remove('tm-pwa-auth-locked');
       }
@@ -2254,27 +2277,145 @@
     document.getElementById('tmaCapRefreshBtn')?.addEventListener('click', loadCaptainFeed);
     document.getElementById('tmaCapLogoutBtn')?.addEventListener('click', performCustomerLogout);
 
+    function showTmaToast(msg) {
+      var prev = document.getElementById('tmaToastEl');
+      if (prev) prev.remove();
+      var t = document.createElement('div');
+      t.id = 'tmaToastEl';
+      t.className = 'tma-toast';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(function () { if (t && t.parentNode) t.parentNode.removeChild(t); }, 2200);
+    }
+
+    function getWishlistItems() {
+      try {
+        var arr = JSON.parse(window.localStorage.getItem('tm_pwa_wishlist_v1') || '[]');
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) { return []; }
+    }
+
+    function saveWishlistItems(items) {
+      try { window.localStorage.setItem('tm_pwa_wishlist_v1', JSON.stringify(items || [])); } catch (_) {}
+      syncWishlistUI();
+    }
+
+    function isWishlistedId(id) {
+      if (!id) return false;
+      return getWishlistItems().some(function (it) { return String(it.id) === String(id); });
+    }
+
+    function favButtonHtml(item) {
+      var fav = isWishlistedId(item.id);
+      return '<button type="button" class="tma-fav-btn' + (fav ? ' is-fav' : '') + '" data-fav-id="' + esc(item.id) + '" data-fav-title="' + esc(item.title || '') + '" data-fav-sub="' + esc(item.subtitle || '') + '" data-fav-img="' + esc(item.image || '') + '" data-fav-href="' + esc(item.href || '/smart-tour-booking?pwa=1') + '" data-fav-kind="' + esc(item.kind || 'tour') + '" aria-label="Save to Wishlist" title="Add to Favorites">' + (fav ? '&#9829;' : '&#9825;') + '</button>';
+    }
+
+    function syncWishlistUI() {
+      var items = getWishlistItems();
+      var cnt = items.length;
+      var badge = document.getElementById('tmaWishlistCountBadge');
+      if (badge) badge.textContent = String(cnt);
+      var dot = document.getElementById('tmaHeaderWishDot');
+      if (dot) dot.style.display = cnt > 0 ? 'block' : 'none';
+      var hdrBtn = document.getElementById('tmaHeaderWishlistBtn');
+      if (hdrBtn && hdrBtn.firstChild && hdrBtn.firstChild.nodeType === 3) {
+        hdrBtn.firstChild.nodeValue = cnt > 0 ? '♥' : '♡';
+      }
+      var idSet = {};
+      items.forEach(function (it) { idSet[String(it.id)] = true; });
+      shell.querySelectorAll('.tma-fav-btn[data-fav-id]').forEach(function (btn) {
+        var isFav = Boolean(idSet[String(btn.getAttribute('data-fav-id'))]);
+        btn.classList.toggle('is-fav', isFav);
+        btn.innerHTML = isFav ? '&#9829;' : '&#9825;';
+      });
+    }
+
+    shell.addEventListener('click', function (ev) {
+      var favBtn = ev.target && ev.target.closest ? ev.target.closest('.tma-fav-btn') : null;
+      if (!favBtn) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      var fid = favBtn.getAttribute('data-fav-id');
+      if (!fid) return;
+      var items = getWishlistItems();
+      var idx = items.findIndex(function (it) { return String(it.id) === String(fid); });
+      if (idx !== -1) {
+        items.splice(idx, 1);
+        saveWishlistItems(items);
+        showTmaToast('Removed from Wishlist');
+      } else {
+        items.unshift({
+          id: fid,
+          title: favBtn.getAttribute('data-fav-title') || 'Saved Tour',
+          subtitle: favBtn.getAttribute('data-fav-sub') || '',
+          image: favBtn.getAttribute('data-fav-img') || '/images/hero-himalaya.jpg',
+          href: favBtn.getAttribute('data-fav-href') || '/smart-tour-booking?pwa=1',
+          kind: favBtn.getAttribute('data-fav-kind') || 'tour'
+        });
+        saveWishlistItems(items);
+        showTmaToast('Added to Wishlist ♥');
+      }
+      var wishPane = shell.querySelector('[data-tma-pane="wishlist"]');
+      if (wishPane && wishPane.classList.contains('is-active')) renderWishlistPane();
+    });
+
     function renderWishlistPane() {
       var wrap = document.getElementById('tmaWishlistWrap');
       if (!wrap) return;
-      var items = [];
-      try { items = JSON.parse(window.localStorage.getItem('tm_pwa_wishlist_v1') || '[]'); } catch (_) {}
-      if (!Array.isArray(items) || items.length === 0) {
+      var items = getWishlistItems();
+      syncWishlistUI();
+      if (!items.length) {
         wrap.innerHTML = [
-          '<div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:24px 18px;text-align:center;box-shadow:0 6px 18px rgba(13,27,42,0.05);">',
-          '  <div style="width:48px;height:48px;margin:0 auto 12px;border-radius:999px;background:#FFF7ED;color:#EA580C;display:flex;align-items:center;justify-content:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>',
-          '  <div style="font-size:16px;font-weight:800;color:#0D1B2A;">Your Wishlist is Empty</div>',
-          '  <p style="font-size:13px;color:#64748B;margin:6px 0 16px;">Save your favorite tours, treks, and destinations here for quick booking.</p>',
-          '  <a href="/smart-tour-booking?pwa=1" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#0D1B2A;color:#FFFFFF;font-size:13px;font-weight:700;text-decoration:none;">Explore Tour Packages &rarr;</a>',
+          '<div class="tma-wish-card" style="display:block;padding:24px 18px;text-align:center;">',
+          '  <div style="width:48px;height:48px;margin:0 auto 12px;border-radius:999px;background:#FFF1F2;color:#E11D48;display:flex;align-items:center;justify-content:center;font-size:22px;">&#9825;</div>',
+          '  <div style="font-size:16px;font-weight:800;">Your Wishlist is Empty</div>',
+          '  <p class="tma-wish-sub" style="font-size:13px;color:#64748B;margin:6px 0 16px;">Tap the heart icon on any tour, vacation, trek, or destination to save it here.</p>',
+          '  <button type="button" data-tma-tab="home" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#0D1B2A;color:#FFFFFF;font-size:13px;font-weight:700;border:none;cursor:pointer;">Explore Tour Packages &rarr;</button>',
           '</div>'
         ].join('');
         return;
       }
-      wrap.innerHTML = items.map(function (it, idx) {
-        return '<div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;"><div><strong style="color:#0D1B2A;font-size:14px;">' + esc(it.title || it.name || 'Saved Trip') + '</strong><div style="font-size:12px;color:#64748B;">' + esc(it.subtitle || it.destination || '') + '</div></div><a href="' + esc(it.href || '/smart-tour-booking?pwa=1') + '" style="padding:7px 12px;border-radius:999px;background:#F59E0B;color:#0D1B2A;font-size:12px;font-weight:700;text-decoration:none;">Book</a></div>';
+      wrap.innerHTML = items.map(function (it) {
+        return [
+          '<div class="tma-wish-card">',
+          '  <img src="' + esc(it.image || '/images/hero-himalaya.jpg') + '" alt="' + esc(it.title || 'Saved Trip') + '" style="width:68px;height:68px;border-radius:10px;object-fit:cover;flex-shrink:0;">',
+          '  <div style="flex:1;min-width:0;">',
+          '    <strong style="display:block;font-size:14px;color:#0D1B2A;line-height:1.25;">' + esc(it.title || it.name || 'Saved Trip') + '</strong>',
+          '    <div class="tma-wish-sub" style="font-size:12px;color:#64748B;margin-top:2px;">' + esc(it.subtitle || it.destination || '') + '</div>',
+          '    <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">',
+          '      <button type="button" class="tma-wish-open-btn" data-wish-kind="' + esc(it.kind || 'tour') + '" data-wish-id="' + esc(it.id) + '" data-wish-href="' + esc(it.href || '/smart-tour-booking?pwa=1') + '" style="padding:6px 12px;border-radius:999px;background:#F59E0B;color:#0D1B2A;font-size:11.5px;font-weight:800;border:none;cursor:pointer;">Book / View &rarr;</button>',
+          '      <button type="button" class="tma-wish-rm-btn" data-wish-rm="' + esc(it.id) + '" style="padding:6px 10px;border-radius:999px;background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;font-size:11px;font-weight:700;cursor:pointer;">Remove</button>',
+          '    </div>',
+          '  </div>',
+          '</div>'
+        ].join('');
       }).join('');
+
+      wrap.querySelectorAll('.tma-wish-open-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var kind = b.getAttribute('data-wish-kind');
+          var id = b.getAttribute('data-wish-id');
+          var href = b.getAttribute('data-wish-href');
+          if (kind === 'vacation' && typeof openVacationDetail === 'function') { openVacationDetail(id); return; }
+          if (kind === 'trek' && typeof openTrekDetail === 'function') { openTrekDetail(id); return; }
+          window.location.href = href;
+        });
+      });
+
+      wrap.querySelectorAll('.tma-wish-rm-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-wish-rm');
+          var next = getWishlistItems().filter(function (it) { return String(it.id) !== String(id); });
+          saveWishlistItems(next);
+          renderWishlistPane();
+          showTmaToast('Removed from Wishlist');
+        });
+      });
     }
     document.getElementById('tmaOpenWishlistBtn')?.addEventListener('click', renderWishlistPane);
+    document.getElementById('tmaHeaderWishlistBtn')?.addEventListener('click', renderWishlistPane);
+    document.getElementById('tmaTripsHeroSignInBtn')?.addEventListener('click', openSignInPage);
+    syncWishlistUI();
 
     function showAppSetStatus(msg) {
       var el = document.getElementById('tmaAppSetStatus');
@@ -2332,10 +2473,22 @@
     });
 
     document.getElementById('tmaAppSetUpdateBtn')?.addEventListener('click', function () {
+      var ubtn = document.getElementById('tmaAppSetUpdateBtn');
+      if (ubtn) { ubtn.disabled = true; ubtn.textContent = 'Checking...'; }
+      var done = function (res) {
+        if (ubtn) { ubtn.disabled = false; ubtn.textContent = 'Check for Updates'; }
+        if (res && res.updated) {
+          showAppSetStatus('New TripMozy update found! Applying & reloading...');
+          setTimeout(function () { window.location.reload(); }, 600);
+        } else {
+          showAppSetStatus('You are on the latest TripMozy app version!');
+        }
+      };
       if (typeof window.tmCheckForAppUpdate === 'function') {
-        window.tmCheckForAppUpdate();
+        Promise.resolve(window.tmCheckForAppUpdate(true)).then(done).catch(function () { done(null); });
+      } else {
+        done(null);
       }
-      showAppSetStatus('Checked for the latest TripMozy app update.');
     });
 
     document.getElementById('tmaAppSetClearCacheBtn')?.addEventListener('click', function () {
@@ -2975,6 +3128,7 @@
             '<article class="tma-place-card" data-vac-pkg-id="' + esc(v.id) + '" style="position:relative;">',
             '  <div style="position:relative;">',
             '    <img class="tma-place-img" src="' + esc(v.image || '/images/circuit-goa.jpg') + '" alt="' + esc(v.title) + '" loading="lazy">',
+            favButtonHtml({ id: v.id, title: v.title, subtitle: v.destination + ' · ₹' + sellPrice.toLocaleString('en-IN') + '/person', image: v.image || '/images/circuit-goa.jpg', href: '/vacation-escape?pwa=1', kind: 'vacation' }),
             badgeHtml,
             '  </div>',
             '  <div class="tma-place-body">',
@@ -3003,6 +3157,7 @@
               '<article class="tma-place-card" data-home-vac-id="' + esc(v.id) + '" style="position:relative;">',
               '  <div style="position:relative;">',
               '    <img class="tma-place-img" src="' + v.image + '" alt="' + esc(v.title) + '">',
+              favButtonHtml({ id: v.id, title: v.title, subtitle: v.destination + ' · ₹' + v.pricePerPersonINR.toLocaleString('en-IN') + '/person', image: v.image, href: '/vacation-escape?pwa=1', kind: 'vacation' }),
               '    <span class="tma-vac-badge-off">' + esc(v.discountBadge) + '</span>',
               '  </div>',
               '  <div class="tma-place-body">',
@@ -3057,6 +3212,7 @@
                 '<article class="tma-place-card" data-intl-pkg-id="' + esc(v.id) + '" style="position:relative;">',
                 '  <div style="position:relative;">',
                 '    <img class="tma-place-img" src="' + esc(v.image || '/images/circuit-golden-triangle.jpg') + '" alt="' + esc(v.title) + '" loading="lazy">',
+                favButtonHtml({ id: v.id, title: v.title, subtitle: v.destination + ' · ₹' + sellPrice.toLocaleString('en-IN') + '/person', image: v.image || '/images/circuit-golden-triangle.jpg', href: '/vacation-escape?pwa=1', kind: 'vacation' }),
                 badgeHtml,
                 '  </div>',
                 '  <div class="tma-place-body">',
@@ -3128,6 +3284,7 @@
                 '<article class="tma-place-card" data-trek-pkg-id="' + esc(t.id) + '" style="position:relative;">',
                 '  <div style="position:relative;">',
                 '    <img class="tma-place-img" src="' + esc(t.image || '/images/hero-himalaya.jpg') + '" alt="' + esc(t.title) + '" loading="lazy">',
+                favButtonHtml({ id: t.id, title: t.title, subtitle: t.destination + ' · ₹' + sellP.toLocaleString('en-IN') + '/person', image: t.image || '/images/hero-himalaya.jpg', href: '/smart-tour-booking?pwa=1', kind: 'trek' }),
                 (badgeTxt ? '    <span class="tma-vac-badge-off">' + esc(badgeTxt) + '</span>' : ''),
                 '  </div>',
                 '  <div class="tma-place-body">',
@@ -3157,6 +3314,7 @@
               '<article class="tma-place-card" data-home-trek-id="' + esc(t.id) + '" style="position:relative;">',
               '  <div style="position:relative;">',
               '    <img class="tma-place-img" src="' + t.image + '" alt="' + esc(t.title) + '">',
+              favButtonHtml({ id: t.id, title: t.title, subtitle: t.destination + ' · ₹' + t.pricePerPersonINR.toLocaleString('en-IN') + '/person', image: t.image, href: '/smart-tour-booking?pwa=1', kind: 'trek' }),
               '    <span class="tma-vac-badge-off">' + esc(t.discountBadge || t.difficulty || 'TREK') + '</span>',
               '  </div>',
               '  <div class="tma-place-body">',
@@ -3663,7 +3821,8 @@
             ? ('<span class="tma-offer-strike">&#8377;' + Number(o.originalPriceINR).toLocaleString('en-IN') + '</span>')
             : '';
           return [
-            '<div class="tma-offer-item">',
+            '<div class="tma-offer-item" style="position:relative;">',
+            favButtonHtml({ id: 'offer-' + (o.id || o.title), title: o.title, subtitle: '₹' + Number(o.offerPriceINR || 0).toLocaleString('en-IN') + ' / person', image: o.imageUrl || '/images/circuit-rajasthan.jpg', href: href, kind: 'offer' }),
             '  <img src="' + esc(o.imageUrl || '/images/circuit-rajasthan.jpg') + '" alt="' + esc(o.title) + '">',
             '  <div style="flex:1;min-width:0;">',
             (o.badge ? '    <span class="tma-badge-off">' + esc(o.badge) + '</span>' : ''),
@@ -3835,7 +3994,8 @@
             var disc = Number(t.discountPercent || 0);
             var href = '/tour-package?id=' + encodeURIComponent(t.id) + '&pwa=1';
             return [
-              '<a href="' + href + '" class="tma-service-card" style="text-decoration:none;color:inherit;">',
+              '<a href="' + href + '" class="tma-service-card" style="text-decoration:none;color:inherit;position:relative;">',
+              favButtonHtml({ id: 'tour-' + t.id, title: t.title, subtitle: (t.destination || '') + ' · ₹' + sell.toLocaleString('en-IN'), image: t.image_url || '/images/hero-himalaya.jpg', href: href, kind: 'tour' }),
               '  <img class="tma-service-img" src="' + esc(t.image_url || '/images/hero-himalaya.jpg') + '" alt="' + esc(t.title) + '" style="height:92px;">',
               '  <div class="tma-service-body" style="padding:10px 10px 11px;">',
               '    <div style="font-size:10px;font-weight:700;color:#9E6B30;text-transform:uppercase;">' + esc(t.destination) + ' · ' + esc(t.duration) + '</div>',
