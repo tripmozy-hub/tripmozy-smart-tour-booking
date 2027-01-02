@@ -2818,8 +2818,12 @@
     }
 
     var currentActiveTab = 'home';
+    var tabHistory = ['home'];
+    try { window.history.replaceState({ tmaTab: 'home' }, ''); } catch (_) {}
     var setTab = function (tabName, opts) {
       if (tabName !== currentActiveTab && !(opts && opts.fromPopState)) {
+        tabHistory.push(tabName);
+        if (tabHistory.length > 25) tabHistory.shift();
         try { window.history.pushState({ tmaTab: tabName }, ''); } catch (_) {}
       }
       currentActiveTab = tabName;
@@ -2842,14 +2846,70 @@
       if (typeof window.tmRefreshPwa3D === 'function') window.tmRefreshPwa3D();
     };
 
+    function goBackTab() {
+      if (tabHistory.length > 1) tabHistory.pop();
+      var prevTab = tabHistory[tabHistory.length - 1] || 'home';
+      if (prevTab === currentActiveTab) prevTab = 'home';
+      if (currentActiveTab === 'inapp-view') {
+        var f = document.getElementById('tmaInAppFrame');
+        if (f) f.setAttribute('src', 'about:blank');
+      }
+      setTab(prevTab, { fromPopState: true });
+    }
+
     window.addEventListener('popstate', function (ev) {
       var st = ev && ev.state;
-      if (st && st.tmaTab) {
+      if (st && st.tmaTab && st.tmaTab !== currentActiveTab) {
+        if (currentActiveTab === 'inapp-view') {
+          var f = document.getElementById('tmaInAppFrame');
+          if (f) f.setAttribute('src', 'about:blank');
+        }
+        if (tabHistory.length > 1) tabHistory.pop();
         setTab(st.tmaTab, { fromPopState: true });
       } else if (currentActiveTab !== 'home') {
-        setTab('home', { fromPopState: true });
+        goBackTab();
       }
     });
+
+    (function initEdgeSwipeBack() {
+      var sx = 0, sy = 0, swiping = false;
+      var attachSwipe = function (target) {
+        if (!target) return;
+        target.addEventListener('touchstart', function (e) {
+          if (currentActiveTab === 'home') { swiping = false; return; }
+          if (e.touches && e.touches.length === 1 && e.touches[0].clientX <= 42) {
+            sx = e.touches[0].clientX;
+            sy = e.touches[0].clientY;
+            swiping = true;
+          } else {
+            swiping = false;
+          }
+        }, { passive: true });
+        target.addEventListener('touchend', function (e) {
+          if (!swiping || !e.changedTouches || !e.changedTouches.length) return;
+          swiping = false;
+          var dx = e.changedTouches[0].clientX - sx;
+          var dy = Math.abs(e.changedTouches[0].clientY - sy);
+          if (dx >= 65 && dy < 65 && currentActiveTab !== 'home') {
+            if (window.history.length > 1) { try { window.history.back(); } catch (_) { goBackTab(); } }
+            else { goBackTab(); }
+          }
+        }, { passive: true });
+      };
+      attachSwipe(shell);
+      var aiFrame = document.getElementById('tmaAiPlannerFrame');
+      if (aiFrame) {
+        aiFrame.addEventListener('load', function () {
+          try { if (aiFrame.contentWindow && aiFrame.contentWindow.document) attachSwipe(aiFrame.contentWindow.document); } catch (_) {}
+        });
+      }
+      var inFrame = document.getElementById('tmaInAppFrame');
+      if (inFrame) {
+        inFrame.addEventListener('load', function () {
+          try { if (inFrame.contentWindow && inFrame.contentWindow.document) attachSwipe(inFrame.contentWindow.document); } catch (_) {}
+        });
+      }
+    })();
 
     function openInAppUrl(url, title) {
       var frame = document.getElementById('tmaInAppFrame');
