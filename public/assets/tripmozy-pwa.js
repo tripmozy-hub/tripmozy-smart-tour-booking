@@ -84,7 +84,7 @@
       var search = String((window.location && window.location.search) || '');
       if (/[?&](?:pwa-app|pwa)=1(?:&|$)/i.test(search)) return false;
       var path = (window.location && window.location.pathname) ? String(window.location.pathname).toLowerCase() : '/';
-      if (/^\/(admin|captain-dashboard|partner-dashboard|vendor-login|track)(\/|\.html)?$/.test(path)) {
+      if (!/^\/(index\.html)?$/.test(path)) {
         return false;
       }
       return true;

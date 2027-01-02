@@ -555,10 +555,10 @@
       '    <button type="button" class="tma-sec-link" data-tma-tab="popular-destinations">See all &rarr;</button>',
       '  </div>',
       '  <section class="tma-dest-grid">',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000"><button type="button" class="tma-fav-btn" data-fav-id="dest-kedarnath" data-fav-title="Kedarnath" data-fav-sub="Himalayan shrines" data-fav-img="/images/covers/kedarnath-temple.jpg" data-fav-href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000" data-fav-kind="dest" aria-label="Add Kedarnath to Wishlist">&#9825;</button><img src="/images/covers/kedarnath-temple.jpg" alt="Kedarnath"><div class="tma-dest-card-body"><div class="tma-dest-name">Kedarnath</div><div class="tma-dest-tag">Himalayan shrines</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Goa&nights=4&budget=38000"><button type="button" class="tma-fav-btn" data-fav-id="dest-goa" data-fav-title="Goa" data-fav-sub="Sun & coastline" data-fav-img="/images/circuit-goa.jpg" data-fav-href="/smart-tour-booking?destination=Goa&nights=4&budget=38000" data-fav-kind="dest" aria-label="Add Goa to Wishlist">&#9825;</button><img src="/images/circuit-goa.jpg" alt="Goa"><div class="tma-dest-card-body"><div class="tma-dest-name">Goa</div><div class="tma-dest-tag">Sun &amp; coastline</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000"><button type="button" class="tma-fav-btn" data-fav-id="dest-darjeeling" data-fav-title="Darjeeling" data-fav-sub="Tea estates & hills" data-fav-img="/images/covers/darjeeling-hills.jpg" data-fav-href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000" data-fav-kind="dest" aria-label="Add Darjeeling to Wishlist">&#9825;</button><img src="/images/covers/darjeeling-hills.jpg" alt="Darjeeling"><div class="tma-dest-card-body"><div class="tma-dest-name">Darjeeling</div><div class="tma-dest-tag">Tea estates &amp; hills</div></div></a>',
-      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000"><button type="button" class="tma-fav-btn" data-fav-id="dest-kashmir" data-fav-title="Kashmir" data-fav-sub="Lakes & meadows" data-fav-img="/images/covers/kashmir-alpine.jpg" data-fav-href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000" data-fav-kind="dest" aria-label="Add Kashmir to Wishlist">&#9825;</button><img src="/images/covers/kashmir-alpine.jpg" alt="Kashmir"><div class="tma-dest-card-body"><div class="tma-dest-name">Kashmir</div><div class="tma-dest-tag">Lakes &amp; meadows</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000&pwa=1"><button type="button" class="tma-fav-btn" data-fav-id="dest-kedarnath" data-fav-title="Kedarnath" data-fav-sub="Himalayan shrines" data-fav-img="/images/covers/kedarnath-temple.jpg" data-fav-href="/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000&pwa=1" data-fav-kind="dest" aria-label="Add Kedarnath to Wishlist">&#9825;</button><img src="/images/covers/kedarnath-temple.jpg" alt="Kedarnath"><div class="tma-dest-card-body"><div class="tma-dest-name">Kedarnath</div><div class="tma-dest-tag">Himalayan shrines</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Goa&nights=4&budget=38000&pwa=1"><button type="button" class="tma-fav-btn" data-fav-id="dest-goa" data-fav-title="Goa" data-fav-sub="Sun & coastline" data-fav-img="/images/circuit-goa.jpg" data-fav-href="/smart-tour-booking?destination=Goa&nights=4&budget=38000&pwa=1" data-fav-kind="dest" aria-label="Add Goa to Wishlist">&#9825;</button><img src="/images/circuit-goa.jpg" alt="Goa"><div class="tma-dest-card-body"><div class="tma-dest-name">Goa</div><div class="tma-dest-tag">Sun &amp; coastline</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000&pwa=1"><button type="button" class="tma-fav-btn" data-fav-id="dest-darjeeling" data-fav-title="Darjeeling" data-fav-sub="Tea estates & hills" data-fav-img="/images/covers/darjeeling-hills.jpg" data-fav-href="/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000&pwa=1" data-fav-kind="dest" aria-label="Add Darjeeling to Wishlist">&#9825;</button><img src="/images/covers/darjeeling-hills.jpg" alt="Darjeeling"><div class="tma-dest-card-body"><div class="tma-dest-name">Darjeeling</div><div class="tma-dest-tag">Tea estates &amp; hills</div></div></a>',
+      '    <a class="tma-dest-card" href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000&pwa=1"><button type="button" class="tma-fav-btn" data-fav-id="dest-kashmir" data-fav-title="Kashmir" data-fav-sub="Lakes & meadows" data-fav-img="/images/covers/kashmir-alpine.jpg" data-fav-href="/smart-tour-booking?destination=Kashmir&nights=5&budget=45000&pwa=1" data-fav-kind="dest" aria-label="Add Kashmir to Wishlist">&#9825;</button><img src="/images/covers/kashmir-alpine.jpg" alt="Kashmir"><div class="tma-dest-card-body"><div class="tma-dest-name">Kashmir</div><div class="tma-dest-tag">Lakes &amp; meadows</div></div></a>',
       '  </section>',
 
       // TRAVEL INSPIRATION
@@ -1187,7 +1187,6 @@
         window.localStorage.setItem('tm_customer_role', finalRole);
         if (token) {
           window.sessionStorage.setItem('tm_customer_session_token', token);
-          window.localStorage.setItem('tm_customer_session_token', token);
         }
         if (user) {
           var uJson = JSON.stringify(user);
@@ -1763,6 +1762,7 @@
       if (heroSi) heroSi.style.display = 'none';
       document.body.classList.remove('tm-pwa-auth-locked');
       loadMyTripsFeed();
+      if (typeof syncServerWishlistOnLogin === 'function') syncServerWishlistOnLogin();
     };
 
     var openSignInPage = function () {
@@ -2295,9 +2295,40 @@
       } catch (_) { return []; }
     }
 
-    function saveWishlistItems(items) {
+    function saveWishlistItems(items, skipRemoteSync) {
       try { window.localStorage.setItem('tm_pwa_wishlist_v1', JSON.stringify(items || [])); } catch (_) {}
       syncWishlistUI();
+      if (!skipRemoteSync && isSessionAuthenticated) {
+        var tok = getCustomerToken();
+        var hdrs = { 'Content-Type': 'application/json' };
+        if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+        fetch('/api/customer/wishlist', {
+          method: 'POST',
+          headers: hdrs,
+          credentials: 'same-origin',
+          body: JSON.stringify({ items: items || [] })
+        }).catch(function () {});
+      }
+    }
+    function syncServerWishlistOnLogin() {
+      var tok = getCustomerToken();
+      var hdrs = tok ? { 'Authorization': 'Bearer ' + tok } : {};
+      fetch('/api/customer/wishlist', { headers: hdrs, credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !Array.isArray(d.items)) return;
+          var local = getWishlistItems();
+          var seen = {};
+          var merged = [];
+          local.concat(d.items).forEach(function (it) {
+            if (!it || !it.id || seen[String(it.id)]) return;
+            seen[String(it.id)] = true;
+            merged.push(it);
+          });
+          saveWishlistItems(merged, merged.length === d.items.length && local.length === 0);
+          var wishPane = shell.querySelector('[data-tma-pane="wishlist"]');
+          if (wishPane && wishPane.classList.contains('is-active')) renderWishlistPane();
+        }).catch(function () {});
     }
 
     function isWishlistedId(id) {
@@ -3437,54 +3468,124 @@
             return;
           }
           var btn = document.getElementById('tmaVacConfirmBtn');
+          if (!isSessionAuthenticated && !hasCachedCustomerAuth()) {
+            if (al) {
+              al.className = 'tma-auth-alert is-error';
+              al.textContent = 'Please sign in first to confirm your booking.';
+            }
+            openSignInPage();
+            return;
+          }
           btn.disabled = true;
-          btn.textContent = 'Confirming Booking...';
+          btn.textContent = 'Checking Payment...';
 
           var tok = getCustomerToken();
           var hdrs = { 'Content-Type': 'application/json' };
           if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
 
+          var bookingPayload = {
+            packageId: selectedVacPkg ? selectedVacPkg.id : 'andaman-paradise',
+            trekId: selectedVacPkg ? selectedVacPkg.id : undefined,
+            passengerName: document.getElementById('tmaVacFullName').value.trim(),
+            age: document.getElementById('tmaVacAge').value,
+            contactNumber: document.getElementById('tmaVacPhone').value.trim(),
+            numPeople: document.getElementById('tmaVacPeople').value,
+            pickupAddress: document.getElementById('tmaVacPickup').value.trim(),
+            destination: document.getElementById('tmaVacDest').value.trim(),
+            travelDate: document.getElementById('tmaVacFormDate').value,
+            specialRequirements: document.getElementById('tmaVacSpecial').value.trim()
+          };
           var bookingEndpoint = selectedPkgMode === 'trek' ? '/api/trek-bookings' : '/api/vacation-bookings';
           if (window.TripMozyAnalytics) window.TripMozyAnalytics.track('booking_submitted', { pagePath: '/pwa/' + (selectedPkgMode === 'trek' ? 'trekkings' : (selectedPkgMode === 'international' ? 'international' : 'vacation-booking')) });
-          fetch(bookingEndpoint, {
-            method: 'POST',
-            headers: hdrs,
-            credentials: 'same-origin',
-            body: JSON.stringify({
-              packageId: selectedVacPkg ? selectedVacPkg.id : 'andaman-paradise',
-              trekId: selectedVacPkg ? selectedVacPkg.id : undefined,
-              passengerName: document.getElementById('tmaVacFullName').value.trim(),
-              age: document.getElementById('tmaVacAge').value,
-              contactNumber: document.getElementById('tmaVacPhone').value.trim(),
-              numPeople: document.getElementById('tmaVacPeople').value,
-              pickupAddress: document.getElementById('tmaVacPickup').value.trim(),
-              destination: document.getElementById('tmaVacDest').value.trim(),
-              travelDate: document.getElementById('tmaVacFormDate').value,
-              specialRequirements: document.getElementById('tmaVacSpecial').value.trim()
-            })
-          }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-            .then(function (res) {
-              if (!res.ok) {
-                if (al) {
-                  al.className = 'tma-auth-alert is-error';
-                  al.textContent = (res.d && res.d.error) || 'Could not confirm vacation booking';
+
+          var submitFinalBooking = function (paymentMeta) {
+            btn.textContent = 'Confirming Booking...';
+            var payload = Object.assign({}, bookingPayload, paymentMeta || {});
+            return fetch(bookingEndpoint, {
+              method: 'POST',
+              headers: hdrs,
+              credentials: 'same-origin',
+              body: JSON.stringify(payload)
+            }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+              .then(function (res) {
+                if (!res.ok) {
+                  if (al) {
+                    al.className = 'tma-auth-alert is-error';
+                    al.textContent = (res.d && res.d.error) || 'Could not confirm vacation booking';
+                  }
+                  return;
                 }
-                return;
-              }
-              var b = res.d.booking;
-              if (window.TripMozyAnalytics) window.TripMozyAnalytics.track('booking_confirmed', { pagePath: '/pwa/' + (selectedPkgMode === 'trek' ? 'trekkings' : (selectedPkgMode === 'international' ? 'international' : 'vacation-confirmed')) });
-              var refEl = document.getElementById('tmaVacConfRef');
-              if (refEl) refEl.textContent = b.bookingReference;
-              var detEl = document.getElementById('tmaVacConfDetails');
-              if (detEl) {
-                detEl.innerHTML =
-                  '<div><strong>Package:</strong> ' + esc(b.packageTitle) + '</div>' +
-                  '<div><strong>Destination:</strong> ' + esc(b.destination) + '</div>' +
-                  '<div><strong>Travel Date:</strong> ' + esc(b.travelDate) + ' – ' + esc(b.returnDate) + '</div>' +
-                  '<div><strong>Guests:</strong> ' + esc(String(b.numTravelers)) + ' People</div>' +
-                  '<div><strong>Total Amount:</strong> ₹' + Number(b.totalAmountINR).toLocaleString('en-IN') + '</div>';
-              }
-              setTab('vacation-confirmed');
+                var b = res.d.booking;
+                if (window.TripMozyAnalytics) window.TripMozyAnalytics.track('booking_confirmed', { pagePath: '/pwa/' + (selectedPkgMode === 'trek' ? 'trekkings' : (selectedPkgMode === 'international' ? 'international' : 'vacation-confirmed')) });
+                var refEl = document.getElementById('tmaVacConfRef');
+                if (refEl) refEl.textContent = b.bookingReference;
+                var detEl = document.getElementById('tmaVacConfDetails');
+                if (detEl) {
+                  detEl.innerHTML =
+                    '<div><strong>Package:</strong> ' + esc(b.packageTitle) + '</div>' +
+                    '<div><strong>Destination:</strong> ' + esc(b.destination) + '</div>' +
+                    '<div><strong>Travel Date:</strong> ' + esc(b.travelDate) + ' – ' + esc(b.returnDate) + '</div>' +
+                    '<div><strong>Guests:</strong> ' + esc(String(b.numTravelers)) + ' People</div>' +
+                    '<div><strong>Total Amount:</strong> ₹' + Number(b.totalAmountINR).toLocaleString('en-IN') + '</div>';
+                }
+                setTab('vacation-confirmed');
+              });
+          };
+
+          fetch('/api/payment/config', { credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : { isPaused: true }; })
+            .catch(function () { return { isPaused: true }; })
+            .then(function (cfg) {
+              if (!cfg || cfg.isPaused) return submitFinalBooking({});
+              return fetch('/api/payments/razorpay/package-order', {
+                method: 'POST',
+                headers: hdrs,
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                  packageId: bookingPayload.packageId,
+                  trekId: bookingPayload.trekId,
+                  numPeople: bookingPayload.numPeople,
+                  mode: selectedPkgMode === 'trek' ? 'trek' : 'vacation'
+                })
+              }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+                .then(function (ordRes) {
+                  if (!ordRes.ok || !ordRes.d || !ordRes.d.orderId) {
+                    throw new Error((ordRes.d && ordRes.d.error) || 'Could not start Razorpay payment');
+                  }
+                  var ensureRzp = function () {
+                    if (window.Razorpay) return Promise.resolve();
+                    return new Promise(function (resolve, reject) {
+                      var s = document.createElement('script');
+                      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+                      s.onload = resolve;
+                      s.onerror = function () { reject(new Error('Could not load Razorpay Checkout')); };
+                      document.head.appendChild(s);
+                    });
+                  };
+                  return ensureRzp().then(function () {
+                    return new Promise(function (resolve, reject) {
+                      var rzp = new window.Razorpay({
+                        key: ordRes.d.keyId,
+                        amount: ordRes.d.amountPaise,
+                        currency: ordRes.d.currency || 'INR',
+                        name: 'TripMozy',
+                        description: '30% Advance Booking Deposit',
+                        order_id: ordRes.d.orderId,
+                        prefill: { name: bookingPayload.passengerName, contact: bookingPayload.contactNumber },
+                        handler: function (resp) {
+                          resolve({
+                            razorpayOrderId: resp.razorpay_order_id,
+                            razorpayPaymentId: resp.razorpay_payment_id,
+                            razorpaySignature: resp.razorpay_signature,
+                            orderToken: ordRes.d.orderToken
+                          });
+                        },
+                        modal: { ondismiss: function () { reject(new Error('Payment cancelled before completion.')); } }
+                      });
+                      rzp.open();
+                    });
+                  }).then(submitFinalBooking);
+                });
             })
             .catch(function (err) {
               if (al) {

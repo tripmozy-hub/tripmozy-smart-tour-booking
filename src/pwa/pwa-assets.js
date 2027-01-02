@@ -341,24 +341,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shared client scripts & manifest: Stale-while-revalidate for instant APK-like launch + background freshness
+  // Shared client scripts & manifest: Network-first with cache fallback so deployed JS fixes apply immediately
   if (url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(req);
-        const networkFetch = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
-          .then((res) => {
-            if (res && res.ok && !res.redirected && res.type === 'basic') {
-              cache.put(req, res.clone()).catch(() => {});
-            }
+        try {
+          const res = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
+          if (res && res.ok && !res.redirected && res.type === 'basic') {
+            cache.put(req, res.clone()).catch(() => {});
             return res;
-          })
-          .catch(() => null);
-        if (cached) {
-          return cached;
-        }
-        const netRes = await networkFetch;
-        return netRes || (await cache.match(req, { ignoreSearch: true })) || Response.error();
+          }
+        } catch (_) {}
+        const cached = await cache.match(req, { ignoreSearch: true });
+        return cached || Response.error();
       })
     );
     return;

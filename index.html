@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>TripMozy — Private India Journeys &amp; Direct Tour Commissioning</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png?v=tm2026">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=tm2026">
+  <link rel="shortcut icon" href="/favicon.ico?v=tm2026">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#14171C">
@@ -17,6 +17,28 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="TripMozy">
+  <script>
+    (function () {
+      try {
+        var qs = new URLSearchParams(window.location.search);
+        var forceWeb = qs.get('web') === '1';
+        if (forceWeb) {
+          sessionStorage.removeItem('tm_pwa_shell_mode');
+          return;
+        }
+        var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+        var isPwaQuery = qs.get('pwa-app') === '1' || qs.get('pwa') === '1';
+        if (isStandalone || isPwaQuery || sessionStorage.getItem('tm_pwa_shell_mode') === '1') {
+          if (isPwaQuery || isStandalone) sessionStorage.setItem('tm_pwa_shell_mode', '1');
+          document.documentElement.classList.add('tm-pwa-booting');
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    html.tm-pwa-booting body > *:not(#tmPwaAppShell):not(#tmaAuthOverlay):not(#tmaAuthGate):not(#tmaResetModal):not(#tmPwaWelcome):not(#tmPwaRoot):not(#tmUpdateBanner):not(#tmHelpRoot):not(.toast) { display: none !important; }
+    html.tm-pwa-booting body { background: #F4F7FC url('/images/app-bg.jpg') center/cover no-repeat fixed !important; min-height: 100vh; }
+  </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">

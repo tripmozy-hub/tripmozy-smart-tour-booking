@@ -2892,7 +2892,8 @@
       const token = getAdminToken();
       return {
         ...extra,
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        ...(window._adminRevToken ? { 'x-revenue-token': window._adminRevToken } : {})
     };
     }
 
@@ -6884,6 +6885,8 @@
   async function toggleAdminRevenueVisibility() {
     if (adminRevenueUnlocked) {
       adminRevenueUnlocked = false;
+      window._adminRevToken = '';
+      try { await fetch('/api/admin/revenue/lock', { method: 'POST', headers: getAdminHeaders(), credentials: 'same-origin' }); } catch (_) {}
       applyAdminRevenueMask();
       return;
     }
@@ -6908,7 +6911,9 @@
       });
       const verData = await verRes.json();
       if (!verRes.ok || !verData.unlocked) throw new Error(verData.error || 'Invalid OTP');
+      window._adminRevToken = verData.revenueToken || '';
       adminRevenueUnlocked = true;
+      await loadAllAdminData(true);
       applyAdminRevenueMask();
     } catch (err) {
       alert(err.message);

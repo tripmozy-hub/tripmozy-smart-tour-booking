@@ -1361,9 +1361,7 @@ class AuthService {
 
     const genericAuthErr = 'Invalid email/phone or password. Please check your credentials or use "Forgot / Reset Password".';
     if (!user) {
-      const noAccErr = new Error('No account found with this email/phone. Please create an account first.');
-      noAccErr.accountNotFound = true;
-      throw noAccErr;
+      throw new Error(genericAuthErr);
     }
     if (user.status === 'suspended') {
       throw new Error('Your account is currently suspended. Please contact TripMozy support.');

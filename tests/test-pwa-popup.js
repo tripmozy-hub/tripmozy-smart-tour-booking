@@ -133,7 +133,7 @@ async function main() {
           dlVisible: document.getElementById('tmPwaRoot')?.classList.contains('is-visible') || false,
           updVisible: Boolean(document.getElementById('tmUpdateBanner')),
           iconLoaded: Boolean(icon && icon.complete && icon.naturalWidth === 192 && icon.naturalHeight === 192),
-          promptShownFlag: localStorage.getItem('tm_pwa_prompt_shown_v1')
+          promptShownFlag: localStorage.getItem('tm_pwa_prompt_dismissed_v2')
         };
       })()`);
       if (s1 && s1.dlVisible && s1.iconLoaded) break;
@@ -141,7 +141,7 @@ async function main() {
     assert.strictEqual(s1.dlVisible, true, 'Fresh visitor on marketplace homepage must see Download App popup');
     assert.strictEqual(s1.updVisible, false, 'Fresh visitor must not see Update popup');
     assert.strictEqual(s1.iconLoaded, true, 'Download App popup must render 192x192 PWA app logo cleanly');
-    assert.strictEqual(s1.promptShownFlag, '1', 'Showing Download App popup once must persist tm_pwa_prompt_shown_v1');
+    assert.ok(Number(s1.promptShownFlag) > 0, 'Showing Download App popup once must persist tm_pwa_prompt_dismissed_v2');
 
     // 4. Reloading homepage without clicking Not Now must NOT show Download App popup again
     await send('Page.navigate', { url: `${base}/` });
@@ -151,7 +151,7 @@ async function main() {
 
     // 5. Clicking Not Now after clearing only prompt-shown flag still records dismissal permanently across reload
     await evalJs(`(() => {
-      localStorage.removeItem('tm_pwa_prompt_shown_v1');
+      localStorage.removeItem('tm_pwa_prompt_dismissed_v2');
       document.cookie = 'tm_pwa_prompt_shown=; path=/; max-age=0';
       return true;
     })()`);
@@ -253,8 +253,9 @@ async function main() {
     assert.strictEqual(sInstalled.smartHotelUnderAutoPlanner, true, 'Smart Hotel Booking must appear under Auto Tour Planner');
 
     // Verify AI Trip Planner opens natively inside the PWA app shell
+    await evalJs(`document.getElementById('tmaAiQuickBtn').click(); true;`);
+    await new Promise((r) => setTimeout(r, 700));
     const sAiOpen = await evalJs(`(() => {
-      document.getElementById('tmaAiQuickBtn').click();
       const pane = document.querySelector('[data-tma-pane="ai-planner"]');
       const frame = document.getElementById('tmaAiPlannerFrame');
       return {

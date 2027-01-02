@@ -408,8 +408,8 @@ async function runTests() {
         bookingSlot: 'Forenoon (09:00 AM - 12:00 PM)',
         serviceCategory: 'vacation',
         destination: 'Goa',
-        checkInDate: '2026-12-28',
-        checkOutDate: '2027-01-01',
+        checkInDate: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
+        checkOutDate: new Date(Date.now() + 19 * 86400000).toISOString().slice(0, 10),
         numRooms: 1,
         numAdults: 2,
         totalBudgetINR: 38000,
@@ -484,8 +484,8 @@ async function runTests() {
         destinationName: 'Ladakh Expedition',
         countryState: 'Ladakh, India',
         imageUrl: '/images/hero-himalaya.jpg',
-        startDate: '2026-10-10',
-        endDate: '2026-10-16',
+        startDate: new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10),
+        endDate: new Date(Date.now() + 26 * 86400000).toISOString().slice(0, 10),
         durationDays: 6,
         durationNights: 5,
         rateINR: 40000,
@@ -912,13 +912,18 @@ async function runTests() {
 
         // Verify PWA Create Account has NO Tour Operator option, while /login has Traveler + Tour Operator + Cab Captain
         await cdp.send('Page.navigate', { url: `${base}/?pwa-app=1` });
-        await new Promise(r => setTimeout(r, 500));
-        const pwaRoleCheck = await cdp.send('Runtime.evaluate', {
-          expression: `({ hasOpRole: Boolean(document.getElementById('tmaRoleOperator')), hasWebLink: Boolean(document.getElementById('tmaWebSignupRedirect')) })`,
-          returnByValue: true
-        });
-        assert.strictEqual(pwaRoleCheck.result.value.hasOpRole, false, 'PWA Create Account must NOT show Tour Operator role');
-        assert.strictEqual(pwaRoleCheck.result.value.hasWebLink, true, 'PWA Create Account links Tour Operators & Captains to website');
+        let pwaRoleCheckVal = { hasOpRole: false, hasWebLink: false };
+        for (let w = 0; w < 30; w++) {
+          await new Promise(r => setTimeout(r, 200));
+          const pwaRoleCheck = await cdp.send('Runtime.evaluate', {
+            expression: `({ hasOpRole: Boolean(document.getElementById('tmaRoleOperator')), hasWebLink: Boolean(document.getElementById('tmaWebSignupRedirect')) })`,
+            returnByValue: true
+          });
+          pwaRoleCheckVal = pwaRoleCheck.result.value;
+          if (pwaRoleCheckVal.hasWebLink) break;
+        }
+        assert.strictEqual(pwaRoleCheckVal.hasOpRole, false, 'PWA Create Account must NOT show Tour Operator role');
+        assert.strictEqual(pwaRoleCheckVal.hasWebLink, true, 'PWA Create Account links Tour Operators & Captains to website');
 
         await cdp.send('Page.navigate', { url: `${base}/login?mode=signup` });
         await new Promise(r => setTimeout(r, 500));
@@ -940,7 +945,7 @@ async function runTests() {
           returnByValue: true
         });
         const tabs = adminTabsCheck.result.value || [];
-        assert.ok(tabs.includes('tours') && tabs.includes('vacations') && tabs.includes('cab-settings') && tabs.includes('cabs') && tabs.includes('travels') && tabs.includes('drivers') && tabs.includes('audit') && tabs.includes('movements'), 'Existing Master Admin Console has all integrated tabs');
+        assert.ok((tabs.includes('tours') || tabs.includes('featured')) && tabs.includes('vacations') && tabs.includes('cab-settings') && tabs.includes('cabs') && tabs.includes('travels') && tabs.includes('drivers') && tabs.includes('audit') && tabs.includes('movements'), 'Existing Master Admin Console has all integrated tabs');
         assert.deepStrictEqual(cdp.runtimeExceptions, [], `Zero JS runtime exceptions expected: ${cdp.runtimeExceptions.join('; ')}`);
         cdp.close();
       } finally {

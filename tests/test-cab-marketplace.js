@@ -78,10 +78,10 @@ test('Cab Vendor Marketplace: advance booking, two-way bargaining, 30% payment, 
   assert.equal(reqRes.ride.marketplaceStatus, 'REQUESTED');
   assert.ok(reqRes.distributedCount >= 1);
 
-  // Unpaid pre-booked cab cannot bypass 30% confirmation payment via direct acceptRide
+  // Unpaid pre-booked cab cannot bypass 20% confirmation payment via direct acceptRide
   assert.throws(
     () => cab.acceptRide({ rideId: reqRes.ride.id, vendorId: v1, actorContext: v1Ctx }),
-    /30%.*confirmation payment/i
+    /20%.*confirmation payment/i
   );
 
   const custUser = { id: reqRes.ride.customerId, role: 'customer' };
@@ -124,8 +124,8 @@ test('Cab Vendor Marketplace: advance booking, two-way bargaining, 30% payment, 
   });
   assert.equal(agreedRide.marketplaceStatus, 'PRICE_AGREED');
   assert.equal(agreedRide.agreedFareINR, 1000);
-  assert.equal(agreedRide.depositAmountINR, 300);
-  assert.equal(agreedRide.remainingBalanceINR, 700);
+  assert.equal(agreedRide.depositAmountINR, 200);
+  assert.equal(agreedRide.remainingBalanceINR, 800);
 
   // Concurrent/duplicate acceptance blocked
   assert.throws(
@@ -133,13 +133,13 @@ test('Cab Vendor Marketplace: advance booking, two-way bargaining, 30% payment, 
     /already|no longer/i
   );
 
-  // 4. 30% confirmation payment order & server-side verification
+  // 4. 20% confirmation payment order & server-side verification
   const order = await mkt.createDepositPaymentOrder({ rideId: reqRes.ride.id, user: custUser });
-  assert.equal(order.amountINR, 300);
+  assert.equal(order.amountINR, 200);
   const confirmed = mkt.verifyDepositPayment({
     rideId: reqRes.ride.id,
     orderId: order.orderId,
-    paymentId: 'pay_test_300',
+    paymentId: 'pay_test_200',
     signature: 'demo_verified',
     user: custUser
   });
@@ -182,7 +182,7 @@ test('Cab Vendor Marketplace: advance booking, two-way bargaining, 30% payment, 
   assert.equal(scheduledForTravel.length, 1);
   assert.equal(scheduledForTravel[0].rideReference, confirmed.rideReference);
   assert.equal(scheduledForTravel[0].agreedFareINR, 1000);
-  assert.equal(scheduledForTravel[0].depositAmountINR, 300);
+  assert.equal(scheduledForTravel[0].depositAmountINR, 200);
 
   try { fs.unlinkSync(tmpDb); } catch (_) {}
 });

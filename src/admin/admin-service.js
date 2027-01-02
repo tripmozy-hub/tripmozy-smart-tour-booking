@@ -582,8 +582,8 @@ class AdminService {
     const actorContext = payload.actorContext;
     this.assertAdmin(actorContext);
     const id = this.db.uuid();
-    const title = String(payload.title || '').trim();
-    const destination = String(payload.destination || payload.location || payload.city || '').trim();
+    const title = String(payload.title || payload.destinationName || '').trim();
+    const destination = String(payload.destination || payload.location || payload.city || payload.countryState || '').trim();
     if (!title || title.length < 2) throw new Error('Package title is required (min 2 characters)');
     if (!destination || destination.length < 2) throw new Error('Destination is required (min 2 characters)');
 
@@ -609,8 +609,8 @@ class AdminService {
       sellNum = discountPct > 0 ? Math.round(origNum * (1 - discountPct / 100)) : origNum;
     }
 
-    const daysNum = parseInt(payload.days, 10) || (payload.duration ? parseDurationDays(payload.duration) : ((parseInt(payload.nights, 10) || 4) + 1));
-    const nightsNum = parseInt(payload.nights, 10) || Math.max(1, daysNum - 1);
+    const daysNum = parseInt(payload.days || payload.durationDays, 10) || (payload.duration ? parseDurationDays(payload.duration) : ((parseInt(payload.nights || payload.durationNights, 10) || 4) + 1));
+    const nightsNum = parseInt(payload.nights || payload.durationNights, 10) || Math.max(1, daysNum - 1);
     const durationStr = String(payload.duration || '').trim() || `${daysNum} Days`;
 
     const badge = String(payload.badge || '').trim() || (discountPct > 0 ? `${discountPct}% OFF` : (payload.isFeatured ? 'Featured' : ''));

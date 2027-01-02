@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>TripMozy Admin Panel</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="64x64" href="/images/tripmozy-logo.png?v=tm2026">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=tm2026">
+  <link rel="shortcut icon" href="/favicon.ico?v=tm2026">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#FFFFFF">
@@ -1414,8 +1414,11 @@
           <div class="stat-label-luxury">Total Marketplace GMV</div>
           <div class="stat-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="M6 13l8.5 8"/><path d="M6 13h3a4.5 4.5 0 0 0 0-10"/></svg></div>
         </div>
-        <div class="stat-num-luxury gold" id="statGmv">₹0</div>
-        <div class="stat-sub-luxury">Gross tour package volume</div>
+        <div class="stat-num-luxury gold" id="statGmv">₹ •••••</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px;">
+          <div class="stat-sub-luxury" style="margin:0;">Gross tour package volume</div>
+          <button type="button" id="adminRevToggleBtn" onclick="toggleAdminRevenueVisibility()" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">Unlock via Gmail OTP</button>
+        </div>
       </div>
     </section>
 
@@ -1495,6 +1498,9 @@
         <button class="nav-tab-luxury" data-admin-tab="settings" onclick="switchAdminTab('settings')">
           <span>Settings</span>
         </button>
+        <button class="nav-tab-luxury" data-admin-tab="profile" onclick="switchAdminTab('profile')">
+          <span>My Profile</span>
+        </button>
         <button class="nav-tab-luxury" data-admin-tab="audit" onclick="switchAdminTab('audit')">
           <span>Audit Logs</span>
         </button>
@@ -1505,9 +1511,12 @@
       <!-- TAB 0: UNIFIED EXECUTIVE DASHBOARD -->
     <div id="tabDashboard" class="tab-pane" style="display: none;">
       <div id="adminOverviewContainer" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:22px;"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap;">
         <h3 style="font-size:16px;font-weight:700;color:#0B2239;">Live Cab Tracking, Safety &amp; Companion Telemetry</h3>
-        <button type="button" class="btn-header-luxury" onclick="switchAdminTab('settings');switchSettingsSubTab('tracking');">Configure Settings &rarr;</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-header-luxury" style="background:#FEF2F2;color:#B91C1C;border-color:#FECACA;" onclick="resetAllAdminBookings()">Reset All Bookings to 0</button>
+          <button type="button" class="btn-header-luxury" onclick="switchAdminTab('settings');switchSettingsSubTab('tracking');">Configure Settings &rarr;</button>
+        </div>
       </div>
       <div id="adminTrackingWidgetsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;"></div>
     </div>
@@ -2095,9 +2104,13 @@
       <div id="adminDriversContainer" class="movements-stream"></div>
     </div>
 
-    <!-- TAB 9: PAYMENTS & ESCROW LEDGER -->
+    <!-- TAB 9: PAYMENTS & ESCROW LEDGER + REFUNDS -->
     <div id="tabPayments" class="tab-pane" style="display: none;">
-      <div class="table-container-luxury">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <button type="button" class="filter-pill active" id="paySubBtnLedger" onclick="switchPaymentsSubTab('ledger')">Payment &amp; Escrow Ledger</button>
+        <button type="button" class="filter-pill" id="paySubBtnRefunds" onclick="switchPaymentsSubTab('refunds')">Refund Requests <span id="badgeRefundPending" style="margin-left:4px;background:#DC2626;color:#fff;padding:1px 7px;border-radius:999px;font-size:11px;">0</span></button>
+      </div>
+      <div id="adminPaymentsLedgerBox" class="table-container-luxury">
         <table>
           <thead>
             <tr>
@@ -2112,6 +2125,24 @@
           </thead>
           <tbody id="adminPaymentsTableBody"></tbody>
         </table>
+      </div>
+      <div id="adminRefundsBox" style="display:none;">
+        <div id="adminRefundAlert" style="display:none;padding:11px 14px;border-radius:10px;font-size:13px;font-weight:700;margin-bottom:12px;"></div>
+        <div class="table-container-luxury">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference &amp; Type</th>
+                <th>Customer Details</th>
+                <th>Destination &amp; Reason</th>
+                <th>Paid &amp; Razorpay ID</th>
+                <th>Refund Amount (₹)</th>
+                <th>Status &amp; Razorpay Action</th>
+              </tr>
+            </thead>
+            <tbody id="adminRefundsTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -2128,6 +2159,66 @@
       </div>
       <div id="adminTrackingCompanionPanel"></div>
       <div id="adminSettingsContainer" style="display:none;"></div>
+    </div>
+
+    <!-- TAB: ADMIN PERSONAL PROFILE, GMAIL & PASSWORD -->
+    <div id="tabProfile" class="tab-pane" style="display: none;">
+      <div id="adminProfileAlert" style="display:none;padding:12px 14px;border-radius:10px;font-size:13px;font-weight:700;margin-bottom:14px;"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
+        <div class="stat-card-luxury" style="padding:22px;">
+          <h3 style="margin:0 0 6px;font-size:17px;color:#0B2239;">Admin Personal Details &amp; Gmail</h3>
+          <p style="margin:0 0 16px;font-size:12.5px;color:#64748B;">Update your name, contact phone, city, address, or login Gmail address.</p>
+          <form id="adminPersonalForm" onsubmit="saveAdminPersonalDetails(event)" style="display:grid;gap:12px;">
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Full Name *</label>
+              <input type="text" id="adminProfName" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Phone Number</label>
+              <input type="text" id="adminProfPhone" placeholder="+91 96418 66181" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">City</label>
+                <input type="text" id="adminProfCity" placeholder="Kolkata" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+              </div>
+              <div>
+                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Address</label>
+                <input type="text" id="adminProfAddress" placeholder="Office / Home address" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+              </div>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Admin Gmail / Login Email *</label>
+              <input type="email" id="adminProfEmail" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Current Password <span style="font-weight:500;color:#64748B;">(required only if changing Gmail)</span></label>
+              <input type="password" id="adminProfCurPassForEmail" placeholder="Enter current password to confirm Gmail change" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <button type="submit" id="adminProfSaveBtn" class="btn-header-luxury" style="background:#0B2239;color:#FFFFFF;justify-content:center;padding:11px 16px;">Save Personal Details &amp; Gmail</button>
+          </form>
+        </div>
+
+        <div class="stat-card-luxury" style="padding:22px;">
+          <h3 style="margin:0 0 6px;font-size:17px;color:#0B2239;">Update Admin Password</h3>
+          <p style="margin:0 0 16px;font-size:12.5px;color:#64748B;">Change your TripMozy Admin Panel master login password.</p>
+          <form id="adminPasswordForm" onsubmit="saveAdminPassword(event)" style="display:grid;gap:12px;">
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Current Password *</label>
+              <input type="password" id="adminProfCurPass" required placeholder="Enter current password" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">New Password (min 8 characters) *</label>
+              <input type="password" id="adminProfNewPass" required minlength="8" placeholder="Enter new password" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:#334155;">Confirm New Password *</label>
+              <input type="password" id="adminProfConfirmPass" required minlength="8" placeholder="Re-enter new password" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+            </div>
+            <button type="submit" id="adminProfPassBtn" class="btn-header-luxury" style="background:#FF7900;color:#FFFFFF;border-color:#FF7900;justify-content:center;padding:11px 16px;">Update Admin Password</button>
+          </form>
+        </div>
+      </div>
     </div>
 
     <!-- TAB 12: AUDIT LOGS -->
@@ -2801,7 +2892,8 @@
       const token = getAdminToken();
       return {
         ...extra,
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        ...(window._adminRevToken ? { 'x-revenue-token': window._adminRevToken } : {})
     };
     }
 
@@ -2961,6 +3053,7 @@
       payments: 'tabPayments',
       reports: 'tabReports',
       settings: 'tabSettings',
+      profile: 'tabProfile',
       audit: 'tabAudit'
     };
 
@@ -2970,6 +3063,7 @@
         t.classList.toggle('active', t.getAttribute('data-admin-tab') === normalizedKey);
       if (normalizedKey === 'analytics') loadAdminAnalytics();
       if (normalizedKey === 'settings') loadAdminTrackingSettings();
+      if (normalizedKey === 'profile') loadAdminProfile();
       if (normalizedKey === 'dashboard') loadAdminTrackingWidgets();
     });
       document.querySelectorAll('.tab-pane').forEach(p => { p.style.display = 'none'; });
@@ -3027,8 +3121,9 @@
       document.getElementById('statAwaiting').textContent = s.awaiting_operators || 0;
       document.getElementById('statQuoted').textContent = s.quoted_active || 0;
       document.getElementById('statBooked').textContent = s.completed_booked || 0;
-      document.getElementById('statDepositSum').textContent = `₹${(s.total_deposit_collected_inr || 0).toLocaleString('en-IN')} deposit collected`;
-      document.getElementById('statGmv').textContent = `₹${(s.total_gmv_inr || 0).toLocaleString('en-IN')}`;
+      window._adminLastGmvInr = Number(s.total_gmv_inr || 0);
+      window._adminLastDepositInr = Number(s.total_deposit_collected_inr || 0);
+      applyAdminRevenueMask();
       document.getElementById('badgeMovements').textContent = movementsData.length;
     }
 
@@ -4087,6 +4182,7 @@
   let adminCustomersData = [];
   let adminDriversData = [];
   let adminPaymentsData = [];
+  let adminRefundsData = [];
   let adminSettingsData = [];
   let adminAuditData = [];
 
@@ -4163,6 +4259,7 @@
     }
     if (custR.ok) { adminCustomersData = (await custR.json()).customers || []; document.getElementById('badgeCustomers').textContent = adminCustomersData.length; renderAdminCustomers(); }
     if (payR.ok) { adminPaymentsData = (await payR.json()).payments || []; document.getElementById('badgePayments').textContent = adminPaymentsData.length; renderAdminPayments(); }
+    loadAdminRefunds();
     if (setR.ok) { adminSettingsData = (await setR.json()).settings || []; renderAdminSettings(); }
     loadAdminTrackingWidgets();
     loadAdminTrackingSettings();
@@ -4720,6 +4817,132 @@
         <td style="color:#34d399;font-weight:700;">₹${Number(p.paidINR || 0).toLocaleString('en-IN')}</td>
         <td>${esc(p.status)}</td>
       </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">No payment records yet.</td></tr>';
+  }
+
+  function switchPaymentsSubTab(which) {
+    const led = document.getElementById('adminPaymentsLedgerBox');
+    const ref = document.getElementById('adminRefundsBox');
+    const bLed = document.getElementById('paySubBtnLedger');
+    const bRef = document.getElementById('paySubBtnRefunds');
+    if (led) led.style.display = which === 'ledger' ? 'block' : 'none';
+    if (ref) ref.style.display = which === 'refunds' ? 'block' : 'none';
+    if (bLed) bLed.classList.toggle('active', which === 'ledger');
+    if (bRef) bRef.classList.toggle('active', which === 'refunds');
+    if (which === 'refunds') loadAdminRefunds();
+  }
+
+  function showAdminRefundAlert(msg, isError) {
+    const el = document.getElementById('adminRefundAlert');
+    if (!el) return;
+    el.style.display = 'block';
+    el.style.background = isError ? '#FEF2F2' : '#ECFDF5';
+    el.style.color = isError ? '#B91C1C' : '#047857';
+    el.style.border = isError ? '1px solid #FECACA' : '1px solid #A7F3D0';
+    el.textContent = msg;
+  }
+
+  async function loadAdminRefunds() {
+    try {
+      const res = await fetch('/api/admin/refunds', { headers: getAdminHeaders(), credentials: 'same-origin' });
+      if (!res.ok) return;
+      const d = await res.json();
+      adminRefundsData = d.refunds || [];
+      const pendingCnt = adminRefundsData.filter(r => r.refundStatus === 'requested' || r.refundStatus === 'under_review' || r.refundStatus === 'approved').length;
+      const badge = document.getElementById('badgeRefundPending');
+      if (badge) badge.textContent = pendingCnt;
+      renderAdminRefunds();
+    } catch (_) {}
+  }
+
+  function renderAdminRefunds() {
+    const tbody = document.getElementById('adminRefundsTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = adminRefundsData.map((r, idx) => {
+      const isDone = r.refundStatus === 'completed' || r.refundStatus === 'processed';
+      const isRejected = r.refundStatus === 'rejected';
+      const badgeColor = isDone ? '#059669' : (isRejected ? '#DC2626' : '#D97706');
+      return `
+        <tr>
+          <td>
+            <strong>${esc(r.reference)}</strong><br>
+            <small style="color:#64748B;">${esc(r.category)}</small><br>
+            <small style="color:#94A3B8;">${esc(String(r.requestedAt || '').slice(0, 16))}</small>
+          </td>
+          <td>
+            <strong>${esc(r.customerName)}</strong><br>
+            <small>${esc(r.customerPhone || 'No phone')}</small><br>
+            <small style="color:#2563EB;">${esc(r.customerEmail || 'No email')}</small>
+          </td>
+          <td>
+            <div style="font-size:12px;font-weight:600;">${esc(r.destination)}</div>
+            <div style="font-size:11.5px;color:#64748B;margin-top:3px;">Reason: ${esc(r.reason)}</div>
+            ${r.policySnapshot ? `<div style="font-size:10.5px;color:#92400E;">${esc(r.policySnapshot)}</div>` : ''}
+          </td>
+          <td>
+            <strong style="color:#0F172A;">Paid: ₹${Number(r.paidINR || 0).toLocaleString('en-IN')}</strong><br>
+            <small style="font-family:var(--font-mono);color:#475569;">${esc(r.razorpayPaymentId || 'Manual / Demo')}</small>
+          </td>
+          <td>
+            ${isDone || isRejected
+              ? `<strong>₹${Number(r.refundedINR || 0).toLocaleString('en-IN')}</strong>`
+              : `<input type="number" id="refAmt-${idx}" min="1" max="${Math.max(1, Number(r.paidINR || 0))}" value="${Number(r.suggestedRefundINR || r.paidINR || 0)}" style="width:95px;padding:6px 8px;border:1px solid #CBD5E1;border-radius:8px;font-weight:700;">`
+            }
+          </td>
+          <td>
+            <span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;color:#fff;background:${badgeColor};text-transform:uppercase;">${esc(r.refundStatus)}</span>
+            ${r.providerRefundId ? `<div style="font-family:var(--font-mono);font-size:11px;color:#059669;margin-top:4px;">${esc(r.providerRefundId)}</div>` : ''}
+            ${!isDone && !isRejected ? `
+              <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+                <button type="button" onclick="processRazorpayRefund('${esc(r.sourceType)}','${esc(r.sourceId)}',${idx})" style="background:#059669;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">Process Razorpay Refund</button>
+                <button type="button" onclick="rejectAdminRefund('${esc(r.sourceType)}','${esc(r.sourceId)}')" style="background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:700;cursor:pointer;">Reject</button>
+              </div>
+            ` : ''}
+          </td>
+        </tr>`;
+    }).join('') || '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">No refund requests yet.</td></tr>';
+  }
+
+  async function processRazorpayRefund(sourceType, sourceId, idx) {
+    const inp = document.getElementById('refAmt-' + idx);
+    const amt = Number(inp ? inp.value : 0);
+    if (!amt || amt < 1) {
+      showAdminRefundAlert('Please enter a valid refund amount in INR.', true);
+      return;
+    }
+    if (!window.confirm('Process Razorpay refund of ₹' + amt.toLocaleString('en-IN') + ' to customer?')) return;
+    try {
+      const res = await fetch('/api/admin/refunds/process', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ sourceType, sourceId, refundAmountINR: amt })
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Refund processing failed');
+      showAdminRefundAlert('Refund processed! ₹' + Number(d.refundAmountINR).toLocaleString('en-IN') + ' · Razorpay Refund ID: ' + d.providerRefundId + ' (' + d.mode + ')', false);
+      await loadAdminRefunds();
+    } catch (err) {
+      showAdminRefundAlert(err.message, true);
+    }
+  }
+
+  async function rejectAdminRefund(sourceType, sourceId) {
+    const note = window.prompt('Reason for rejecting refund (optional):', 'Outside cancellation policy window');
+    if (note === null) return;
+    try {
+      const res = await fetch('/api/admin/refunds/reject', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ sourceType, sourceId, adminNotes: note })
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Could not reject refund');
+      showAdminRefundAlert('Refund request marked as rejected.', false);
+      await loadAdminRefunds();
+    } catch (err) {
+      showAdminRefundAlert(err.message, true);
+    }
   }
 
   function renderAdminReports() {
@@ -6539,6 +6762,184 @@
       if (activeCard) { resetCard(activeCard); activeCard = null; }
     }, { passive: true });
   })();
+
+  // ==================== ADMIN PROFILE, GMAIL & PASSWORD ====================
+  let loadedAdminEmail = '';
+  function showAdminProfileAlert(msg, isError) {
+    const el = document.getElementById('adminProfileAlert');
+    if (!el) return;
+    el.style.display = 'block';
+    el.style.background = isError ? '#FEF2F2' : '#ECFDF5';
+    el.style.color = isError ? '#B91C1C' : '#047857';
+    el.style.border = isError ? '1px solid #FECACA' : '1px solid #A7F3D0';
+    el.textContent = msg;
+  }
+
+  async function loadAdminProfile() {
+    try {
+      const res = await fetch('/api/admin/profile', { headers: getAdminHeaders(), credentials: 'same-origin' });
+      const data = await res.json();
+      if (!res.ok || !data.profile) return;
+      const p = data.profile;
+      loadedAdminEmail = (p.email || '').toLowerCase();
+      document.getElementById('adminProfName').value = p.displayName || '';
+      document.getElementById('adminProfPhone').value = p.phone || '';
+      document.getElementById('adminProfCity').value = p.city || '';
+      document.getElementById('adminProfAddress').value = p.address || '';
+      document.getElementById('adminProfEmail').value = p.email || '';
+    } catch (_) {}
+  }
+
+  async function saveAdminPersonalDetails(ev) {
+    ev.preventDefault();
+    const btn = document.getElementById('adminProfSaveBtn');
+    const newEmail = (document.getElementById('adminProfEmail').value || '').trim().toLowerCase();
+    const curPass = (document.getElementById('adminProfCurPassForEmail').value || '').trim();
+    if (loadedAdminEmail && newEmail !== loadedAdminEmail && !curPass) {
+      showAdminProfileAlert('Please enter your current password to change your Admin Gmail.', true);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    try {
+      const res = await fetch('/api/admin/profile', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          displayName: document.getElementById('adminProfName').value.trim(),
+          phone: document.getElementById('adminProfPhone').value.trim(),
+          city: document.getElementById('adminProfCity').value.trim(),
+          address: document.getElementById('adminProfAddress').value.trim(),
+          newEmail,
+          currentPassword: curPass
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update profile');
+      if (data.sessionToken) {
+        try { localStorage.setItem('tm_admin_token', data.sessionToken); } catch (_) {}
+      }
+      loadedAdminEmail = (data.profile?.email || newEmail).toLowerCase();
+      document.getElementById('adminProfCurPassForEmail').value = '';
+      showAdminProfileAlert('Personal details & Gmail updated successfully!', false);
+    } catch (err) {
+      showAdminProfileAlert(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save Personal Details & Gmail';
+    }
+  }
+
+  async function saveAdminPassword(ev) {
+    ev.preventDefault();
+    const btn = document.getElementById('adminProfPassBtn');
+    const curPass = document.getElementById('adminProfCurPass').value.trim();
+    const newPass = document.getElementById('adminProfNewPass').value.trim();
+    const confirmPass = document.getElementById('adminProfConfirmPass').value.trim();
+    if (newPass !== confirmPass) {
+      showAdminProfileAlert('New password and confirmation do not match.', true);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Updating...';
+    try {
+      const res = await fetch('/api/admin/profile', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ currentPassword: curPass, newPassword: newPass })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update password');
+      if (data.sessionToken) {
+        try { localStorage.setItem('tm_admin_token', data.sessionToken); } catch (_) {}
+      }
+      document.getElementById('adminPasswordForm').reset();
+      showAdminProfileAlert('Admin password updated successfully!', false);
+    } catch (err) {
+      showAdminProfileAlert(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Update Admin Password';
+    }
+  }
+
+  let adminRevenueUnlocked = false;
+  function applyAdminRevenueMask() {
+    const gmvEl = document.getElementById('statGmv');
+    const depEl = document.getElementById('statDepositSum');
+    const btn = document.getElementById('adminRevToggleBtn');
+    const gmvVal = Number(window._adminLastGmvInr || 0);
+    const depVal = Number(window._adminLastDepositInr || 0);
+    if (gmvEl) gmvEl.textContent = adminRevenueUnlocked ? ('₹' + gmvVal.toLocaleString('en-IN')) : '₹ •••••';
+    if (depEl) depEl.textContent = adminRevenueUnlocked ? ('₹' + depVal.toLocaleString('en-IN') + ' deposit collected') : '₹ ••••• deposit collected';
+    if (btn) {
+      btn.textContent = adminRevenueUnlocked ? 'Hide Number' : 'Unlock via Gmail OTP';
+      btn.style.background = adminRevenueUnlocked ? '#FEF2F2' : '#EFF6FF';
+      btn.style.color = adminRevenueUnlocked ? '#B91C1C' : '#1D4ED8';
+      btn.style.borderColor = adminRevenueUnlocked ? '#FECACA' : '#BFDBFE';
+    }
+  }
+
+  async function toggleAdminRevenueVisibility() {
+    if (adminRevenueUnlocked) {
+      adminRevenueUnlocked = false;
+      window._adminRevToken = '';
+      try { await fetch('/api/admin/revenue/lock', { method: 'POST', headers: getAdminHeaders(), credentials: 'same-origin' }); } catch (_) {}
+      applyAdminRevenueMask();
+      return;
+    }
+    const btn = document.getElementById('adminRevToggleBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending OTP...'; }
+    try {
+      const sendRes = await fetch('/api/admin/revenue/send-otp', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({})
+      });
+      const sendData = await sendRes.json();
+      if (!sendRes.ok) throw new Error(sendData.error || 'Could not send OTP to Gmail');
+      const otp = window.prompt(sendData.message + '\n\nEnter the 6-digit OTP from your Gmail to view revenue:');
+      if (!otp) return;
+      const verRes = await fetch('/api/admin/revenue/verify-otp', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ otpCode: otp.trim() })
+      });
+      const verData = await verRes.json();
+      if (!verRes.ok || !verData.unlocked) throw new Error(verData.error || 'Invalid OTP');
+      window._adminRevToken = verData.revenueToken || '';
+      adminRevenueUnlocked = true;
+      await loadAllAdminData(true);
+      applyAdminRevenueMask();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      if (btn) btn.disabled = false;
+      applyAdminRevenueMask();
+    }
+  }
+
+  async function resetAllAdminBookings() {
+    if (!window.confirm('Reset ALL bookings, tour requests, cab rides, payments, refunds, and dashboard counters back to 0? (Accounts, catalog packages, and settings will be kept.)')) return;
+    try {
+      const res = await fetch('/api/admin/reset-bookings', {
+        method: 'POST',
+        headers: { ...getAdminHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({})
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Reset failed');
+      await loadAllAdminData(false);
+      alert('All bookings, rides, payments, refunds, and counters have been reset to 0!');
+    } catch (err) {
+      alert('Could not reset bookings: ' + err.message);
+    }
+  }
 </script>
 <script src="/assets/tripmozy-pwa.js" defer></script>
 </body>

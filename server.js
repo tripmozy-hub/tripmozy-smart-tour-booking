@@ -267,6 +267,38 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     });
   };
 
+  const isAdminRevenueUnlocked = () => {
+    const revTok = String(req.headers['x-revenue-token'] || readCookieValue('tm_admin_rev_token') || '').trim();
+    if (!revTok) return false;
+    const payload = verifyPayloadToken(revTok, getActionSecret(), { expectedType: 'admin_rev_unlock', allowExpired: false });
+    return Boolean(payload && payload.type === 'admin_rev_unlock');
+  };
+
+  const redactRevenueIfLocked = (obj) => {
+    if (!obj || typeof obj !== 'object' || isAdminRevenueUnlocked()) return obj;
+    const clone = { ...obj, revenueLocked: true };
+    for (const k of ['total_gmv_inr', 'total_deposit_collected_inr', 'total_platform_fees_inr', 'total_advance_collected_inr']) {
+      if (k in clone) clone[k] = null;
+    }
+    if (clone.summary && typeof clone.summary === 'object') {
+      clone.summary = { ...clone.summary, revenueLocked: true };
+      for (const k of ['total_gmv_inr', 'total_deposit_collected_inr', 'total_platform_fees_inr', 'total_advance_collected_inr']) {
+        if (k in clone.summary) clone.summary[k] = null;
+      }
+    }
+    return clone;
+  };
+
+  const isPaymentGatewayPaused = () => {
+    try {
+      const row = db.queryOne("SELECT value FROM system_settings WHERE key = 'payment_gateway_paused'");
+      if (row && row.value !== undefined && row.value !== null) {
+        return String(row.value) !== 'false';
+      }
+    } catch (_) {}
+    return process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
+  };
+
   // Client IP extraction helper
   const getClientIp = () => {
     const xff = req.headers['x-forwarded-for'];
@@ -1811,6 +1843,66 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/api/customer/wishlist' && method === 'GET') {
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    if (!session || !session.authenticated || !session.user?.id) {
+      return sendJson(401, { error: 'Authentication required' });
+    }
+    try {
+      db.execute(`
+        CREATE TABLE IF NOT EXISTS customer_wishlists (
+          user_id TEXT NOT NULL,
+          item_id TEXT NOT NULL,
+          item_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (user_id, item_id)
+        )
+      `);
+      const rows = db.query('SELECT item_json FROM customer_wishlists WHERE user_id = ? ORDER BY updated_at DESC', [session.user.id]);
+      const items = rows.map(r => { try { return JSON.parse(r.item_json); } catch (_) { return null; } }).filter(Boolean);
+      sendJson(200, { success: true, items });
+    } catch (e) {
+      sendJson(400, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/customer/wishlist' && method === 'POST') {
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    if (!session || !session.authenticated || !session.user?.id) {
+      return sendJson(401, { error: 'Authentication required' });
+    }
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        db.execute(`
+          CREATE TABLE IF NOT EXISTS customer_wishlists (
+            user_id TEXT NOT NULL,
+            item_id TEXT NOT NULL,
+            item_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, item_id)
+          )
+        `);
+        const items = Array.isArray(body?.items) ? body.items.slice(0, 100) : [];
+        db.transaction((tx) => {
+          tx.execute('DELETE FROM customer_wishlists WHERE user_id = ?', [session.user.id]);
+          for (const it of items) {
+            if (!it || !it.id) continue;
+            tx.execute(`
+              INSERT INTO customer_wishlists (user_id, item_id, item_json, updated_at)
+              VALUES (?, ?, ?, datetime('now'))
+            `, [session.user.id, String(it.id).slice(0, 120), JSON.stringify(it)]);
+          }
+        });
+        sendJson(200, { success: true, count: items.length });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
   if (pathname === '/api/customer/companion' && method === 'GET') {
     const session = getVerifiedSession();
     if (!session) return sendJson(401, { error: 'Authentication required' });
@@ -1983,6 +2075,27 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       try {
         const session = getVerifiedSession('customer') || getVerifiedSession();
         const customerId = (session && session.authenticated && session.user && session.user.id) ? session.user.id : null;
+        if (!customerId) {
+          return sendJson(401, { error: 'Please sign in to confirm your trek booking.' });
+        }
+        const isPaused = isPaymentGatewayPaused();
+        if (!isPaused) {
+          const rzpOrderId = (body && (body.razorpayOrderId || body.razorpay_order_id)) || '';
+          const rzpPaymentId = (body && (body.razorpayPaymentId || body.razorpay_payment_id)) || '';
+          const rzpSignature = (body && (body.razorpaySignature || body.razorpay_signature)) || '';
+          if (!rzpOrderId || !rzpPaymentId || !rzpSignature) {
+            return sendJson(402, { error: 'Advance payment verification required before confirming trek booking.' });
+          }
+          if (body && body.orderToken) {
+            const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_pkg_order', allowExpired: false });
+            if (!verifiedOrder || verifiedOrder.orderId !== rzpOrderId) {
+              return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
+            }
+          }
+          if (!paymentAdapter.verifySignature({ orderId: rzpOrderId, paymentId: rzpPaymentId, signature: rzpSignature })) {
+            return sendJson(402, { error: 'Payment verification failed: invalid Razorpay signature.' });
+          }
+        }
         const booking = trekService.createBooking({
           customerId,
           trekId: body?.trekId || body?.packageId,
@@ -2024,6 +2137,27 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       try {
         const session = getVerifiedSession('customer') || getVerifiedSession();
         const customerId = (session && session.authenticated && session.user && session.user.id) ? session.user.id : null;
+        if (!customerId) {
+          return sendJson(401, { error: 'Please sign in to confirm your vacation booking.' });
+        }
+        const isPaused = isPaymentGatewayPaused();
+        if (!isPaused) {
+          const rzpOrderId = (body && (body.razorpayOrderId || body.razorpay_order_id)) || '';
+          const rzpPaymentId = (body && (body.razorpayPaymentId || body.razorpay_payment_id)) || '';
+          const rzpSignature = (body && (body.razorpaySignature || body.razorpay_signature)) || '';
+          if (!rzpOrderId || !rzpPaymentId || !rzpSignature) {
+            return sendJson(402, { error: 'Advance payment verification required before confirming vacation booking.' });
+          }
+          if (body && body.orderToken) {
+            const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_pkg_order', allowExpired: false });
+            if (!verifiedOrder || verifiedOrder.orderId !== rzpOrderId) {
+              return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
+            }
+          }
+          if (!paymentAdapter.verifySignature({ orderId: rzpOrderId, paymentId: rzpPaymentId, signature: rzpSignature })) {
+            return sendJson(402, { error: 'Payment verification failed: invalid Razorpay signature.' });
+          }
+        }
         const booking = vacationService.createBooking({
           customerId,
           packageId: body?.packageId,
@@ -2997,7 +3131,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
 
   // Payment Gateway Configuration (Supports Live Razorpay & Paused Demo Sandbox)
   if (pathname === '/api/payment/config' && method === 'GET') {
-    const isPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
+    const isPaused = isPaymentGatewayPaused();
     const configuredKeyId = getPaymentKeyId();
     sendJson(200, {
       provider: isPaused ? 'demo' : 'razorpay',
@@ -3017,9 +3151,17 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     if (!adminCtx) return;
     readBody((err, body) => {
       if (err) return sendJson(400, { error: 'Invalid JSON' });
-      const currentPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
+      const currentPaused = isPaymentGatewayPaused();
       const targetPause = (body && body.pause !== undefined) ? !!body.pause : !currentPaused;
-      process.env.PAYMENT_GATEWAY_PAUSED = targetPause ? 'true' : 'false';
+      const pauseStr = targetPause ? 'true' : 'false';
+      process.env.PAYMENT_GATEWAY_PAUSED = pauseStr;
+      try {
+        db.execute(`
+          INSERT INTO system_settings (key, value, description, updated_at)
+          VALUES ('payment_gateway_paused', ?, 'Persisted payment gateway pause state', datetime('now'))
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+        `, [pauseStr]);
+      } catch (_) {}
       paymentAdapter.config.provider = targetPause ? 'demo' : 'razorpay';
       paymentAdapter.config.keyId = getPaymentKeyId();
       sendJson(200, {
@@ -3113,6 +3255,47 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  // POST /api/payments/razorpay/package-order — Create Razorpay 30% advance order for Vacation/Trek package
+  if (pathname === '/api/payments/razorpay/package-order' && method === 'POST') {
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    if (!session || !session.authenticated || !session.user?.id) {
+      return sendJson(401, { error: 'Please sign in to proceed with payment.' });
+    }
+    readBody(async (err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      const pkgId = String(body?.packageId || body?.trekId || '').trim();
+      const people = Math.max(1, Math.min(30, parseInt(body?.numPeople || 2, 10) || 2));
+      const mode = body?.mode === 'trek' ? 'trek' : 'vacation';
+      const catalog = mode === 'trek'
+        ? trekService.getCatalog()
+        : [...vacationService.getUnifiedCatalog(), ...vacationService.getInternationalCatalog()];
+      const pkg = catalog.find(p => String(p.id) === pkgId);
+      if (!pkg) return sendJson(404, { error: 'Package not found.' });
+      const unitInr = Number(pkg.pricePerPersonINR || pkg.discountedRateINR || pkg.rateINR || pkg.priceINR || 0);
+      if (!unitInr || unitInr < 100) return sendJson(400, { error: 'Invalid package pricing.' });
+      const totalInr = Math.round(unitInr * people);
+      const advanceInr = Math.max(100, Math.round(totalInr * 0.30));
+      const amountPaise = advanceInr * 100;
+      const isPaused = isPaymentGatewayPaused();
+      try {
+        const orderRes = isPaused
+          ? { orderId: `order_demo_${crypto.randomBytes(8).toString('hex')}`, amountPaise, currency: 'INR', keyId: 'rzp_test_demo_paused' }
+          : await paymentAdapter.createRazorpayLiveOrder({ holdId: `pkg_${pkgId}`, amountPaise, currency: 'INR', notes: { packageId: pkgId, mode, customerId: session.user.id } });
+        const orderToken = signPayloadToken({
+          type: 'rzp_pkg_order',
+          orderId: orderRes.orderId,
+          packageId: pkgId,
+          amountPaise: orderRes.amountPaise,
+          exp: Date.now() + 20 * 60 * 1000
+        }, getActionSecret());
+        sendJson(200, { success: true, mode: isPaused ? 'demo' : 'live', ...orderRes, totalInr, advanceInr, orderToken });
+      } catch (e) {
+        sendJson(502, { error: e.message || 'Could not initialize payment order.' });
+      }
+    });
+    return;
+  }
+
   // POST /api/payments/razorpay/order — Create server-verified payment order from active hold
   if (pathname === '/api/payments/razorpay/order' && method === 'POST') {
     readBody(async (err, body) => {
@@ -3157,7 +3340,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
 
       const tourPricing = PricingEngine.calculateTourPricing(holdRow.total_payable_paise);
       const amountPaise = tourPricing.payableNowPaise;
-      const isPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
+      const isPaused = isPaymentGatewayPaused();
 
       try {
         let orderRes;
@@ -3271,7 +3454,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       }
 
       // Gateway Signature Enforcement: fail-closed when Razorpay Live mode is active
-      const isPaused = process.env.PAYMENT_GATEWAY_PAUSED !== 'false';
+      const isPaused = isPaymentGatewayPaused();
       const rzpOrderId = (body && (body.razorpayOrderId || body.razorpay_order_id)) || '';
       const rzpPaymentId = (body && (body.razorpayPaymentId || body.razorpay_payment_id || body.paymentReference)) || '';
       const rzpSignature = (body && (body.razorpaySignature || body.razorpay_signature)) || '';
@@ -4328,7 +4511,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     if (!adminCtx) return;
     try {
       const metrics = adminService.getOperationalMetrics(adminCtx);
-      sendJson(200, metrics);
+      sendJson(200, redactRevenueIfLocked(metrics));
     } catch (e) {
       sendJson(403, { error: e.message });
     }
@@ -4985,7 +5168,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     if (!adminCtx) return;
     try {
       const overview = adminService.getUnifiedOverview(adminCtx);
-      sendJson(200, { success: true, overview });
+      sendJson(200, { success: true, overview: redactRevenueIfLocked(overview) });
     } catch (e) {
       sendJson(403, { error: e.message });
     }
@@ -5490,11 +5673,27 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       if (err) return sendJson(400, { error: 'Invalid JSON request body' });
       try {
         const result = authService.verifyAdminRevenueOtp(adminCtx.user?.email, body?.otpCode || body?.otp);
-        sendJson(200, result);
+        const revenueToken = signPayloadToken({
+          type: 'admin_rev_unlock',
+          email: adminCtx.user?.email || '',
+          exp: Date.now() + 30 * 60 * 1000
+        }, getActionSecret());
+        const secureAttr = reqProto === 'https' ? '; Secure' : '';
+        res.setHeader('Set-Cookie', `tm_admin_rev_token=${revenueToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1800${secureAttr}`);
+        sendJson(200, { ...result, revenueToken });
       } catch (e) {
         sendJson(400, { error: e.message });
       }
     });
+    return;
+  }
+
+  if (pathname === '/api/admin/revenue/lock' && method === 'POST') {
+    const adminCtx = verifyAdminAuth();
+    if (!adminCtx) return;
+    const secureAttr = reqProto === 'https' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `tm_admin_rev_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureAttr}`);
+    sendJson(200, { success: true, unlocked: false });
     return;
   }
 
