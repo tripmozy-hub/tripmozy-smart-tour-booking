@@ -148,6 +148,26 @@ class NotificationService {
         `👉 View Tour Quotes: ${payload.bookingUrl || 'http://localhost:8080/booking'}`;
     }
 
+    if (templateCode === 'cab_request_received') {
+      return `
+        <div style="font-family:'Plus Jakarta Sans',-apple-system,sans-serif; max-width:580px; margin:20px auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; overflow:hidden; box-shadow:0 10px 25px rgba(0,0,0,0.05);">
+          <div style="background:#0f172a; padding:24px; text-align:center;">
+            <div style="font-size:24px; font-weight:800; color:#ffffff;">Trip<span style="color:#f59e0b;">Mozy</span> Cab</div>
+            <div style="font-size:12px; color:#94a3b8; margin-top:4px;">Scheduled &amp; Chauffeur Cab Dispatch</div>
+          </div>
+          <div style="padding:24px; color:#0f172a; line-height:1.6;">
+            <h2 style="margin:0 0 10px; font-size:20px; color:#0f172a;">Cab Request Received (${H(payload.rideReference || '')})</h2>
+            <p style="margin:0 0 14px; font-size:14px;">Hi ${H(payload.customerName || 'Traveler')},</p>
+            <p style="margin:0 0 14px; font-size:14px; background:#eff6ff; border:1px solid #bfdbfe; padding:12px 14px; border-radius:10px; color:#1e40af; font-weight:600;">We will shortly share the driver details with you on your registered email address and in My Rides.</p>
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; font-size:13px;">
+              <div><strong>Pickup:</strong> ${H(payload.pickupAddress || '—')}</div>
+              <div><strong>Destination:</strong> ${H(payload.destinationAddress || '—')}</div>
+              ${payload.pickupDate ? `<div><strong>Pickup Schedule:</strong> ${H(payload.pickupDate)} ${H(payload.pickupTime || '')}</div>` : ''}
+              <div><strong>Estimated / Preferred Fare:</strong> ₹${Number(payload.fareINR || 0).toLocaleString('en-IN')} (30% advance upon driver acceptance)</div>
+            </div>
+          </div>
+        </div>`;
+    }
     if (templateCode === 'hotel_request_declined') {
       const reasonLabel = {
         unavailable: 'Vehicles / guides unavailable',
@@ -509,6 +529,26 @@ class NotificationService {
       `;
     }
 
+    if (templateCode === 'cab_request_received') {
+      return `
+        <div style="font-family:'Plus Jakarta Sans',-apple-system,sans-serif; max-width:580px; margin:20px auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; overflow:hidden; box-shadow:0 10px 25px rgba(0,0,0,0.05);">
+          <div style="background:#0f172a; padding:24px; text-align:center;">
+            <div style="font-size:24px; font-weight:800; color:#ffffff;">Trip<span style="color:#f59e0b;">Mozy</span> Cab</div>
+            <div style="font-size:12px; color:#94a3b8; margin-top:4px;">Scheduled &amp; Chauffeur Cab Dispatch</div>
+          </div>
+          <div style="padding:24px; color:#0f172a; line-height:1.6;">
+            <h2 style="margin:0 0 10px; font-size:20px; color:#0f172a;">Cab Request Received (${H(payload.rideReference || '')})</h2>
+            <p style="margin:0 0 14px; font-size:14px;">Hi ${H(payload.customerName || 'Traveler')},</p>
+            <p style="margin:0 0 14px; font-size:14px; background:#eff6ff; border:1px solid #bfdbfe; padding:12px 14px; border-radius:10px; color:#1e40af; font-weight:600;">We will shortly share the driver details with you on your registered email address and in My Rides.</p>
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; font-size:13px;">
+              <div><strong>Pickup:</strong> ${H(payload.pickupAddress || '—')}</div>
+              <div><strong>Destination:</strong> ${H(payload.destinationAddress || '—')}</div>
+              ${payload.pickupDate ? `<div><strong>Pickup Schedule:</strong> ${H(payload.pickupDate)} ${H(payload.pickupTime || '')}</div>` : ''}
+              <div><strong>Estimated / Preferred Fare:</strong> ₹${Number(payload.fareINR || 0).toLocaleString('en-IN')} (30% advance upon driver acceptance)</div>
+            </div>
+          </div>
+        </div>`;
+    }
     if (templateCode === 'hotel_request_declined') {
       const reasonLabel = {
         unavailable: 'Vehicles / guides unavailable on selected dates',
@@ -1382,6 +1422,8 @@ class NotificationService {
           ? `🎒 New Tour Request: ${payload.destination} (Budget: ₹${(payload.totalBudgetINR || 0).toLocaleString('en-IN')}) - TripMozy Partner Alert`
           : templateCode === 'password_reset_otp' ? `🔐 ${payload.otpCode} is your TripMozy Password Reset Code` : templateCode === 'password_reset_confirmed' ? '[TripMozy Security] Your Password Has Been Successfully Updated' : templateCode === 'auth_otp_code'
           ? `🔐 ${payload.otpCode} is your TripMozy Verification Code`
+          : templateCode === 'cab_request_received'
+          ? `🚕 Cab Request Received (${payload.rideReference || 'TripMozy'}) — Driver Details Coming Soon`
           : templateCode === 'hotel_request_declined'
           ? `TripMozy Update: Tour Request for ${payload.propertyName}`
           : 'TripMozy Notification';

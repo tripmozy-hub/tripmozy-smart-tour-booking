@@ -954,7 +954,7 @@
             <div class="cab-hero-copy">
               <span class="cab-hero-kicker">TripMozy Cab Marketplace</span>
               <h1 class="cab-hero-h1">Pre-Book Your Cab</h1>
-              <p class="cab-hero-sub">Bargain with verified vendors · Pay 20% to confirm</p>
+              <p class="cab-hero-sub">Bargain with verified vendors · Pay 30% to confirm</p>
               <div class="cab-hero-rate" id="heroRateBadge" onclick="document.getElementById('pickupInput').focus();" style="cursor:pointer;">Tap to Book &rarr;</div>
             </div>
             <img class="cab-hero-img" src="/images/service-cab.jpg" alt="TripMozy Cab">
@@ -987,7 +987,7 @@
           <div class="how-strip" aria-label="How TripMozy Cab Works">
             <div class="how-step"><span>1</span>Set Route</div>
             <div class="how-step"><span>2</span>Bargain Fare</div>
-            <div class="how-step"><span>3</span>Pay 20%</div>
+            <div class="how-step"><span>3</span>Pay 30%</div>
           </div>
 
           <div class="qa-grid">
@@ -1137,7 +1137,7 @@
           <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:11px;margin-bottom:10px;">
             <label for="preferredPriceInput" style="display:block;font-size:11.5px;font-weight:800;color:#92400E;text-transform:uppercase;margin-bottom:4px;">Your Preferred Bargaining Price (₹ INR)</label>
             <input type="number" id="preferredPriceInput" class="solid-input" min="100" placeholder="Enter your preferred fare for cab vendors">
-            <div style="font-size:11px;color:#92400E;margin-top:4px;">Cab vendors can accept your price or send a counteroffer. When accepted, pay 20% online so the cab can come surely.</div>
+            <div style="font-size:11px;color:#92400E;margin-top:4px;">Cab vendors can accept your price or send a counteroffer. When accepted, pay 30% online so the cab can come surely.</div>
           </div>
 
           <div class="solid-input-wrap" style="margin-bottom:10px;">
@@ -1145,6 +1145,7 @@
             <input type="text" id="additionalReqInput" class="solid-input" placeholder="Child seat, roof carrier, airport terminal, etc.">
           </div>
 
+          <div id="bookInlineError" style="display:none;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;font-size:12.5px;font-weight:700;"></div>
           <button type="button" class="btn-amber" id="bookRideBtn" disabled style="background:#FF7900;color:#FFFFFF;">Find Cab &rarr;</button>
         </section>
 
@@ -1173,9 +1174,13 @@
             </div>
           </div>
 
-          <div class="countdown-pill">
-            <div style="font-size:11.5px;color:#92400E;font-weight:700;">Request window countdown</div>
+          <div class="countdown-pill" id="reqCountdownWrap">
+            <div style="font-size:11.5px;color:#92400E;font-weight:700;">5-minute waiting countdown (Pay after reaching destination)</div>
             <div class="countdown-time" id="reqCountdown">05:00</div>
+          </div>
+          <div class="countdown-pill" id="reqStatusBox" style="display:none;background:#EFF6FF;border-color:#BFDBFE;">
+            <div style="font-size:13px;color:#0B2239;font-weight:800;">We will shortly share the driver details with you</div>
+            <div style="font-size:12px;color:#1E40AF;margin-top:4px;">You will also get an email confirmation on your registered email address.</div>
           </div>
 
           <div id="reqAuthHint" style="display:none;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:10px;font-size:12px;color:var(--danger);margin-bottom:10px;">
@@ -1382,7 +1387,7 @@
 
           <details class="faq-item" open>
             <summary>Pricing &amp; Road Distance Calculation</summary>
-            <p id="infoPricingCopy">Fares are calculated using real road distance (OSRM / Geoapify routing) with two-way bargaining between you and verified cab vendors. Pay only 20% online after vendor acceptance to confirm.</p>
+            <p id="infoPricingCopy">Fares are calculated using real road distance (OSRM / Geoapify routing) with two-way bargaining between you and verified cab vendors. Pay only 30% online after vendor acceptance to confirm.</p>
           </details>
           <details class="faq-item">
             <summary>Safety &amp; Verified Chauffeurs</summary>
@@ -1583,10 +1588,25 @@
       function showAlert(msg, isError) {
         alertEl.textContent = msg;
         alertEl.className = 'status-banner is-visible ' + (isError ? 'is-error' : 'is-ok');
+        var inlineEl = document.getElementById('bookInlineError');
+        if (inlineEl) {
+          if (isError && currentCabView === 'viewRoute') {
+            inlineEl.textContent = msg;
+            inlineEl.style.display = 'block';
+          } else {
+            inlineEl.style.display = 'none';
+            inlineEl.textContent = '';
+          }
+        }
       }
       function clearAlert() {
         alertEl.className = 'status-banner';
         alertEl.textContent = '';
+        var inlineEl = document.getElementById('bookInlineError');
+        if (inlineEl) {
+          inlineEl.style.display = 'none';
+          inlineEl.textContent = '';
+        }
       }
 
       var currentCabView = 'viewHome';
@@ -1823,12 +1843,22 @@
         var btn = document.getElementById('bookRideBtn');
         if (state.route && state.route.distanceKm > 0) {
           btn.disabled = false;
-          btn.textContent = 'Book Ride · ₹' + Number(state.route.estimatedFareINR).toLocaleString('en-IN') + ' →';
+          var pDate = (document.getElementById('pickupDateInput')?.value || '').trim();
+          var prefVal = Number(document.getElementById('preferredPriceInput')?.value || 0);
+          var baseFare = prefVal >= 100 ? prefVal : Number(state.route.estimatedFareINR || 0);
+          if (pDate) {
+            var adv30 = Math.round(baseFare * 0.30);
+            btn.textContent = 'Pay 30% Advance (₹' + adv30.toLocaleString('en-IN') + ') & Book →';
+          } else {
+            btn.textContent = 'Book Ride · ₹' + Number(state.route.estimatedFareINR).toLocaleString('en-IN') + ' →';
+          }
         } else {
           btn.disabled = true;
           btn.textContent = 'Calculate Route to Book Ride';
         }
       }
+      document.getElementById('pickupDateInput')?.addEventListener('change', updateBookBtnState);
+      document.getElementById('preferredPriceInput')?.addEventListener('input', updateBookBtnState);
 
       // SWAP PICKUP / DESTINATION
       document.getElementById('swapLocBtn').addEventListener('click', function () {
@@ -2126,34 +2156,103 @@
           updateBookBtnState();
           return;
         }
+        if (pickupDate && pickupTime) {
+          var schedDt = new Date(pickupDate + 'T' + pickupTime + ':00');
+          if (isNaN(schedDt.getTime()) || schedDt.getTime() <= Date.now()) {
+            showAlert('Pickup date & time (' + pickupDate + ' ' + pickupTime + ') cannot be in the past. Please choose a future date/time.', true);
+            document.getElementById('pickupDateInput').focus();
+            updateBookBtnState();
+            return;
+          }
+        }
         var tripType = document.getElementById('tripTypeSelect').value || 'one_way';
         var prefPriceRaw = document.getElementById('preferredPriceInput').value;
 
         try {
+          var reqPayload = {
+            customerName: name,
+            customerPhone: phone,
+            alternatePhone: (document.getElementById('custAltPhoneInput').value || '').trim() || null,
+            pickupAddress: state.pickup.label,
+            pickupLat: state.pickup.lat,
+            pickupLng: state.pickup.lng,
+            destinationAddress: state.destination.label,
+            destinationLat: state.destination.lat,
+            destinationLng: state.destination.lng,
+            pickupDate: pickupDate || null,
+            pickupTime: pickupTime || null,
+            returnJourney: tripType === 'round_trip',
+            tripType: tripType,
+            passengerCount: Number(document.getElementById('paxCountInput').value || 2),
+            luggageInfo: (document.getElementById('luggageInput').value || '').trim() || null,
+            vehicleType: state.vehicleType,
+            additionalRequirements: (document.getElementById('additionalReqInput').value || '').trim() || null,
+            preferredPriceINR: prefPriceRaw ? Number(prefPriceRaw) : null
+          };
+
+          if (pickupDate && pickupTime) {
+            btn.textContent = 'Opening 30% Advance Payment...';
+            var ordRes = await fetch('/api/cab/marketplace/advance-order', {
+              method: 'POST',
+              headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
+              credentials: 'same-origin',
+              body: JSON.stringify(reqPayload)
+            });
+            var ordData = await ordRes.json();
+            if (!ordRes.ok) throw new Error(ordData.error || 'Could not start 30% advance payment');
+
+            if (ordData.provider === 'razorpay' && ordData.keyId) {
+              if (typeof window.Razorpay !== 'function') {
+                await new Promise(function (resolve, reject) {
+                  var s = document.createElement('script');
+                  s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+                  s.onload = resolve;
+                  s.onerror = function () { reject(new Error('Could not load Razorpay Checkout')); };
+                  document.head.appendChild(s);
+                });
+              }
+              var payResp = await new Promise(function (resolve, reject) {
+                var rzp = new window.Razorpay({
+                  key: ordData.keyId,
+                  amount: ordData.amountPaise,
+                  currency: 'INR',
+                  name: 'TripMozy Cab',
+                  description: '30% Advance for Scheduled Cab Booking',
+                  order_id: ordData.orderId,
+                  prefill: { name: name, contact: phone },
+                  upi: { flow: 'intent' },
+                  config: {
+                    display: {
+                      blocks: {
+                        upi: { name: 'Pay via UPI (GPay / PhonePe / Paytm)', instruments: [{ method: 'upi' }] }
+                      },
+                      sequence: ['block.upi'],
+                      preferences: { show_default_blocks: true }
+                    }
+                  },
+                  handler: function (resp) { resolve(resp); },
+                  modal: { ondismiss: function () { reject(new Error('30% advance payment is required to place an advance cab booking.')); } }
+                });
+                rzp.open();
+              });
+              reqPayload.razorpayOrderId = payResp.razorpay_order_id || ordData.orderId;
+              reqPayload.razorpayPaymentId = payResp.razorpay_payment_id;
+              reqPayload.razorpaySignature = payResp.razorpay_signature;
+              reqPayload.orderToken = ordData.orderToken;
+            } else {
+              reqPayload.advancePaid = true;
+              reqPayload.advanceINR = ordData.advanceINR;
+              reqPayload.razorpayOrderId = ordData.orderId;
+              reqPayload.razorpayPaymentId = 'pay_demo_' + Date.now();
+            }
+            btn.textContent = 'Confirming Advance Booking...';
+          }
+
           var res = await fetch('/api/cab/marketplace/requests', {
             method: 'POST',
             headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
             credentials: 'same-origin',
-            body: JSON.stringify({
-              customerName: name,
-              customerPhone: phone,
-              alternatePhone: (document.getElementById('custAltPhoneInput').value || '').trim() || null,
-              pickupAddress: state.pickup.label,
-              pickupLat: state.pickup.lat,
-              pickupLng: state.pickup.lng,
-              destinationAddress: state.destination.label,
-              destinationLat: state.destination.lat,
-              destinationLng: state.destination.lng,
-              pickupDate: pickupDate || null,
-              pickupTime: pickupTime || null,
-              returnJourney: tripType === 'round_trip',
-              tripType: tripType,
-              passengerCount: Number(document.getElementById('paxCountInput').value || 2),
-              luggageInfo: (document.getElementById('luggageInput').value || '').trim() || null,
-              vehicleType: state.vehicleType,
-              additionalRequirements: (document.getElementById('additionalReqInput').value || '').trim() || null,
-              preferredPriceINR: prefPriceRaw ? Number(prefPriceRaw) : null
-            })
+            body: JSON.stringify(reqPayload)
           });
           var data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Could not submit cab request');
@@ -2219,15 +2318,15 @@
           payWrap.style.display = 'block';
           payWrap.innerHTML = [
             '<div style="background:#FFFBEB;border:1.5px solid #F59E0B;border-radius:14px;padding:14px;font-size:13px;">',
-            '  <div style="font-weight:800;color:#0B2239;font-size:15px;margin-bottom:4px;">' + (isPreBooked ? 'Cab Accepted — Pay 20% Booking Confirmation' : 'Cab Request Accepted — Pay 20% to Confirm') + '</div>',
-            '  <div style="font-size:11.5px;color:#92400E;margin-bottom:8px;">Pay 20% of the amount below so your cab can come surely &amp; unlock Cab Captain contact details.</div>',
+            '  <div style="font-weight:800;color:#0B2239;font-size:15px;margin-bottom:4px;">' + (isPreBooked ? 'Cab Accepted — Pay 30% Booking Confirmation' : 'Cab Request Accepted — Pay 30% to Confirm') + '</div>',
+            '  <div style="font-size:11.5px;color:#92400E;margin-bottom:8px;">Pay 30% of the amount below so your cab can come surely &amp; unlock Cab Captain contact details.</div>',
             '  <div style="display:grid;gap:4px;margin-bottom:10px;">',
             '    <div style="display:flex;justify-content:space-between;"><span>Final Agreed Fare</span><strong>₹' + agreed.toLocaleString('en-IN') + '</strong></div>',
-            '    <div style="display:flex;justify-content:space-between;color:#047857;"><span>20% Booking Confirmation Payment (Now)</span><strong>₹' + dep.toLocaleString('en-IN') + '</strong></div>',
-            '    <div style="display:flex;justify-content:space-between;color:#64748B;"><span>Remaining 80% Balance (Payable to driver at trip)</span><strong>₹' + rem.toLocaleString('en-IN') + '</strong></div>',
+            '    <div style="display:flex;justify-content:space-between;color:#047857;"><span>30% Booking Confirmation Payment (Now)</span><strong>₹' + dep.toLocaleString('en-IN') + '</strong></div>',
+            '    <div style="display:flex;justify-content:space-between;color:#64748B;"><span>Remaining 70% Balance (Payable to driver at trip)</span><strong>₹' + rem.toLocaleString('en-IN') + '</strong></div>',
             '  </div>',
             (mktStatus === 'PAYMENT_FAILED' ? '<div style="color:#B91C1C;font-weight:700;margin-bottom:8px;">Previous payment attempt failed. Please retry below to confirm your cab.</div>' : ''),
-            '  <button type="button" class="btn-amber" id="pay30DepositBtn" style="margin-top:0;">Pay 20% Confirmation Amount (₹' + dep.toLocaleString('en-IN') + ') &rarr;</button>',
+            '  <button type="button" class="btn-amber" id="pay30DepositBtn" style="margin-top:0;">Pay 30% Confirmation Amount (₹' + dep.toLocaleString('en-IN') + ') &rarr;</button>',
             '</div>'
           ].join('');
 
@@ -2267,13 +2366,23 @@
                   amount: ord.amountPaise,
                   currency: 'INR',
                   name: 'TripMozy Cab Marketplace',
-                  description: '20% Booking Confirmation - ' + ride.rideReference,
+                  description: '30% Booking Confirmation - ' + ride.rideReference,
                   order_id: ord.orderId,
+                  upi: { flow: 'intent' },
+                  config: {
+                    display: {
+                      blocks: {
+                        upi: { name: 'Pay via UPI (GPay / PhonePe / Paytm)', instruments: [{ method: 'upi' }] }
+                      },
+                      sequence: ['block.upi'],
+                      preferences: { show_default_blocks: true }
+                    }
+                  },
                   handler: async function (resp) {
                     try { await verifyPay(resp.razorpay_payment_id, resp.razorpay_signature); } catch (err) { showAlert(err.message, true); }
                   },
                   modal: {
-                    ondismiss: function () { pBtn.disabled = false; pBtn.textContent = 'Pay 20% Confirmation Amount (₹' + dep.toLocaleString('en-IN') + ') →'; }
+                    ondismiss: function () { pBtn.disabled = false; pBtn.textContent = 'Pay 30% Confirmation Amount (₹' + dep.toLocaleString('en-IN') + ') →'; }
                   }
                 });
                 rzp.open();
@@ -2283,7 +2392,7 @@
             } catch (err) {
               showAlert(err.message, true);
               pBtn.disabled = false;
-              pBtn.textContent = 'Retry 20% Confirmation Payment →';
+              pBtn.textContent = 'Retry 30% Confirmation Payment →';
             }
           });
           return;
@@ -2301,7 +2410,7 @@
             return '<div style="font-size:11px;color:#475569;">' + esc(h.actor_role) + ' (' + esc(h.action_type) + '): <strong>₹' + Number(h.amount_inr || 0).toLocaleString('en-IN') + '</strong></div>';
           }).join('');
           var canAccept = o.lastActor === 'vendor' && (o.status === 'pending' || o.status === 'countered');
-          var dep20 = Math.round(Number(o.offeredPriceINR || 0) * 0.20);
+          var dep20 = Math.round(Number(o.offeredPriceINR || 0) * 0.30);
           return [
             '<div style="background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:12px;font-size:12.5px;">',
             '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">',
@@ -2309,11 +2418,11 @@
             '    <strong style="font-size:16px;color:#047857;">₹' + Number(o.offeredPriceINR).toLocaleString('en-IN') + '</strong>',
             '  </div>',
             '  <div style="color:var(--muted);font-size:11.5px;margin-bottom:4px;">' + esc(o.vehicleSummary) + ' · &#9733; ' + esc(String(o.rating || 4.8)) + (o.etaMinutes ? (' · ETA ' + o.etaMinutes + ' min') : '') + ' · Status: <strong>' + esc(o.status) + '</strong></div>',
-            '  <div style="font-size:11px;color:#92400E;margin-bottom:6px;">Captain name &amp; phone unlock after 20% booking payment (₹' + dep20.toLocaleString('en-IN') + ').</div>',
+            '  <div style="font-size:11px;color:#92400E;margin-bottom:6px;">Captain name &amp; phone unlock after 30% booking payment (₹' + dep20.toLocaleString('en-IN') + ').</div>',
             (histHtml ? '<div style="background:#F8FAFC;padding:6px 8px;border-radius:8px;margin-bottom:8px;">' + histHtml + '</div>' : ''),
             (o.status === 'pending' || o.status === 'countered' ? [
               '  <div style="display:flex;gap:6px;flex-wrap:wrap;">',
-              (canAccept ? '<button type="button" class="btn-amber" style="padding:7px 10px;font-size:12px;margin-top:0;width:auto;" data-trv-accept="' + esc(o.id) + '">&#10003; Accept &amp; Pay 20% (₹' + dep20.toLocaleString('en-IN') + ')</button>' : ''),
+              (canAccept ? '<button type="button" class="btn-amber" style="padding:7px 10px;font-size:12px;margin-top:0;width:auto;" data-trv-accept="' + esc(o.id) + '">&#10003; Accept &amp; Pay 30% (₹' + dep20.toLocaleString('en-IN') + ')</button>' : ''),
               '    <button type="button" class="btn-outline" style="padding:7px 10px;font-size:12px;width:auto;" data-trv-counter="' + esc(o.id) + '" data-cur="' + Number(o.offeredPriceINR) + '">Counteroffer</button>',
               '    <button type="button" class="btn-danger-outline" style="padding:7px 10px;font-size:12px;width:auto;" data-trv-reject="' + esc(o.id) + '">Reject</button>',
               '  </div>'
@@ -2393,7 +2502,17 @@
           document.getElementById('reqDest').textContent = ride.destinationAddress;
           document.getElementById('reqDistLbl').textContent = ride.distanceKm + ' km · ' + (ride.vehicleType || 'Cab');
           document.getElementById('reqFareLbl').textContent = '₹' + Number(ride.agreedFareINR || ride.preferredPriceINR || ride.estimatedFareINR || 0).toLocaleString('en-IN');
-          startRequestCountdown(ride.expiresAt);
+          var cdWrap = document.getElementById('reqCountdownWrap');
+          var stBox = document.getElementById('reqStatusBox');
+          if (isPreBookedRide(ride)) {
+            if (state.countdownTimer) clearInterval(state.countdownTimer);
+            if (cdWrap) cdWrap.style.display = 'none';
+            if (stBox) stBox.style.display = 'block';
+          } else {
+            if (stBox) stBox.style.display = 'none';
+            if (cdWrap) cdWrap.style.display = 'block';
+            startRequestCountdown(ride.expiresAt);
+          }
           renderMarketplacePanels(ride, state.activeOffers || []);
           setView('viewRequested');
           return;
@@ -2411,7 +2530,7 @@
             '<div><strong>Destination:</strong> ' + esc(ride.destinationAddress) + '</div>',
             '<div><strong>Distance:</strong> ' + esc(String(ride.distanceKm)) + ' km</div>',
             '<div><strong>Driver:</strong> ' + esc(ride.driverName || 'Verified Driver') + ' (' + esc(ride.vehicleInfo || 'Cab') + ')</div>',
-            '<div><strong>Agreed Fare:</strong> ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + ' (20% Paid: ₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + ' · Balance: ₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + ')</div>',
+            '<div><strong>Agreed Fare:</strong> ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + ' (30% Paid: ₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + ' · Balance: ₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + ')</div>',
             (isPreBookedRide(ride) ? '<div style="color:#92400E;font-weight:700;margin-top:4px;">Reminder: Please call the assigned driver at least 24 hours before pickup time to reconfirm your booking.</div>' : '')
           ].join('');
           var qrWrap = document.getElementById('receiptQrBox');
@@ -2489,8 +2608,8 @@
             '<div style="display:flex;justify-content:space-between;"><span>Pickup Schedule</span><strong style="color:#C2410C;">' + esc(schedTxt) + '</strong></div>',
             (ride.paymentReceiptNumber ? '<div style="display:flex;justify-content:space-between;"><span>Receipt No</span><strong>' + esc(ride.paymentReceiptNumber) + '</strong></div>' : ''),
             '<div style="display:flex;justify-content:space-between;"><span>Agreed Fare</span><strong>₹' + Number(ride.agreedFareINR || ride.estimatedFareINR || 0).toLocaleString('en-IN') + '</strong></div>',
-            '<div style="display:flex;justify-content:space-between;color:#047857;"><span>20% Booking Amount Paid</span><strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></div>',
-            '<div style="display:flex;justify-content:space-between;color:#64748B;"><span>80% Remaining Balance</span><strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong></div>'
+            '<div style="display:flex;justify-content:space-between;color:#047857;"><span>30% Booking Amount Paid</span><strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong></div>',
+            '<div style="display:flex;justify-content:space-between;color:#64748B;"><span>70% Remaining Balance</span><strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong></div>'
           ].join('');
           document.getElementById('goTrackCabBtn').onclick = function () { setView('viewTracking'); };
           var pdfPaidBtn = document.getElementById('paidDownloadPdfBtn');
@@ -2542,7 +2661,7 @@
         if (paySumBox) {
           if (ride.paymentStatus === 'paid') {
             paySumBox.style.display = 'block';
-            paySumBox.innerHTML = '<strong>Booking Confirmed (' + esc(ride.paymentReceiptNumber || 'PAID') + '):</strong> Agreed Fare ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR).toLocaleString('en-IN') + ' · 20% Paid Online: <strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong> · Remaining 80% Balance (payable to driver at trip): <strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong>';
+            paySumBox.innerHTML = '<strong>Booking Confirmed (' + esc(ride.paymentReceiptNumber || 'PAID') + '):</strong> Agreed Fare ₹' + Number(ride.agreedFareINR || ride.estimatedFareINR).toLocaleString('en-IN') + ' · 30% Paid Online: <strong>₹' + Number(ride.depositAmountINR || 0).toLocaleString('en-IN') + '</strong> · Remaining 70% Balance (payable to driver at trip): <strong>₹' + Number(ride.remainingBalanceINR || 0).toLocaleString('en-IN') + '</strong>';
           } else {
             paySumBox.style.display = 'none';
           }

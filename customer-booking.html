@@ -3571,6 +3571,16 @@ async function launchVerifiedRazorpayCheckout({ holdId, tp, onVerifying, onDismi
     theme: {
       color: '#14171C'
     },
+    upi: { flow: 'intent' },
+    config: {
+      display: {
+        blocks: {
+          upi: { name: 'Pay via UPI (GPay / PhonePe / Paytm)', instruments: [{ method: 'upi' }] }
+        },
+        sequence: ['block.upi'],
+        preferences: { show_default_blocks: true }
+      }
+    },
     handler: async function (response) {
       if (onVerifying) onVerifying();
       await finalizeBookingPayment(holdId, response.razorpay_payment_id, {

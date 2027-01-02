@@ -362,7 +362,7 @@ async function main() {
     });
     assert.strictEqual(badSigConfirm.status, 402, 'Bad Razorpay HMAC signature must fail closed 402');
 
-    // Valid HMAC confirmation + concurrent duplicate confirm guard
+    // Valid HMAC confirmation + mandatory orderToken + concurrent duplicate confirm guard
     const validOrderId = 'order_live_verified_123';
     const validPaymentId = 'pay_live_verified_123';
     const validRzpSig = crypto
@@ -370,16 +370,34 @@ async function main() {
       .update(`${validOrderId}|${validPaymentId}`)
       .digest('hex');
 
+    const missingOrderTokenConfirm = await httpJson(base, '/api/bookings/confirm', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${custA.sessionToken}`, 'x-request-token': reqTokA },
+      body: { holdId, holdToken, razorpayOrderId: validOrderId, razorpayPaymentId: validPaymentId, razorpaySignature: validRzpSig, remainingPaymentOption: 'hotel_arrival' }
+    });
+    assert.strictEqual(missingOrderTokenConfirm.status, 402, 'Missing orderToken must fail closed 402 in live mode');
+
+    const holdRow = app.db.queryOne('SELECT o.total_payable_paise FROM inventory_holds h JOIN hotel_offers o ON h.offer_id = o.id WHERE h.id = ?', [holdId]);
+    const { PricingEngine } = require('../src/matching/pricing-engine');
+    const expectedAdvance = PricingEngine.calculateTourPricing(holdRow.total_payable_paise).payableNowPaise;
+    const validOrderToken = signPayloadToken({
+      type: 'rzp_order',
+      orderId: validOrderId,
+      holdId,
+      amountPaise: expectedAdvance,
+      exp: Date.now() + 20 * 60 * 1000
+    }, getActionSecret());
+
     const [conf1, conf2] = await Promise.all([
       httpJson(base, '/api/bookings/confirm', {
         method: 'POST',
         headers: { Authorization: `Bearer ${custA.sessionToken}`, 'x-request-token': reqTokA },
-        body: { holdId, holdToken, razorpayOrderId: validOrderId, razorpayPaymentId: validPaymentId, razorpaySignature: validRzpSig, remainingPaymentOption: 'hotel_arrival' }
+        body: { holdId, holdToken, orderToken: validOrderToken, razorpayOrderId: validOrderId, razorpayPaymentId: validPaymentId, razorpaySignature: validRzpSig, remainingPaymentOption: 'hotel_arrival' }
       }),
       httpJson(base, '/api/bookings/confirm', {
         method: 'POST',
         headers: { Authorization: `Bearer ${custA.sessionToken}`, 'x-request-token': reqTokA },
-        body: { holdId, holdToken, razorpayOrderId: validOrderId, razorpayPaymentId: validPaymentId, razorpaySignature: validRzpSig, remainingPaymentOption: 'hotel_arrival' }
+        body: { holdId, holdToken, orderToken: validOrderToken, razorpayOrderId: validOrderId, razorpayPaymentId: validPaymentId, razorpaySignature: validRzpSig, remainingPaymentOption: 'hotel_arrival' }
       })
     ]);
     const confStatuses = [conf1.status, conf2.status].sort();

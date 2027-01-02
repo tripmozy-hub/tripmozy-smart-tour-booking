@@ -240,7 +240,7 @@ async function runTests() {
     assert.ok(cardDetails.includes('Howrah Junction, Kolkata'), 'Card displays Destination');
     assert.ok(cardDetails.includes(String(ride1.estimatedFareINR || ride1.preferredPriceINR || '')), 'Card displays fare');
 
-    // 4. Captain Alpha clicks "Accept" (marketplace 20% confirmation flow)
+    // 4. Captain Alpha clicks "Accept" (marketplace 30% confirmation flow)
     await evalJs(browser1.cdp, `document.querySelector('[data-mkt-accept="${ride1.id}"]').click()`);
     await new Promise(r => setTimeout(r, 600));
 
@@ -248,7 +248,7 @@ async function runTests() {
       glob: document.getElementById('globalAlert')?.textContent || '',
       txt: document.getElementById('capFeedContainer')?.innerText || ''
     })`);
-    assert.ok(cap1Active.glob.includes('20% confirmation amount') || cap1Active.txt.includes('Offer'), 'Captain Alpha accepts cab request and prompts 20% confirmation');
+    assert.ok(cap1Active.glob.includes('Navigate to Pickup') || cap1Active.glob.includes('30% confirmation amount') || cap1Active.txt.includes('Navigate to Pickup'), 'Captain Alpha accepts cab request');
 
     // 6. Book Ride 2 -> Captain Beta Rejects it in UI -> Disappears for Beta ONLY while staying visible for Alpha!
     const custBook2 = await fetch(`${base}/api/cab/rides`, {

@@ -62,6 +62,7 @@ const { getActionSecret, getCronSecret, getPaymentKeyId, safeTimingEqualStr, sig
 const { rateLimiter } = require('./src/security/rate-limiter');
 const { generateReceiptPdfBuffer, buildReceiptModel } = require('./src/receipt/pdf-receipt-generator');
 const { getReleaseInfo, renderManifestJson, renderServiceWorkerJs } = require('./src/pwa/pwa-assets');
+const webPush = require('./src/pwa/web-push');
 
 const PORT = process.env.PORT || 8080;
 let DB_PATH = process.env.DATABASE_FILE || path.join(__dirname, 'tripmozy.db');
@@ -993,6 +994,79 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
     return;
   }
 
+  if (pathname === '/api/push/vapid-public-key' && method === 'GET') {
+    try {
+      const keys = webPush.getOrCreateVapidKeys(db);
+      sendJson(200, { success: true, publicKey: keys.publicKey });
+    } catch (e) {
+      sendJson(500, { error: e.message || 'Could not load push key' });
+    }
+    return;
+  }
+
+  if (pathname === '/api/push/subscribe' && method === 'POST') {
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      const sub = body && (body.subscription || body);
+      const endpoint = String(sub?.endpoint || '').trim();
+      const p256dh = String(sub?.keys?.p256dh || '').trim();
+      const auth = String(sub?.keys?.auth || '').trim();
+      if (!endpoint || !p256dh || !auth) {
+        return sendJson(400, { error: 'Valid PushSubscription (endpoint, keys.p256dh, keys.auth) is required.' });
+      }
+      const session = getVerifiedSession('customer') || getVerifiedSession();
+      const userId = (session && session.authenticated && session.user?.id) ? session.user.id : null;
+      try {
+        webPush.ensurePushTable(db);
+        db.execute(`
+          INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+          ON CONFLICT(endpoint) DO UPDATE SET
+            user_id = COALESCE(excluded.user_id, push_subscriptions.user_id),
+            p256dh = excluded.p256dh,
+            auth = excluded.auth,
+            user_agent = excluded.user_agent,
+            updated_at = datetime('now')
+        `, [db.uuid(), userId, endpoint, p256dh, auth, String(req.headers['user-agent'] || '').slice(0, 220)]);
+        sendJson(200, { success: true, subscribed: true });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname === '/api/push/unsubscribe' && method === 'POST') {
+    readBody((err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      const endpoint = String(body?.endpoint || '').trim();
+      if (!endpoint) return sendJson(400, { error: 'endpoint is required' });
+      try {
+        webPush.ensurePushTable(db);
+        db.execute('DELETE FROM push_subscriptions WHERE endpoint = ?', [endpoint]);
+        sendJson(200, { success: true, unsubscribed: true });
+      } catch (e) {
+        sendJson(400, { error: e.message });
+      }
+    });
+    return;
+  }
+
+  if (pathname === '/api/push/test' && method === 'POST') {
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    if (!session || !session.authenticated || !session.user?.id) {
+      return sendJson(401, { error: 'Sign in required to send a test push notification.' });
+    }
+    webPush.sendPushToUser(db, session.user.id, {
+      title: 'TripMozy Alerts Active!',
+      body: 'You will receive live tour quotes, cab arrival alerts, and booking updates here.',
+      url: '/?pwa-app=1',
+      tag: 'tripmozy-test-push'
+    }).then((r) => sendJson(200, { success: true, ...r }))
+      .catch((e) => sendJson(400, { error: e.message }));
+    return;
+  }
+
   if (pathname === '/sw.js' && method === 'GET') {
     res.writeHead(200, {
       'Content-Type': 'application/javascript; charset=utf-8',
@@ -1100,7 +1174,7 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
 <h2>CAB BOOKINGS &amp; INSTANT BOOKING POLICY</h2>
 <div class="cab-box">
 <ul>
-  <li><strong>Pre-Booked Cabs:</strong> Require a 20% booking confirmation deposit after vendor acceptance (80% balance at pickup/completion). Travelers must call their assigned Cab Captain at least 24 hours before pickup to reconfirm.</li>
+  <li><strong>Pre-Booked Cabs:</strong> Require a 30% booking confirmation deposit after vendor acceptance (70% balance at pickup/completion). Travelers must call their assigned Cab Captain at least 24 hours before pickup to reconfirm.</li>
   <li><strong>Cab / Instant Cancellation:</strong> Cancelled before 24 hrs &rarr; <strong>50% refund</strong>; cancelled 3 hrs before time &rarr; <strong>25% refund</strong>; <strong>Instant booking</strong> &rarr; <strong>No refund (0%)</strong>.</li>
 </ul>
 </div>
@@ -2083,14 +2157,12 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           const rzpOrderId = (body && (body.razorpayOrderId || body.razorpay_order_id)) || '';
           const rzpPaymentId = (body && (body.razorpayPaymentId || body.razorpay_payment_id)) || '';
           const rzpSignature = (body && (body.razorpaySignature || body.razorpay_signature)) || '';
-          if (!rzpOrderId || !rzpPaymentId || !rzpSignature) {
-            return sendJson(402, { error: 'Advance payment verification required before confirming trek booking.' });
+          if (!rzpOrderId || !rzpPaymentId || !rzpSignature || !body?.orderToken) {
+            return sendJson(402, { error: 'Advance payment verification (including signed orderToken) required before confirming trek booking.' });
           }
-          if (body && body.orderToken) {
-            const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_pkg_order', allowExpired: false });
-            if (!verifiedOrder || verifiedOrder.orderId !== rzpOrderId) {
-              return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
-            }
+          const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_pkg_order', allowExpired: false });
+          if (!verifiedOrder || verifiedOrder.orderId !== rzpOrderId) {
+            return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
           }
           if (!paymentAdapter.verifySignature({ orderId: rzpOrderId, paymentId: rzpPaymentId, signature: rzpSignature })) {
             return sendJson(402, { error: 'Payment verification failed: invalid Razorpay signature.' });
@@ -2145,14 +2217,12 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           const rzpOrderId = (body && (body.razorpayOrderId || body.razorpay_order_id)) || '';
           const rzpPaymentId = (body && (body.razorpayPaymentId || body.razorpay_payment_id)) || '';
           const rzpSignature = (body && (body.razorpaySignature || body.razorpay_signature)) || '';
-          if (!rzpOrderId || !rzpPaymentId || !rzpSignature) {
-            return sendJson(402, { error: 'Advance payment verification required before confirming vacation booking.' });
+          if (!rzpOrderId || !rzpPaymentId || !rzpSignature || !body?.orderToken) {
+            return sendJson(402, { error: 'Advance payment verification (including signed orderToken) required before confirming vacation booking.' });
           }
-          if (body && body.orderToken) {
-            const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_pkg_order', allowExpired: false });
-            if (!verifiedOrder || verifiedOrder.orderId !== rzpOrderId) {
-              return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
-            }
+          const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_pkg_order', allowExpired: false });
+          if (!verifiedOrder || verifiedOrder.orderId !== rzpOrderId) {
+            return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
           }
           if (!paymentAdapter.verifySignature({ orderId: rzpOrderId, paymentId: rzpPaymentId, signature: rzpSignature })) {
             return sendJson(402, { error: 'Payment verification failed: invalid Razorpay signature.' });
@@ -2372,6 +2442,50 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   // --------------------------------------------------------------------------
   // CAB VENDOR MARKETPLACE, BARGAINING, ADVANCE BOOKING, 30% DEPOSIT & PDF RECEIPT
   // --------------------------------------------------------------------------
+  if (pathname === '/api/cab/marketplace/advance-order' && method === 'POST') {
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    if (!session || !session.authenticated || !session.user?.id) {
+      return sendJson(401, { error: 'Please sign in first to pay 30% advance for an advance cab booking.' });
+    }
+    readBody(async (err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const route = await cabService.calculateRoadRoute({
+          pickupLat: body?.pickupLat,
+          pickupLng: body?.pickupLng,
+          destinationLat: body?.destinationLat,
+          destinationLng: body?.destinationLng,
+          vehicleType: body?.vehicleType || 'Standard Cab',
+          pickupAddress: body?.pickupAddress || '',
+          destinationAddress: body?.destinationAddress || ''
+        });
+        const baseFare = body?.preferredPriceINR && Number(body.preferredPriceINR) >= 100
+          ? Math.round(Number(body.preferredPriceINR))
+          : Number(route.estimatedFareINR || 0);
+        const cfg = cabMarketplaceService.getMarketplaceConfig();
+        const pct = Number(cfg.depositPercent || 30);
+        const advanceINR = Math.max(30, Math.round(baseFare * pct / 100));
+        const amountPaise = advanceINR * 100;
+        const isPaused = isPaymentGatewayPaused();
+        const orderRes = isPaused
+          ? { orderId: `order_demo_${crypto.randomBytes(8).toString('hex')}`, amountPaise, currency: 'INR', keyId: 'rzp_test_demo_paused' }
+          : await paymentAdapter.createRazorpayLiveOrder({ holdId: `cab_adv_${session.user.id.slice(0, 8)}`, amountPaise, currency: 'INR', notes: { customerId: session.user.id, type: 'cab_advance_30' } });
+        const orderToken = signPayloadToken({
+          type: 'rzp_cab_adv_order',
+          orderId: orderRes.orderId,
+          customerId: session.user.id,
+          amountPaise: orderRes.amountPaise,
+          advanceINR,
+          exp: Date.now() + 20 * 60 * 1000
+        }, getActionSecret());
+        sendJson(200, { success: true, provider: isPaused ? 'demo' : 'razorpay', isPaused, ...orderRes, advanceINR, baseFare, depositPercent: pct, orderToken });
+      } catch (e) {
+        sendJson(400, { error: e.message || 'Could not initialize 30% advance payment order' });
+      }
+    });
+    return;
+  }
+
   if (pathname === '/api/cab/marketplace/requests' && method === 'POST') {
     const clientIp = getClientIp();
     const cabLimit = rateLimiter.checkLimit(`cab_mkt_ip:${clientIp}`, 20, 10 * 60 * 1000, 10 * 60 * 1000);
@@ -2384,6 +2498,27 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       try {
         const session = getVerifiedSession('customer') || getVerifiedSession();
         const customerId = (session && session.authenticated && session.user && session.user.id) ? session.user.id : null;
+        const isAdvanceReq = Boolean(body && body.pickupDate);
+        const isPaused = isPaymentGatewayPaused();
+        let advancePayment = null;
+        if (isAdvanceReq && !isPaused) {
+          const rzpOrderId = (body && (body.razorpayOrderId || body.razorpay_order_id)) || '';
+          const rzpPaymentId = (body && (body.razorpayPaymentId || body.razorpay_payment_id)) || '';
+          const rzpSignature = (body && (body.razorpaySignature || body.razorpay_signature)) || '';
+          if (!rzpOrderId || !rzpPaymentId || !rzpSignature || !body?.orderToken) {
+            return sendJson(402, { error: '30% online advance payment is required before submitting an advance cab booking.' });
+          }
+          const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_cab_adv_order', allowExpired: false });
+          if (!verifiedOrder || verifiedOrder.orderId !== rzpOrderId) {
+            return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
+          }
+          if (!paymentAdapter.verifySignature({ orderId: rzpOrderId, paymentId: rzpPaymentId, signature: rzpSignature })) {
+            return sendJson(402, { error: 'Payment verification failed: invalid Razorpay signature.' });
+          }
+          advancePayment = { paid: true, paymentId: rzpPaymentId, orderId: rzpOrderId, amountINR: verifiedOrder.advanceINR };
+        } else if (isAdvanceReq && body?.advancePaid) {
+          advancePayment = { paid: true, paymentId: body.razorpayPaymentId || `pay_demo_${Date.now()}`, orderId: body.razorpayOrderId || 'demo', amountINR: body.advanceINR || null };
+        }
         const result = await cabMarketplaceService.createMarketplaceRequest({
           customerId,
           customerName: body?.customerName || session?.user?.displayName,
@@ -2406,7 +2541,8 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           vehicleType: body?.vehicleType || 'Standard Cab',
           tripType: body?.tripType || 'one_way',
           additionalRequirements: body?.additionalRequirements || null,
-          preferredPriceINR: body?.preferredPriceINR
+          preferredPriceINR: body?.preferredPriceINR,
+          advancePayment
         });
         const rideToken = signPayloadToken({
           type: 'cab_ride_access',
@@ -2414,6 +2550,26 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           customerId: result.ride.customerId || null,
           exp: Date.now() + 30 * 24 * 60 * 60 * 1000
         }, getActionSecret());
+        const custEmail = String(body?.customerEmail || session?.user?.email || '').trim();
+        if (notifService && custEmail && custEmail.includes('@')) {
+          try {
+            notifService.send({
+              destination: custEmail,
+              channel: 'email',
+              templateCode: 'cab_request_received',
+              eventType: 'cab.request_received',
+              payload: {
+                rideReference: result.ride.rideReference,
+                customerName: result.ride.customerName || session?.user?.displayName || 'Traveler',
+                pickupAddress: result.ride.pickupAddress,
+                destinationAddress: result.ride.destinationAddress,
+                pickupDate: result.ride.pickupDate,
+                pickupTime: result.ride.pickupTime,
+                fareINR: result.ride.preferredPriceINR || result.ride.estimatedFareINR || 0
+              }
+            });
+          } catch (_) {}
+        }
         sendJson(201, { success: true, ...result, rideToken });
         cpanelSync.emit('cab_marketplace_request_created', result.ride.id, result.ride);
       } catch (e) {
@@ -2648,6 +2804,50 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
   // --------------------------------------------------------------------------
   // CAB VENDOR MARKETPLACE, BARGAINING, ADVANCE BOOKING, 30% DEPOSIT & PDF RECEIPT
   // --------------------------------------------------------------------------
+  if (pathname === '/api/cab/marketplace/advance-order' && method === 'POST') {
+    const session = getVerifiedSession('customer') || getVerifiedSession();
+    if (!session || !session.authenticated || !session.user?.id) {
+      return sendJson(401, { error: 'Please sign in first to pay 30% advance for an advance cab booking.' });
+    }
+    readBody(async (err, body) => {
+      if (err) return sendJson(400, { error: 'Invalid JSON' });
+      try {
+        const route = await cabService.calculateRoadRoute({
+          pickupLat: body?.pickupLat,
+          pickupLng: body?.pickupLng,
+          destinationLat: body?.destinationLat,
+          destinationLng: body?.destinationLng,
+          vehicleType: body?.vehicleType || 'Standard Cab',
+          pickupAddress: body?.pickupAddress || '',
+          destinationAddress: body?.destinationAddress || ''
+        });
+        const baseFare = body?.preferredPriceINR && Number(body.preferredPriceINR) >= 100
+          ? Math.round(Number(body.preferredPriceINR))
+          : Number(route.estimatedFareINR || 0);
+        const cfg = cabMarketplaceService.getMarketplaceConfig();
+        const pct = Number(cfg.depositPercent || 30);
+        const advanceINR = Math.max(30, Math.round(baseFare * pct / 100));
+        const amountPaise = advanceINR * 100;
+        const isPaused = isPaymentGatewayPaused();
+        const orderRes = isPaused
+          ? { orderId: `order_demo_${crypto.randomBytes(8).toString('hex')}`, amountPaise, currency: 'INR', keyId: 'rzp_test_demo_paused' }
+          : await paymentAdapter.createRazorpayLiveOrder({ holdId: `cab_adv_${session.user.id.slice(0, 8)}`, amountPaise, currency: 'INR', notes: { customerId: session.user.id, type: 'cab_advance_30' } });
+        const orderToken = signPayloadToken({
+          type: 'rzp_cab_adv_order',
+          orderId: orderRes.orderId,
+          customerId: session.user.id,
+          amountPaise: orderRes.amountPaise,
+          advanceINR,
+          exp: Date.now() + 20 * 60 * 1000
+        }, getActionSecret());
+        sendJson(200, { success: true, provider: isPaused ? 'demo' : 'razorpay', isPaused, ...orderRes, advanceINR, baseFare, depositPercent: pct, orderToken });
+      } catch (e) {
+        sendJson(400, { error: e.message || 'Could not initialize 30% advance payment order' });
+      }
+    });
+    return;
+  }
+
   if (pathname === '/api/cab/marketplace/requests' && method === 'POST') {
     const clientIp = getClientIp();
     const cabLimit = rateLimiter.checkLimit(`cab_mkt_ip:${clientIp}`, 20, 10 * 60 * 1000, 10 * 60 * 1000);
@@ -2660,6 +2860,27 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
       try {
         const session = getVerifiedSession('customer') || getVerifiedSession();
         const customerId = (session && session.authenticated && session.user && session.user.id) ? session.user.id : null;
+        const isAdvanceReq = Boolean(body && body.pickupDate);
+        const isPaused = isPaymentGatewayPaused();
+        let advancePayment = null;
+        if (isAdvanceReq && !isPaused) {
+          const rzpOrderId = (body && (body.razorpayOrderId || body.razorpay_order_id)) || '';
+          const rzpPaymentId = (body && (body.razorpayPaymentId || body.razorpay_payment_id)) || '';
+          const rzpSignature = (body && (body.razorpaySignature || body.razorpay_signature)) || '';
+          if (!rzpOrderId || !rzpPaymentId || !rzpSignature || !body?.orderToken) {
+            return sendJson(402, { error: '30% online advance payment is required before submitting an advance cab booking.' });
+          }
+          const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_cab_adv_order', allowExpired: false });
+          if (!verifiedOrder || verifiedOrder.orderId !== rzpOrderId) {
+            return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
+          }
+          if (!paymentAdapter.verifySignature({ orderId: rzpOrderId, paymentId: rzpPaymentId, signature: rzpSignature })) {
+            return sendJson(402, { error: 'Payment verification failed: invalid Razorpay signature.' });
+          }
+          advancePayment = { paid: true, paymentId: rzpPaymentId, orderId: rzpOrderId, amountINR: verifiedOrder.advanceINR };
+        } else if (isAdvanceReq && body?.advancePaid) {
+          advancePayment = { paid: true, paymentId: body.razorpayPaymentId || `pay_demo_${Date.now()}`, orderId: body.razorpayOrderId || 'demo', amountINR: body.advanceINR || null };
+        }
         const result = await cabMarketplaceService.createMarketplaceRequest({
           customerId,
           customerName: body?.customerName || session?.user?.displayName,
@@ -2682,7 +2903,8 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           vehicleType: body?.vehicleType || 'Standard Cab',
           tripType: body?.tripType || 'one_way',
           additionalRequirements: body?.additionalRequirements || null,
-          preferredPriceINR: body?.preferredPriceINR
+          preferredPriceINR: body?.preferredPriceINR,
+          advancePayment
         });
         const rideToken = signPayloadToken({
           type: 'cab_ride_access',
@@ -2690,6 +2912,26 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           customerId: result.ride.customerId || null,
           exp: Date.now() + 30 * 24 * 60 * 60 * 1000
         }, getActionSecret());
+        const custEmail = String(body?.customerEmail || session?.user?.email || '').trim();
+        if (notifService && custEmail && custEmail.includes('@')) {
+          try {
+            notifService.send({
+              destination: custEmail,
+              channel: 'email',
+              templateCode: 'cab_request_received',
+              eventType: 'cab.request_received',
+              payload: {
+                rideReference: result.ride.rideReference,
+                customerName: result.ride.customerName || session?.user?.displayName || 'Traveler',
+                pickupAddress: result.ride.pickupAddress,
+                destinationAddress: result.ride.destinationAddress,
+                pickupDate: result.ride.pickupDate,
+                pickupTime: result.ride.pickupTime,
+                fareINR: result.ride.preferredPriceINR || result.ride.estimatedFareINR || 0
+              }
+            });
+          } catch (_) {}
+        }
         sendJson(201, { success: true, ...result, rideToken });
         cpanelSync.emit('cab_marketplace_request_created', result.ride.id, result.ride);
       } catch (e) {
@@ -3463,16 +3705,17 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
         if (!rzpOrderId || !rzpPaymentId || !rzpSignature) {
           return sendJson(402, { error: 'Payment verification required: Razorpay order ID, payment ID, and HMAC signature are mandatory in live mode.' });
         }
-        if (body && body.orderToken) {
-          const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_order', allowExpired: false });
-          if (!verifiedOrder || verifiedOrder.holdId !== holdId || verifiedOrder.orderId !== rzpOrderId) {
-            return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
-          }
-          if (holdInfo) {
-            const expectedAdvance = PricingEngine.calculateTourPricing(holdInfo.total_payable_paise).payableNowPaise;
-            if (Number(verifiedOrder.amountPaise) !== Number(expectedAdvance)) {
-              return sendJson(402, { error: 'Payment verification failed: order amount mismatch.' });
-            }
+        if (!body || !body.orderToken) {
+          return sendJson(402, { error: 'Payment verification failed: signed orderToken is required in live mode.' });
+        }
+        const verifiedOrder = verifyPayloadToken(body.orderToken, getActionSecret(), { expectedType: 'rzp_order', allowExpired: false });
+        if (!verifiedOrder || verifiedOrder.holdId !== holdId || verifiedOrder.orderId !== rzpOrderId) {
+          return sendJson(402, { error: 'Payment verification failed: order token mismatch.' });
+        }
+        if (holdInfo) {
+          const expectedAdvance = PricingEngine.calculateTourPricing(holdInfo.total_payable_paise).payableNowPaise;
+          if (Number(verifiedOrder.amountPaise) !== Number(expectedAdvance)) {
+            return sendJson(402, { error: 'Payment verification failed: order amount mismatch.' });
           }
         }
         if (!paymentAdapter.verifySignature({ orderId: rzpOrderId, paymentId: rzpPaymentId, signature: rzpSignature })) {
@@ -3494,6 +3737,15 @@ const dispatchRequest = async (req, res, { reqHost, reqProto, baseUrl, reqUrl, p
           holdToken: body && body.holdToken,
           actorContext: authz.actorContext
         });
+
+        if (boundCustomerId) {
+          webPush.sendPushToUser(db, boundCustomerId, {
+            title: 'Booking Confirmed · ' + result.bookingReference,
+            body: `${result.propertyName || 'Your trip'} is confirmed! Advance ₹${Number(result.advancePaidINR || 0).toLocaleString('en-IN')} received.`,
+            url: `/booking?id=${encodeURIComponent(result.bookingReference)}&pwa=1`,
+            tag: `booking-${result.bookingReference}`
+          }).catch(() => {});
+        }
 
         // Automated WhatsApp & Email Notification: Official Bill & Booking Confirmation
         if (notifService && result.guest) {

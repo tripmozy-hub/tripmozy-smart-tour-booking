@@ -124,7 +124,7 @@ class CabMarketplaceService {
       negotiationExpiryMinutes: Math.max(5, Number(this.getSetting('cab_negotiation_expiry_minutes', 5)) || 5),
       cancellationPolicy: String(this.getSetting(
         'cab_cancellation_policy',
-        'Free cancellation before pickup; 20% booking deposit is refundable on approved cancellations prior to 24 hours before pickup.'
+        'Free cancellation before pickup; 30% booking deposit is refundable on approved cancellations prior to 24 hours before pickup.'
       ))
     };
   }
@@ -226,7 +226,8 @@ class CabMarketplaceService {
     vehicleType = 'Standard Cab',
     tripType = 'one_way',
     additionalRequirements = null,
-    preferredPriceINR = null
+    preferredPriceINR = null,
+    advancePayment = null
   }) {
     const cleanName = String(customerName || '').trim();
     const cleanPhone = String(customerPhone || '').trim();
@@ -303,6 +304,10 @@ class CabMarketplaceService {
         }
       ];
 
+      const hasUpfrontAdvance = Boolean(advancePayment && advancePayment.paid);
+      const advAmt = hasUpfrontAdvance ? Math.max(0, Number(advancePayment.amountINR || Math.round((parsedPreferred || serverEstimatedFare) * cfg.depositPercent / 100))) : 0;
+      const advBal = hasUpfrontAdvance ? Math.max(0, (parsedPreferred || serverEstimatedFare) - advAmt) : 0;
+
       tx.execute(`
         INSERT INTO cab_rides (
           id, ride_reference, customer_id, customer_name, customer_phone, alternate_phone, customer_email,
@@ -313,8 +318,9 @@ class CabMarketplaceService {
           pickup_date, pickup_time, scheduled_at, is_scheduled,
           return_journey, return_date, return_time,
           passenger_count, luggage_info, trip_type, additional_requirements,
-          preferred_price_inr, requested_at, expires_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', 'REQUESTED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)
+          preferred_price_inr, agreed_fare_inr, deposit_amount_inr, remaining_balance_inr,
+          payment_status, payment_transaction_id, requested_at, expires_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', 'REQUESTED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)
       `, [
         id, rideReference, resolvedCustomerId, cleanName, cleanPhone, cleanAltPhone, customerEmail || null,
         cleanPickup, Number(pickupLat), Number(pickupLng),
@@ -325,7 +331,12 @@ class CabMarketplaceService {
         returnJourney ? 1 : 0, returnDate || null, returnTime || null,
         cleanPax, luggageInfo ? String(luggageInfo).trim().slice(0, 200) : null,
         cleanTripType, additionalRequirements ? String(additionalRequirements).trim().slice(0, 600) : null,
-        parsedPreferred, expiresAtIso
+        parsedPreferred,
+        hasUpfrontAdvance ? (parsedPreferred || serverEstimatedFare) : null,
+        advAmt, advBal,
+        hasUpfrontAdvance ? 'paid' : 'unpaid',
+        hasUpfrontAdvance ? String(advancePayment.paymentId || 'paid_upfront') : null,
+        expiresAtIso
       ]);
 
       // Eligible available cab vendors
@@ -535,28 +546,44 @@ class CabMarketplaceService {
       if (cleanAction === 'accept_price') {
         const serviceFeeINR = Math.round(targetPrice * cfg.serviceFeePercent / 100);
         const totalAgreed = targetPrice + serviceFeeINR;
-        const depositAmountINR = Math.round(totalAgreed * cfg.depositPercent / 100);
-        const remainingBalanceINR = totalAgreed - depositAmountINR;
+        const isSched = Boolean(ride.is_scheduled || ride.pickup_date || ride.scheduled_at);
+        const alreadyPaidUpfront = ride.payment_status === 'paid' && Number(ride.deposit_amount_inr || 0) > 0;
+        const depositAmountINR = alreadyPaidUpfront
+          ? Number(ride.deposit_amount_inr)
+          : (isSched ? Math.round(totalAgreed * cfg.depositPercent / 100) : 0);
+        const remainingBalanceINR = Math.max(0, totalAgreed - depositAmountINR);
+        const autoConfirmNow = !isSched || alreadyPaidUpfront;
 
         tx.execute("UPDATE cab_ride_offers SET status = 'accepted', agreed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", [offerId]);
         tx.execute("UPDATE cab_ride_offers SET status = 'rejected', updated_at = datetime('now') WHERE ride_id = ? AND id != ? AND status IN ('pending','countered')", [ride.id, offerId]);
 
         const timeline = safeJsonParse(ride.timeline_json, []);
         timeline.push({
-          event: 'PRICE_AGREED',
+          event: autoConfirmNow ? 'BOOKED' : 'PRICE_AGREED',
           actorRole: 'vendor',
           actorId: vendorId,
-          note: `${vendor.business_name} accepted ₹${totalAgreed}. Awaiting ${cfg.depositPercent}% confirmation payment (₹${depositAmountINR}) from customer.`,
+          note: alreadyPaidUpfront
+            ? `${vendor.business_name} accepted advance booking (30% ₹${depositAmountINR} already paid). Driver assigned!`
+            : (isSched
+              ? `${vendor.business_name} accepted ₹${totalAgreed}. Awaiting ${cfg.depositPercent}% confirmation payment (₹${depositAmountINR}) from customer.`
+              : `${vendor.business_name} accepted instant ride at ₹${totalAgreed}. Payment after reaching destination.`),
           timestamp: new Date().toISOString()
         });
         tx.execute(`
           UPDATE cab_rides
           SET agreed_fare_inr = ?, deposit_amount_inr = ?, remaining_balance_inr = ?,
               assigned_driver_id = ?, driver_name = ?, vehicle_info = ?,
-              marketplace_status = 'PRICE_AGREED', payment_status = 'unpaid',
+              status = ?, marketplace_status = ?, payment_status = ?,
               timeline_json = ?, updated_at = datetime('now')
           WHERE id = ?
-        `, [totalAgreed, depositAmountINR, remainingBalanceINR, vendorId, vendor.business_name || vendor.contact_person || 'Cab Partner', vehicleSummary, JSON.stringify(timeline), ride.id]);
+        `, [
+          totalAgreed, depositAmountINR, remainingBalanceINR,
+          vendorId, vendor.business_name || vendor.contact_person || 'Cab Partner', vehicleSummary,
+          autoConfirmNow ? 'accepted' : ride.status,
+          autoConfirmNow ? 'BOOKED' : 'PRICE_AGREED',
+          alreadyPaidUpfront ? 'paid' : (isSched ? 'unpaid' : 'pay_on_arrival'),
+          JSON.stringify(timeline), ride.id
+        ]);
 
         tx.logAudit({
           actorId: vendorId,
@@ -564,7 +591,7 @@ class CabMarketplaceService {
           action: 'cab.vendor_accept_price',
           entityType: 'cab_ride_offer',
           entityId: offerId,
-          afterState: { rideId: ride.id, offeredPriceINR: totalAgreed, depositAmountINR, marketplaceStatus: 'PRICE_AGREED' }
+          afterState: { rideId: ride.id, offeredPriceINR: totalAgreed, depositAmountINR, marketplaceStatus: autoConfirmNow ? 'BOOKED' : 'PRICE_AGREED' }
         });
 
         if (ride.customer_email) {
@@ -658,7 +685,7 @@ class CabMarketplaceService {
         return { status: 'countered', offeredPriceINR: price };
       }
 
-      // action === 'accept' (Lock final agreed fare -> 20% deposit required)
+      // action === 'accept' (Lock final agreed fare -> 30% deposit required)
       if (offer.last_actor !== 'vendor') {
         throw new Error('Wait for the cab vendor to accept or counter your last offer before locking');
       }
@@ -674,7 +701,8 @@ class CabMarketplaceService {
       const agreedFareINR = Math.max(100, Number(offer.offered_price_inr));
       const serviceFeeINR = Math.round(agreedFareINR * cfg.serviceFeePercent / 100);
       const totalAgreed = agreedFareINR + serviceFeeINR;
-      const depositAmountINR = Math.round(totalAgreed * cfg.depositPercent / 100);
+      const isSched = Boolean(ride.is_scheduled || ride.pickup_date || ride.scheduled_at);
+      const depositAmountINR = isSched ? Math.round(totalAgreed * cfg.depositPercent / 100) : 0;
       const remainingBalanceINR = totalAgreed - depositAmountINR;
 
       tx.execute("UPDATE cab_ride_offers SET status = 'accepted', agreed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", [offer.id]);
@@ -682,14 +710,16 @@ class CabMarketplaceService {
       tx.execute(`
         INSERT INTO cab_negotiation_messages (id, ride_id, offer_id, vendor_id, actor_role, actor_id, action_type, amount_inr, note)
         VALUES (?, ?, ?, ?, 'traveler', ?, 'agree', ?, ?)
-      `, [tx.uuid(), ride.id, offer.id, offer.vendor_id, user.id, totalAgreed, 'Fare agreed by traveler. Awaiting 20% booking confirmation payment.']);
+      `, [tx.uuid(), ride.id, offer.id, offer.vendor_id, user.id, totalAgreed, isSched ? 'Fare agreed by traveler. Awaiting 30% booking confirmation payment.' : 'Instant ride confirmed. Payment after reaching destination.']);
 
       const timeline = safeJsonParse(ride.timeline_json, []);
       timeline.push({
-        event: 'PRICE_AGREED',
+        event: isSched ? 'PRICE_AGREED' : 'BOOKED',
         actorRole: 'customer',
         actorId: user.id,
-        note: `Agreed fare locked at ₹${totalAgreed} (20% advance: ₹${depositAmountINR}, Balance: ₹${remainingBalanceINR}) with ${vendor?.business_name || 'Vendor'}`,
+        note: isSched
+          ? `Agreed fare locked at ₹${totalAgreed} (30% advance: ₹${depositAmountINR}, Balance: ₹${remainingBalanceINR}) with ${vendor?.business_name || 'Vendor'}`
+          : `Instant ride confirmed at ₹${totalAgreed} with ${vendor?.business_name || 'Vendor'} (pay after reaching destination)`,
         timestamp: new Date().toISOString()
       });
 
@@ -698,10 +728,17 @@ class CabMarketplaceService {
         UPDATE cab_rides
         SET agreed_fare_inr = ?, deposit_amount_inr = ?, remaining_balance_inr = ?,
             assigned_driver_id = ?, driver_name = ?, vehicle_info = ?,
-            marketplace_status = 'PRICE_AGREED', payment_status = 'unpaid',
+            status = ?, marketplace_status = ?, payment_status = ?,
             timeline_json = ?, updated_at = datetime('now')
         WHERE id = ?
-      `, [totalAgreed, depositAmountINR, remainingBalanceINR, offer.vendor_id, vendor?.business_name || vendor?.contact_person || 'Cab Partner', vehInfo, JSON.stringify(timeline), ride.id]);
+      `, [
+        totalAgreed, depositAmountINR, remainingBalanceINR,
+        offer.vendor_id, vendor?.business_name || vendor?.contact_person || 'Cab Partner', vehInfo,
+        isSched ? ride.status : 'accepted',
+        isSched ? 'PRICE_AGREED' : 'BOOKED',
+        isSched ? 'unpaid' : 'pay_on_arrival',
+        JSON.stringify(timeline), ride.id
+      ]);
 
       const updated = tx.queryOne('SELECT * FROM cab_rides WHERE id = ?', [ride.id]);
       return this.cabService.formatRide(updated, { revealCustomerPii: true });
@@ -730,7 +767,8 @@ class CabMarketplaceService {
       const agreedFareINR = Math.max(100, Number(offer.offered_price_inr));
       const serviceFeeINR = Math.round(agreedFareINR * cfg.serviceFeePercent / 100);
       const totalAgreed = agreedFareINR + serviceFeeINR;
-      const depositAmountINR = Math.round(totalAgreed * cfg.depositPercent / 100);
+      const isSched = Boolean(ride.is_scheduled || ride.pickup_date || ride.scheduled_at);
+      const depositAmountINR = isSched ? Math.round(totalAgreed * cfg.depositPercent / 100) : 0;
       const remainingBalanceINR = totalAgreed - depositAmountINR;
 
       tx.execute("UPDATE cab_ride_offers SET status = 'accepted', agreed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", [offer.id]);
@@ -738,14 +776,14 @@ class CabMarketplaceService {
       tx.execute(`
         INSERT INTO cab_negotiation_messages (id, ride_id, offer_id, vendor_id, actor_role, actor_id, action_type, amount_inr, note)
         VALUES (?, ?, ?, ?, 'vendor', ?, 'agree', ?, ?)
-      `, [tx.uuid(), ride.id, offer.id, vendorId, vendorId, totalAgreed, 'Vendor accepted traveler counteroffer. Awaiting 20% booking confirmation payment.']);
+      `, [tx.uuid(), ride.id, offer.id, vendorId, vendorId, totalAgreed, isSched ? 'Vendor accepted traveler counteroffer. Awaiting 30% booking confirmation payment.' : 'Vendor accepted instant ride. Payment after reaching destination.']);
 
       const timeline = safeJsonParse(ride.timeline_json, []);
       timeline.push({
-        event: 'PRICE_AGREED',
+        event: isSched ? 'PRICE_AGREED' : 'BOOKED',
         actorRole: 'vendor',
         actorId: vendorId,
-        note: `Vendor accepted ₹${totalAgreed} (20% advance: ₹${depositAmountINR})`,
+        note: isSched ? `Vendor accepted ₹${totalAgreed} (30% advance: ₹${depositAmountINR})` : `Vendor accepted instant ride at ₹${totalAgreed} (pay after reaching destination)`,
         timestamp: new Date().toISOString()
       });
 
@@ -754,10 +792,17 @@ class CabMarketplaceService {
         UPDATE cab_rides
         SET agreed_fare_inr = ?, deposit_amount_inr = ?, remaining_balance_inr = ?,
             assigned_driver_id = ?, driver_name = ?, vehicle_info = ?,
-            marketplace_status = 'PRICE_AGREED', payment_status = 'unpaid',
+            status = ?, marketplace_status = ?, payment_status = ?,
             timeline_json = ?, updated_at = datetime('now')
         WHERE id = ?
-      `, [totalAgreed, depositAmountINR, remainingBalanceINR, vendorId, vendor?.business_name || vendor?.contact_person || 'Cab Partner', vehInfo, JSON.stringify(timeline), ride.id]);
+      `, [
+        totalAgreed, depositAmountINR, remainingBalanceINR,
+        vendorId, vendor?.business_name || vendor?.contact_person || 'Cab Partner', vehInfo,
+        isSched ? ride.status : 'accepted',
+        isSched ? 'PRICE_AGREED' : 'BOOKED',
+        isSched ? 'unpaid' : 'pay_on_arrival',
+        JSON.stringify(timeline), ride.id
+      ]);
 
       const updated = tx.queryOne('SELECT * FROM cab_rides WHERE id = ?', [ride.id]);
       return this.cabService.formatRide(updated, { revealCustomerPii: true });
@@ -771,7 +816,7 @@ class CabMarketplaceService {
     this.cabService.assertCustomerAccess(ride, user);
 
     if (ride.payment_status === 'paid') {
-      throw new Error('20% confirmation payment has already been completed for this booking');
+      throw new Error('30% confirmation payment has already been completed for this booking');
     }
     if (!ride.agreed_fare_inr || !ride.deposit_amount_inr || !ride.assigned_driver_id) {
       throw new Error('Agree on a final fare with a cab vendor before proceeding to payment');
@@ -870,7 +915,7 @@ class CabMarketplaceService {
         event: 'CONFIRMED',
         actorRole: 'system',
         actorId: user.id,
-        note: `20% advance (₹${ride.deposit_amount_inr}) verified (${paymentId}). Receipt ${receiptNumber}.`,
+        note: `30% advance (₹${ride.deposit_amount_inr}) verified (${paymentId}). Receipt ${receiptNumber}.`,
         timestamp: new Date().toISOString()
       });
 
@@ -1172,10 +1217,10 @@ class CabMarketplaceService {
       `Destination Address: ${formatted.destinationAddress}`,
       `Destination GPS: ${formatted.destinationLat}, ${formatted.destinationLng}`,
       `Road Distance: ${formatted.distanceKm} km   |   Estimated Duration: ${formatted.durationMinutes} mins`,
-      { heading: true, text: 'FARE & 20% ADVANCE BREAKDOWN' },
+      { heading: true, text: 'FARE & 30% ADVANCE BREAKDOWN' },
       `Negotiated Final Fare: INR ${formatted.agreedFareINR || formatted.estimatedFareINR}`,
-      `20% Confirmation Payment Paid Online: INR ${formatted.depositAmountINR || 0}`,
-      `Remaining 80% Balance (Payable to Driver at Trip): INR ${formatted.remainingBalanceINR || 0}`,
+      `30% Confirmation Payment Paid Online: INR ${formatted.depositAmountINR || 0}`,
+      `Remaining 70% Balance (Payable to Driver at Trip): INR ${formatted.remainingBalanceINR || 0}`,
       { heading: true, text: 'MANDATORY 24-HOUR DRIVER CONTACT REQUIREMENT' },
       'Please call the assigned driver at least 24 hours before your scheduled pickup time',
       'to reconfirm the booking, pickup location, and arrival time.',

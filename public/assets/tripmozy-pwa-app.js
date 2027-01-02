@@ -804,10 +804,14 @@
       '      <span><strong style="display:block;font-size:13.5px;color:#0D1B2A;">Offers &amp; Member Deals</strong><small style="display:block;font-size:11.5px;color:#64748B;">Seasonal discounts &amp; curated package drops</small></span>',
       '      <input type="checkbox" id="tmaSetNotifOffers" checked style="width:18px;height:18px;accent-color:#0D1B2A;">',
       '    </label>',
-      '    <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;cursor:pointer;">',
+      '    <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #F1F5F9;cursor:pointer;">',
       '      <span><strong style="display:block;font-size:13.5px;color:#0D1B2A;">Offline Trip &amp; Voucher Cache</strong><small style="display:block;font-size:11.5px;color:#64748B;">Keep confirmed itineraries available offline</small></span>',
       '      <input type="checkbox" id="tmaSetOfflineCache" checked style="width:18px;height:18px;accent-color:#0D1B2A;">',
       '    </label>',
+      '    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 2px;">',
+      '      <span><strong style="display:block;font-size:13.5px;color:#0D1B2A;">Real-Time Push Notifications</strong><small id="tmaSetPushSub" style="display:block;font-size:11.5px;color:#64748B;">Instant alerts for quotes, cab arrival &amp; refunds</small></span>',
+      '      <button type="button" id="tmaSetPushBtn" style="padding:7px 12px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">Enable</button>',
+      '    </div>',
       '  </div>',
       '  <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:15px;box-shadow:0 6px 18px rgba(13,27,42,0.05);">',
       '    <div style="font-size:13px;font-weight:800;color:#0D1B2A;margin-bottom:10px;">App &amp; Storage</div>',
@@ -2481,6 +2485,97 @@
         var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
         modeEl.textContent = standalone ? 'Installed App' : 'Mobile Web App';
       }
+      if (typeof syncPushUi === 'function') syncPushUi();
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      var padding = '='.repeat((4 - base64String.length % 4) % 4);
+      var base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+      var rawData = window.atob(base64);
+      var outputArray = new Uint8Array(rawData.length);
+      for (var i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+      return outputArray;
+    }
+
+    function syncPushUi() {
+      var pBtn = document.getElementById('tmaSetPushBtn');
+      var pSub = document.getElementById('tmaSetPushSub');
+      if (!pBtn) return;
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        pBtn.textContent = 'Unavailable';
+        pBtn.disabled = true;
+        if (pSub) pSub.textContent = 'Push notifications require HTTPS / installed PWA.';
+        return;
+      }
+      if (Notification.permission === 'granted') {
+        pBtn.textContent = 'Enabled ✓';
+        pBtn.style.background = '#ECFDF5';
+        pBtn.style.color = '#047857';
+        pBtn.style.borderColor = '#A7F3D0';
+        if (pSub) pSub.textContent = 'Receiving live tour, cab & refund alerts.';
+      } else if (Notification.permission === 'denied') {
+        pBtn.textContent = 'Blocked';
+        pBtn.style.background = '#FEF2F2';
+        pBtn.style.color = '#B91C1C';
+        pBtn.style.borderColor = '#FECACA';
+        if (pSub) pSub.textContent = 'Enable notifications in browser/app settings.';
+      } else {
+        pBtn.textContent = 'Enable';
+        pBtn.style.background = '#EFF6FF';
+        pBtn.style.color = '#1D4ED8';
+        pBtn.style.borderColor = '#BFDBFE';
+      }
+    }
+
+    async function subscribeUserToPush(showConfirm) {
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        throw new Error('Push notifications are not supported on this browser.');
+      }
+      var perm = Notification.permission;
+      if (perm === 'default') perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error('Notification permission was not granted.');
+
+      var reg = await navigator.serviceWorker.ready;
+      var keyRes = await fetch('/api/push/vapid-public-key', { credentials: 'same-origin' });
+      var keyData = await keyRes.json();
+      if (!keyRes.ok || !keyData.publicKey) throw new Error('Could not fetch push public key.');
+
+      var sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+        });
+      }
+      var tok = getCustomerToken();
+      var hdrs = { 'Content-Type': 'application/json' };
+      if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+      await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: hdrs,
+        credentials: 'same-origin',
+        body: JSON.stringify({ subscription: sub.toJSON ? sub.toJSON() : sub })
+      });
+      if (showConfirm && reg.showNotification) {
+        reg.showNotification('TripMozy Push Enabled!', {
+          body: 'You will now receive instant alerts for tour quotes, cab arrivals, and bookings.',
+          icon: '/icons/icon-192.png'
+        }).catch(function () {});
+      }
+      syncPushUi();
+    }
+
+    document.getElementById('tmaSetPushBtn')?.addEventListener('click', function () {
+      var pBtn = document.getElementById('tmaSetPushBtn');
+      if (pBtn) { pBtn.disabled = true; pBtn.textContent = 'Enabling...'; }
+      subscribeUserToPush(true)
+        .then(function () { showAppSetStatus('Real-time push notifications enabled!'); })
+        .catch(function (err) { showAppSetStatus(err.message || 'Could not enable push notifications.', true); })
+        .finally(function () { if (pBtn) pBtn.disabled = false; syncPushUi(); });
+    });
+
+    if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+      subscribeUserToPush(false).catch(function () {});
     }
 
     ['tmaSetNotifTrips', 'tmaSetNotifOffers', 'tmaSetOfflineCache'].forEach(function (id) {
@@ -3572,6 +3667,16 @@
                         description: '30% Advance Booking Deposit',
                         order_id: ordRes.d.orderId,
                         prefill: { name: bookingPayload.passengerName, contact: bookingPayload.contactNumber },
+                        upi: { flow: 'intent' },
+                        config: {
+                          display: {
+                            blocks: {
+                              upi: { name: 'Pay via UPI (GPay / PhonePe / Paytm)', instruments: [{ method: 'upi' }] }
+                            },
+                            sequence: ['block.upi'],
+                            preferences: { show_default_blocks: true }
+                          }
+                        },
                         handler: function (resp) {
                           resolve({
                             razorpayOrderId: resp.razorpay_order_id,
