@@ -234,7 +234,22 @@
       'body.tma-app-active #tmHelpRoot{display:none !important;}',
       '.tma-embed-back{display:inline-flex;align-items:center;gap:6px;background:#14171C;color:#F7F5F0;border:none;border-radius:999px;padding:9px 15px;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 8px 22px rgba(20,23,28,0.28);}',
       '.tma-pane[data-tma-pane="ai-planner"].is-active{position:fixed;inset:0;z-index:2147483000;padding:0;margin:0;width:100vw;height:100dvh;background:#FFFFFF;}',
-      '.tma-embed-frame{width:100%;height:100%;border:none;border-radius:0;background:#FFFFFF;display:block;}',
+      '.tma-pane[data-tma-pane="inapp-view"].is-active{position:fixed;inset:0;z-index:2147483000;padding:0;margin:0;width:100vw;height:100dvh;background:#FFFFFF;display:flex;flex-direction:column;}',
+      '.tma-inapp-topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0D1B2A;color:#FFFFFF;flex-shrink:0;box-shadow:0 2px 10px rgba(13,27,42,0.18);}',
+      '.tma-inapp-back{border:none;background:rgba(255,255,255,0.14);color:#FFFFFF;width:34px;height:34px;border-radius:999px;font-size:17px;font-weight:700;cursor:pointer;display:grid;place-items:center;}',
+      '.tma-inapp-title{font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;}',
+      '.tma-embed-frame{width:100%;height:100%;border:none;border-radius:0;background:#FFFFFF;display:block;flex:1;}',
+      'body.tm-pwa-app-active{overscroll-behavior-y:contain;}',
+      '.tma-nav-btn,.tma-quick-item,.tma-service-card,.tma-place-card,.tma-dest-card,.tma-fav-btn,.tma-pill-cta,.tma-back-pill{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;}',
+      '@keyframes tmaPaneIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}',
+      '.tma-pane.is-active{animation:tmaPaneIn 0.18s cubic-bezier(.22,1,.36,1);}',
+      '@keyframes tmaShimmer{0%{background-position:-200% 0;}100%{background-position:200% 0;}}',
+      '.tma-skeleton{background:linear-gradient(90deg,#F1F5F9 25%,#E2E8F0 50%,#F1F5F9 75%);background-size:200% 100%;animation:tmaShimmer 1.3s infinite linear;border-radius:14px;}',
+      '.tma-pull-pill{position:fixed;top:64px;left:50%;transform:translate(-50%,-16px);z-index:200;background:#0D1B2A;color:#FFFFFF;padding:6px 14px;border-radius:999px;font-size:11.5px;font-weight:700;box-shadow:0 8px 20px rgba(13,27,42,0.24);opacity:0;pointer-events:none;transition:opacity 0.18s,transform 0.18s;}',
+      '.tma-pull-pill.is-visible{opacity:1;transform:translate(-50%,0);}',
+      '.tma-sheet-backdrop{position:fixed;inset:0;z-index:2147483500;background:rgba(13,27,42,0.52);backdrop-filter:blur(4px);display:none;align-items:flex-end;justify-content:center;}',
+      '.tma-sheet-backdrop.is-open{display:flex;}',
+      '.tma-sheet-card{width:100%;max-width:520px;background:#FFFFFF;border-radius:22px 22px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -12px 32px rgba(13,27,42,0.22);}',
       '.tma-subpage-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;}',
       '.tma-back-pill{display:inline-flex;align-items:center;gap:6px;background:#FFFFFF;color:#14171C;border:1px solid rgba(20,23,28,0.12);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(20,23,28,0.04);}',
       '.tma-filter-row{display:flex;gap:7px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:none;}',
@@ -390,9 +405,19 @@
       '    </button>',
       '  </div>',
       '</header>',
+      '<div class="tma-pull-pill" id="tmaPullIndicator">&#8635; Refreshing TripMozy...</div>',
+      '<div class="tma-pull-pill" id="tmaNetPill" style="top:64px;background:#B45309;">Offline &mdash; showing cached data</div>',
 
       // TAB 1: HOME
       '<main class="tma-pane is-active" data-tma-pane="home">',
+      '  <div style="position:relative;margin-bottom:12px;">',
+      '    <div style="display:flex;align-items:center;gap:8px;background:#FFFFFF;border:1px solid rgba(13,27,42,0.12);border-radius:14px;padding:10px 13px;box-shadow:0 4px 14px rgba(13,27,42,0.05);">',
+      '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+      '      <input type="search" id="tmaHomeSearchInput" placeholder="Search Goa, Kashmir, Treks, Cabs..." autocomplete="off" style="border:none;outline:none;background:transparent;font-size:13.5px;font-weight:600;color:#0D1B2A;width:100%;font-family:inherit;">',
+      '    </div>',
+      '    <div id="tmaHomeSearchResults" style="display:none;position:absolute;left:0;right:0;top:48px;z-index:80;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;box-shadow:0 14px 32px rgba(13,27,42,0.16);max-height:290px;overflow-y:auto;padding:6px;"></div>',
+      '  </div>',
+      '  <div id="tmaHomeActiveTrip" style="display:none;margin-bottom:14px;"></div>',
       '  <section class="tma-hero" id="tmaHeroSlider" aria-label="Featured Offers Slider">',
       '    <div class="tma-hero-track" id="tmaHeroTrack">',
       '      <a class="tma-hero-slide" href="/smart-hotel-booking">',
@@ -878,6 +903,26 @@
       '  </div>',
       '  <iframe id="tmaAiPlannerFrame" class="tma-embed-frame" title="TripMozy AI Trip Planner" src="about:blank" data-src="/ai-trip-planner/"></iframe>',
       '</main>',
+
+      // TAB 6B (IN-APP NATIVE VIEWER): CAB, AUTO TOUR, TRAVEL & POLICIES WITHOUT PAGE RELOAD
+      '<main class="tma-pane" data-tma-pane="inapp-view">',
+      '  <div class="tma-embed-bar" id="tmaInAppBackWrap" style="display:none;">',
+      '    <button type="button" class="tma-embed-back" id="tmaInAppBackBtn">&larr; Back to Home</button>',
+      '  </div>',
+      '  <iframe id="tmaInAppFrame" class="tma-embed-frame" title="TripMozy In-App View" src="about:blank"></iframe>',
+      '</main>',
+
+      '<div class="tma-sheet-backdrop" id="tmaConfirmSheet" role="dialog" aria-modal="true">',
+      '  <div class="tma-sheet-card">',
+      '    <div style="width:38px;height:4px;border-radius:999px;background:#CBD5E1;margin:0 auto 14px;"></div>',
+      '    <h3 id="tmaSheetTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;color:#0D1B2A;">Confirm Action</h3>',
+      '    <p id="tmaSheetMsg" style="margin:0 0 16px;font-size:13.5px;color:#475569;line-height:1.5;"></p>',
+      '    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">',
+      '      <button type="button" id="tmaSheetCancelBtn" style="padding:11px;border-radius:12px;border:1px solid #CBD5E1;background:#F8FAFC;color:#0D1B2A;font-size:13px;font-weight:700;cursor:pointer;">Cancel</button>',
+      '      <button type="button" id="tmaSheetOkBtn" style="padding:11px;border-radius:12px;border:none;background:#0D1B2A;color:#FFFFFF;font-size:13px;font-weight:800;cursor:pointer;">Confirm</button>',
+      '    </div>',
+      '  </div>',
+      '</div>',
 
       // TAB 7 (DEDICATED CATALOG): VACATION PACKAGES
       '<main class="tma-pane" data-tma-pane="vacation-escape">',
@@ -1492,6 +1537,13 @@
       }
       var hdrs = {};
       if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+      if (listEl && !cachedMyTrips.length) {
+        listEl.innerHTML = [
+          '<div class="tma-skeleton" style="height:86px;margin-bottom:10px;"></div>',
+          '<div class="tma-skeleton" style="height:86px;margin-bottom:10px;"></div>',
+          '<div class="tma-skeleton" style="height:86px;"></div>'
+        ].join('');
+      }
       fetch('/api/customer/my-trips', { headers: hdrs, credentials: 'same-origin', cache: 'no-store' })
         .then(function (r) {
           if (r && (r.status === 401 || r.status === 403)) return { authRequired: true };
@@ -1520,6 +1572,7 @@
             return;
           }
           cachedMyTrips = Array.isArray(d.trips) ? d.trips : [];
+          try { window.localStorage.setItem('tm_pwa_offline_trips_v1', JSON.stringify(cachedMyTrips)); } catch (_) {}
           var c = d.counts || {};
           setCnt('tmaCntAll', c.all);
           setCnt('tmaCntCab', c.cab);
@@ -1527,15 +1580,52 @@
           setCnt('tmaCntTravel', c.travel);
           setCnt('tmaCntVac', c.vacation);
           renderMyTripsList();
+          if (typeof renderHomeActiveTripBanner === 'function') renderHomeActiveTripBanner(cachedMyTrips);
           if (typeof window.tmRefreshPwa3D === 'function') window.tmRefreshPwa3D();
         })
         .catch(function () {
+          try {
+            var offlineTrips = JSON.parse(window.localStorage.getItem('tm_pwa_offline_trips_v1') || '[]');
+            if (Array.isArray(offlineTrips) && offlineTrips.length) {
+              cachedMyTrips = offlineTrips;
+              setCnt('tmaCntAll', offlineTrips.length);
+              renderMyTripsList();
+              if (typeof renderHomeActiveTripBanner === 'function') renderHomeActiveTripBanner(offlineTrips);
+              showTmaToast('Offline mode: showing cached trips');
+              return;
+            }
+          } catch (_) {}
           if (listEl) {
             listEl.innerHTML = '<div style="background:#FFFFFF;border:1px solid #FECACA;border-radius:16px;padding:22px 18px;text-align:center;"><div style="font-size:14px;font-weight:700;color:#991B1B;margin-bottom:10px;">Unable to load trips right now.</div><button type="button" id="tmaMyTripsRetryBtn" class="tma-vac-navy-btn" style="max-width:180px;margin:0 auto;">Retry</button></div>';
             var rtBtn3 = document.getElementById('tmaMyTripsRetryBtn');
             if (rtBtn3) rtBtn3.addEventListener('click', loadMyTripsFeed);
           }
         });
+    }
+
+    function renderHomeActiveTripBanner(trips) {
+      var box = document.getElementById('tmaHomeActiveTrip');
+      if (!box) return;
+      var active = (trips || []).find(function (t) {
+        var st = String(t.status || '').toLowerCase();
+        return st && st !== 'cancelled' && st !== 'completed';
+      });
+      if (!active) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      box.style.display = 'block';
+      box.innerHTML = [
+        '<div style="background:linear-gradient(135deg,#061D55 0%,#0B2D7A 100%);color:#FFFFFF;border-radius:16px;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 8px 22px rgba(6,29,85,0.22);">',
+        '  <div style="min-width:0;flex:1;">',
+        '    <div style="font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#FCD34D;">Active / Upcoming Trip</div>',
+        '    <div style="font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">' + esc(active.title || active.destination || active.reference || 'TripMozy Booking') + '</div>',
+        '    <div style="font-size:11.5px;color:rgba(255,255,255,0.82);margin-top:2px;">' + esc(active.reference || '') + ' · ' + esc(String(active.status || 'Active').replace(/_/g, ' ')) + '</div>',
+        '  </div>',
+        '  <button type="button" data-tma-tab="trips" style="padding:8px 13px;border-radius:999px;border:none;background:#FF7900;color:#FFFFFF;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">View Trip &rarr;</button>',
+        '</div>'
+      ].join('');
     }
 
     var captainPollTimer = null;
@@ -2727,7 +2817,12 @@
       });
     }
 
-    var setTab = function (tabName) {
+    var currentActiveTab = 'home';
+    var setTab = function (tabName, opts) {
+      if (tabName !== currentActiveTab && !(opts && opts.fromPopState)) {
+        try { window.history.pushState({ tmaTab: tabName }, ''); } catch (_) {}
+      }
+      currentActiveTab = tabName;
       shell.querySelectorAll('[data-tma-pane]').forEach(function (p) {
         p.classList.toggle('is-active', p.getAttribute('data-tma-pane') === tabName);
       });
@@ -2746,6 +2841,184 @@
       window.scrollTo({ top: 0, behavior: 'auto' });
       if (typeof window.tmRefreshPwa3D === 'function') window.tmRefreshPwa3D();
     };
+
+    window.addEventListener('popstate', function (ev) {
+      var st = ev && ev.state;
+      if (st && st.tmaTab) {
+        setTab(st.tmaTab, { fromPopState: true });
+      } else if (currentActiveTab !== 'home') {
+        setTab('home', { fromPopState: true });
+      }
+    });
+
+    function openInAppUrl(url, title) {
+      var frame = document.getElementById('tmaInAppFrame');
+      var backWrap = document.getElementById('tmaInAppBackWrap');
+      if (!frame) { window.location.href = url; return; }
+      if (backWrap) {
+        var isPolicy = /^\/(privacy-policy|terms|cancellation-policy|delete-account)/.test(url);
+        backWrap.style.display = isPolicy ? 'block' : 'none';
+      }
+      frame.setAttribute('src', url);
+      setTab('inapp-view');
+    }
+
+    document.getElementById('tmaInAppBackBtn')?.addEventListener('click', function () {
+      var frame = document.getElementById('tmaInAppFrame');
+      if (frame) frame.setAttribute('src', 'about:blank');
+      if (window.history.length > 1) { window.history.back(); } else { setTab('home', { fromPopState: true }); }
+    });
+
+    function closeInAppToHome() {
+      var frame = document.getElementById('tmaInAppFrame');
+      if (frame && frame.getAttribute('src') !== 'about:blank') frame.setAttribute('src', 'about:blank');
+      if (currentActiveTab === 'inapp-view') {
+        setTab('home', { fromPopState: true });
+      }
+    }
+
+    document.getElementById('tmaInAppFrame')?.addEventListener('load', function () {
+      try {
+        var frame = document.getElementById('tmaInAppFrame');
+        var src = frame && frame.getAttribute('src');
+        if (!src || src === 'about:blank') return;
+        var p = frame.contentWindow && frame.contentWindow.location && frame.contentWindow.location.pathname;
+        if (p === '/' || p === '/index.html') {
+          closeInAppToHome();
+        }
+      } catch (_) {}
+    });
+
+    window.addEventListener('message', function (ev) {
+      if (ev && ev.data && ev.data.type === 'TM_CLOSE_INAPP') {
+        closeInAppToHome();
+      }
+    });
+
+    (function initNetAndHomeSearch() {
+      var netPill = document.getElementById('tmaNetPill');
+      if (netPill) {
+        window.addEventListener('offline', function () {
+          netPill.textContent = 'Offline — showing cached trips';
+          netPill.style.background = '#B45309';
+          netPill.classList.add('is-visible');
+        });
+        window.addEventListener('online', function () {
+          netPill.textContent = 'Back online ✓';
+          netPill.style.background = '#047857';
+          netPill.classList.add('is-visible');
+          setTimeout(function () { netPill.classList.remove('is-visible'); }, 2400);
+          loadMyTripsFeed();
+        });
+      }
+
+      var sInp = document.getElementById('tmaHomeSearchInput');
+      var sRes = document.getElementById('tmaHomeSearchResults');
+      if (!sInp || !sRes) return;
+      var quickItems = [
+        { title: 'Book Cab (Instant or Advance)', sub: 'Private chauffeur & bargaining', action: 'url', target: '/cab-service?pwa=1', label: 'TripMozy Cab' },
+        { title: 'Auto Tour Booking', sub: 'Commission custom multi-day tours', action: 'url', target: '/smart-tour-booking?pwa=1', label: 'Auto Tour Booking' },
+        { title: 'Kedarnath Temple Circuit', sub: 'Himalayan shrines · ₹22,000', action: 'url', target: '/smart-tour-booking?destination=Kedarnath&nights=4&budget=22000&pwa=1', label: 'Auto Tour Booking' },
+        { title: 'Goa Sun & Coastline', sub: 'Beach getaway · ₹38,000', action: 'url', target: '/smart-tour-booking?destination=Goa&nights=4&budget=38000&pwa=1', label: 'Auto Tour Booking' },
+        { title: 'Darjeeling Tea Estates & Hills', sub: 'Hill escape · ₹26,000', action: 'url', target: '/smart-tour-booking?destination=Darjeeling&nights=4&budget=26000&pwa=1', label: 'Auto Tour Booking' },
+        { title: 'Kashmir Lakes & Meadows', sub: 'Alpine paradise · ₹45,000', action: 'url', target: '/smart-tour-booking?destination=Kashmir&nights=5&budget=45000&pwa=1', label: 'Auto Tour Booking' },
+        { title: 'Vacation Escape Packages', sub: 'India & International curated holidays', action: 'tab', target: 'vacation-escape' },
+        { title: 'Himalayan & Sahyadri Trekkings', sub: 'Guided group & solo treks', action: 'tab', target: 'trekkings' }
+      ];
+      var runSearch = function () {
+        var q = (sInp.value || '').trim().toLowerCase();
+        if (!q) { sRes.style.display = 'none'; sRes.innerHTML = ''; return; }
+        var vacList = (typeof vacationPackages !== 'undefined' && Array.isArray(vacationPackages)) ? vacationPackages : [];
+        var intlList = (typeof internationalPackages !== 'undefined' && Array.isArray(internationalPackages)) ? internationalPackages : [];
+        var trekList = (typeof trekPackages !== 'undefined' && Array.isArray(trekPackages)) ? trekPackages : [];
+        var vacMatches = vacList.map(function (p) { return Object.assign({}, p, { _hsAction: 'vac' }); })
+          .concat(intlList.map(function (p) { return Object.assign({}, p, { _hsAction: 'intl' }); }))
+          .filter(function (p) {
+            return String(p.title || '').toLowerCase().includes(q) || String(p.destination || '').toLowerCase().includes(q) || String(p.category || '').toLowerCase().includes(q);
+          }).slice(0, 5).map(function (p) {
+            return { title: p.title, sub: (p.destination || 'Vacation') + ' · ₹' + Number(p.pricePerPersonINR || p.rateINR || 0).toLocaleString('en-IN'), action: p._hsAction, target: p.id };
+          });
+        var trekMatches = trekList.filter(function (t) {
+          return String(t.title || '').toLowerCase().includes(q) || String(t.destination || '').toLowerCase().includes(q);
+        }).slice(0, 3).map(function (t) {
+          return { title: t.title, sub: (t.destination || 'Trek') + ' · ₹' + Number(t.pricePerPersonINR || t.rateINR || 0).toLocaleString('en-IN'), action: 'trek', target: t.id };
+        });
+        var qMatches = quickItems.filter(function (it) {
+          return it.title.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q);
+        });
+        var all = qMatches.concat(vacMatches).concat(trekMatches).slice(0, 8);
+        if (!all.length) {
+          sRes.innerHTML = '<div style="padding:12px;text-align:center;font-size:12.5px;color:#64748B;">No matching trips found. Try "Goa", "Kashmir", "Trek", or "Cab".</div>';
+        } else {
+          sRes.innerHTML = all.map(function (m, idx) {
+            return '<button type="button" data-hs-idx="' + idx + '" style="width:100%;text-align:left;padding:9px 10px;border:none;border-bottom:1px solid #F1F5F9;background:transparent;cursor:pointer;display:block;border-radius:8px;">' +
+              '<strong style="display:block;font-size:13px;color:#0D1B2A;">' + esc(m.title) + '</strong>' +
+              '<small style="display:block;font-size:11.5px;color:#64748B;">' + esc(m.sub) + '</small></button>';
+          }).join('');
+          sRes.querySelectorAll('[data-hs-idx]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var picked = all[Number(b.getAttribute('data-hs-idx'))];
+              sRes.style.display = 'none';
+              sInp.value = '';
+              if (!picked) return;
+              if (picked.action === 'url') openInAppUrl(picked.target, picked.label);
+              else if (picked.action === 'tab') setTab(picked.target);
+              else if (picked.action === 'vac' && typeof openVacationDetail === 'function') openVacationDetail(picked.target);
+              else if (picked.action === 'intl' && typeof openInternationalDetail === 'function') openInternationalDetail(picked.target);
+              else if (picked.action === 'trek' && typeof openTrekDetail === 'function') openTrekDetail(picked.target);
+            });
+          });
+        }
+        sRes.style.display = 'block';
+      };
+      sInp.addEventListener('input', runSearch);
+      document.addEventListener('click', function (ev) {
+        if (ev.target !== sInp && !sRes.contains(ev.target)) sRes.style.display = 'none';
+      });
+    })();
+
+    shell.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('.tma-fav-btn')) return;
+      var anchor = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+      if (!anchor) return;
+      var href = anchor.getAttribute('href') || '';
+      if (!href || href.startsWith('#') || href.startsWith('http') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
+      if (/^\/(smart-tour-booking|smart-hotel-booking|cab-service|travel-booking|privacy-policy|terms|cancellation-policy|delete-account|booking)(\?|$)/.test(href)) {
+        ev.preventDefault();
+        var cleanTitle = (anchor.textContent || 'TripMozy').replace(/\s+/g, ' ').trim().slice(0, 32) || 'TripMozy';
+        if (href.startsWith('/cab-service')) cleanTitle = 'TripMozy Cab';
+        else if (href.startsWith('/smart-tour-booking') || href.startsWith('/smart-hotel-booking')) cleanTitle = 'Auto Tour Booking';
+        else if (href.startsWith('/travel-booking')) cleanTitle = 'Travel Booking';
+        openInAppUrl(href, cleanTitle);
+      }
+    });
+
+    (function initPullToRefresh() {
+      var startY = 0;
+      var pulling = false;
+      var pill = document.getElementById('tmaPullIndicator');
+      shell.addEventListener('touchstart', function (e) {
+        if (window.scrollY <= 2 && e.touches && e.touches.length === 1) {
+          startY = e.touches[0].clientY;
+          pulling = true;
+        } else {
+          pulling = false;
+        }
+      }, { passive: true });
+      shell.addEventListener('touchmove', function (e) {
+        if (!pulling || !e.touches || !e.touches.length) return;
+        var dy = e.touches[0].clientY - startY;
+        if (dy > 65 && pill) pill.classList.add('is-visible');
+      }, { passive: true });
+      shell.addEventListener('touchend', function () {
+        if (!pulling) return;
+        pulling = false;
+        if (pill && pill.classList.contains('is-visible')) {
+          loadMyTripsFeed();
+          setTimeout(function () { pill.classList.remove('is-visible'); }, 750);
+        }
+      }, { passive: true });
+    })();
 
     var activeTrackedRideId = null;
     var tmaMap = null, tmaCapMarker = null, tmaPickMarker = null, tmaDropMarker = null;
@@ -3939,7 +4212,16 @@
         if (el.tagName === 'A' && el.getAttribute('href')) {
           e.preventDefault();
           var targetHref = el.getAttribute('href');
-          setTimeout(function () { window.location.href = targetHref; }, 260);
+          setTimeout(function () {
+            if (/^\/(smart-tour-booking|smart-hotel-booking|cab-service|travel-booking|privacy-policy|terms|cancellation-policy|delete-account|booking)(\?|$)/.test(targetHref)) {
+              var tLabel = targetHref.startsWith('/cab-service') ? 'TripMozy Cab'
+                : (targetHref.startsWith('/smart-tour-booking') || targetHref.startsWith('/smart-hotel-booking')) ? 'Auto Tour Booking'
+                : targetHref.startsWith('/travel-booking') ? 'Travel Booking' : 'TripMozy';
+              openInAppUrl(targetHref, tLabel);
+            } else {
+              window.location.href = targetHref;
+            }
+          }, 260);
         }
       });
     });
